@@ -22,18 +22,25 @@
 <style>
 /* Layout: one working column. View menu + header, the shared window picker, then either the team table or a grid of matchup cards. */
 :root {
-  --bg: #f5f6f8;
+  --bg: #f3f5f8;
   --surface: #ffffff;
-  --fg: #16202c;
-  --muted: #5d6877;
-  --line: #dde1e7;
+  --surface-2: #eaedf2;
+  --fg: #121a26;
+  --muted: #5f6a7a;
+  --line: #e2e6ec;
+  --row-hover: #f7f9fb;
+  --seg-on: #ffffff;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px -14px rgba(16, 24, 40, 0.22);
+  --glow-a: rgba(240, 112, 52, 0.10);
+  --glow-b: rgba(59, 111, 176, 0.08);
   --accent: #d4561c;
   --accent-ink: #ffffff;
   --good-bg: #dcf1e2;
   --good-fg: #17613a;
   --bad-bg: #f8e0dc;
   --bad-fg: #8f2b1e;
-  --head-bg: #eef0f4;
+  --head-bg: #f6f7f9;
   --edge-bg: #fdf0e9;
   --bar-faded: #cdd2da;
   --grid: #e7e9ee;
@@ -46,18 +53,22 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f141b; --surface: #161d27; --fg: #e6eaf0; --muted: #96a1b0; --line: #2a3442;
+    --bg: #0a0f16; --surface: #121a24; --surface-2: #1a2330; --fg: #e8ecf2; --muted: #95a1b2; --line: #212c3a;
+    --row-hover: #16202c; --seg-on: #2a3547; --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4); --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -14px rgba(0, 0, 0, 0.7);
+    --glow-a: rgba(240, 122, 62, 0.10); --glow-b: rgba(70, 120, 200, 0.10);
     --accent: #f07a3e; --accent-ink: #1a0d05;
-    --good-bg: #173a26; --good-fg: #8fe0ad; --bad-bg: #42201b; --bad-fg: #f5a597; --head-bg: #1c2532;
+    --good-bg: #173a26; --good-fg: #8fe0ad; --bad-bg: #42201b; --bad-fg: #f5a597; --head-bg: #161f2b;
     --edge-bg: #2a2019; --live: #ff6b6b; --bar-faded: #3a4452; --grid: #222b37; --court-line: #5d6877;
     --z-cold2: #3b6fb0; --z-cold1: #2b4466; --z-even: #2a313b; --z-hot1: #73402a; --z-hot2: #b6592b; --z-low: #1b222c;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f141b; --surface: #161d27; --fg: #e6eaf0; --muted: #96a1b0; --line: #2a3442;
+  --bg: #0a0f16; --surface: #121a24; --surface-2: #1a2330; --fg: #e8ecf2; --muted: #95a1b2; --line: #212c3a;
+    --row-hover: #16202c; --seg-on: #2a3547; --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4); --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -14px rgba(0, 0, 0, 0.7);
+    --glow-a: rgba(240, 122, 62, 0.10); --glow-b: rgba(70, 120, 200, 0.10);
   --accent: #f07a3e; --accent-ink: #1a0d05;
-  --good-bg: #173a26; --good-fg: #8fe0ad; --bad-bg: #42201b; --bad-fg: #f5a597; --head-bg: #1c2532;
+  --good-bg: #173a26; --good-fg: #8fe0ad; --bad-bg: #42201b; --bad-fg: #f5a597; --head-bg: #161f2b;
   --edge-bg: #2a2019; --live: #ff6b6b; --bar-faded: #3a4452; --grid: #222b37; --court-line: #5d6877;
     --z-cold2: #3b6fb0; --z-cold1: #2b4466; --z-even: #2a313b; --z-hot1: #73402a; --z-hot2: #b6592b; --z-low: #1b222c;
   color-scheme: dark;
@@ -1065,11 +1076,131 @@ tr.pchart-row > td { background: var(--bg); padding: 0; text-align: left; }
   .mrow { grid-template-columns: 1fr 52px 1fr; }
   .mrow .val { padding-inline: 10px; }
 }
+
+/* ===================== Visual refresh =====================
+   Softer surfaces (rounded, shadowed, hairline borders), app-style navigation, segmented controls
+   with a raised selection, pill buttons and menus. Spacing inside tables is unchanged so every
+   table keeps fitting small phones. */
+body {
+  background:
+    radial-gradient(1100px 520px at 0% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(900px 460px at 100% -4%, var(--glow-b), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.wrap { gap: 18px; padding-top: max(14px, env(safe-area-inset-top, 0px)); }
+
+/* App bar: brand + sport tabs, then page tabs */
+.menus-offscreen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; min-width: 0; }
+.brand img { width: 30px; height: 30px; border-radius: 9px; box-shadow: var(--shadow-sm); flex: none; }
+.brand span { font: 700 21px/1 var(--font-display); letter-spacing: 0.01em; white-space: nowrap; }
+.sport-tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-2); border-radius: 12px; flex: none; }
+.sport-tabs button {
+  font: 700 13px/1 var(--font-display); letter-spacing: 0.08em; color: var(--muted);
+  background: transparent; border: 0; border-radius: 9px; padding: 8px 11px; cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.sport-tabs button:hover { color: var(--fg); }
+.sport-tabs button[aria-pressed="true"] { background: var(--seg-on); color: var(--accent); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.14), 0 1px 1px rgba(16, 24, 40, 0.06); }
+.view-tabs {
+  display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: -6px;
+  border-bottom: 1px solid var(--line); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+}
+.view-tabs::-webkit-scrollbar { display: none; }
+.view-tabs button {
+  flex: none; font: 600 15px var(--font-body); color: var(--muted); background: none; border: 0;
+  padding: 10px 12px 11px; margin-bottom: -1px; border-bottom: 2.5px solid transparent; cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.view-tabs button:hover { color: var(--fg); }
+.view-tabs button[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
+.view-tabs .t-live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
+@media (min-width: 761px) {
+  .sport-tabs button { font-size: 14px; padding: 9px 15px; }
+  .view-tabs button { font-size: 16px; padding-inline: 14px; }
+}
+@media (max-width: 480px) {
+  .brand span { display: none; }
+  .appbar { gap: 8px; }
+  .sport-tabs { flex: 1; justify-content: space-between; }
+  .sport-tabs button { flex: 1; padding: 9px 6px; }
+  .view-tabs button { padding-inline: 8px; font-size: 14px; }
+  .view-tabs .t-live::before { margin-right: 5px; }
+}
+
+/* Page header */
+header { gap: 8px; }
+.eyebrow {
+  justify-self: start; display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 12px; letter-spacing: 0.1em;
+}
+h1 { font-size: clamp(28px, 4.4vw, 40px); letter-spacing: -0.005em; }
+.sub { font-size: 14px; }
+
+/* Segmented controls: a soft track with the choice raised */
+.seg { border: 0; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; overflow: visible; }
+.seg button { border: 0 !important; border-radius: 9px; padding: 6px 13px; color: var(--muted); transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+.seg button:hover:not([aria-pressed="true"]) { background: transparent; color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--accent); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.14), 0 1px 1px rgba(16, 24, 40, 0.06); }
+.controls .label, .cfb-controls .label { font-size: 13px; }
+
+/* Menus, inputs and small buttons: pills */
+.cfb-select, .cfb-filter select, #cfb-week, select.cfb-select {
+  appearance: none; -webkit-appearance: none;
+  border-radius: 10px; padding: 7px 32px 7px 12px; box-shadow: var(--shadow-sm);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23d4561c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+}
+.custom input { border-radius: 10px; box-shadow: var(--shadow-sm); }
+.pp-back, .gd-toggle, .days button, .week-pick button, #live-refresh, #cfblive-refresh, .ct-more {
+  border-radius: 999px; box-shadow: var(--shadow-sm); transition: background 0.15s ease, border-color 0.15s ease;
+}
+.pp-back:hover, .days button:hover:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Tables and cards: rounded, soft shadows, hairlines, row highlight */
+.table-box, .qblog-wrap, .box-wrap, .wp-wrap, .dr { border-radius: 14px; border-color: var(--line); box-shadow: var(--shadow); }
+.table-box { border-radius: 16px; }
+th { border-bottom-color: var(--line); }
+th button, th .th-plain { color: var(--muted); }
+th.on button, th[aria-sort="ascending"] button, th[aria-sort="descending"] button { color: var(--fg); }
+tbody tr:hover > td { background: var(--row-hover); }
+tr.team-row.open > td, tr.prow.open > td { background: var(--row-hover); }
+.box th { background: var(--head-bg); }
+.card {
+  border-radius: 16px; border-color: var(--line); box-shadow: var(--shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.live-card:hover, .cfb-live-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.card-time { padding-top: 12px; }
+.live-card.is-live { border-color: color-mix(in srgb, var(--live) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--live) 25%, transparent), var(--shadow); }
+.line-strip { border-radius: 10px; }
+.cfb-day h2, .st-group h3, .pp-section h2, .ct-players h3 { letter-spacing: 0.005em; }
+.cfb-statbar { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); }
+
+/* Player and team pages */
+.pp-photo { box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--line), var(--shadow); }
+.pp-facts dd { font-size: 16px; }
+
+/* Box score popup */
+dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
+.gd-close { border-radius: 999px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="topbar">
+  <div class="appbar">
+    <a class="brand" href="#" aria-label="Sports Tracker: open live scores"><img src="assets/icons/icon.svg" alt="" width="30" height="30"><span>Sports Tracker</span></a>
+    <div class="sport-tabs" id="sport-tabs" role="group" aria-label="Sport">
+      <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button>
+    </div>
+  </div>
+  <nav class="view-tabs" id="view-tabs" aria-label="Pages"></nav>
+  <div class="topbar menus-offscreen">
     <label class="view-select" for="view">
       <span hidden>View</span>
       <select id="view" aria-label="View">
@@ -1502,10 +1633,10 @@ const bbTeamOk = abbr => {
 const VIEWS = ["standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
-  nba: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"], ["standings", "Standings"]],
-  cfb: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"], ["cfbstandings", "Standings"]],
-  nfl: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"], ["cfbstandings", "Standings"]],
-  ncaab: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"], ["standings", "Standings"]],
+  nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
+  cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"]],
+  nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"]],
+  ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
 };
 const sportOf = view => view.startsWith("cfb") ? FB : BB;
 const efgOf = t => t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null;
@@ -5048,6 +5179,15 @@ function render() {
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
   document.getElementById("view").value = state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view;
+  const tabs = document.getElementById("view-tabs");
+  if (tabs.dataset.sport !== sport) {
+    const short = { "Live scores": "Live", "Team stats": "Teams" };
+    tabs.innerHTML = SPORT_VIEWS[sport].map(([v, l]) => `<button type="button" data-view="${v}"${/live$/.test(v) ? ' class="t-live"' : ""}>${short[l] || l}</button>`).join("");
+    tabs.dataset.sport = sport;
+  }
+  const activeView = document.getElementById("view").value;
+  tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", b.dataset.view === activeView ? "page" : "false"));
+  document.querySelectorAll("#sport-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sport === sport)));
   for (const v of VIEWS) document.getElementById(`view-${v}`).hidden = state.view !== v;
   document.getElementById("notes-players").hidden = state.view !== "players";
   document.getElementById("notes-live").hidden = state.view !== "live";
@@ -5139,6 +5279,17 @@ function setView(v) {
 }
 
 document.getElementById("view").addEventListener("change", e => setView(e.target.value));
+document.getElementById("view-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]");
+  if (b) { setView(b.dataset.view); b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+});
+document.getElementById("sport-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-sport]");
+  if (!b) return;
+  const sel = document.getElementById("sport");
+  sel.value = b.dataset.sport;
+  sel.dispatchEvent(new Event("change"));
+});
 document.getElementById("bb-filter").addEventListener("change", e => { state.bbFilter = e.target.value; save("st.cbbFilter", state.bbFilter); render(); });
 window.addEventListener("hashchange", () => { const v = viewFromHash(); setView(v); });
 document.querySelector(".pspan").addEventListener("click", e => {
