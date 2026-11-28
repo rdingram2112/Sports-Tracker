@@ -600,6 +600,30 @@ tbody tr:hover td { background: var(--head-bg); }
 .qblog .rec { white-space: nowrap; }
 @media (max-width: 380px) { #cq-log .qblog th, #cq-log .qblog td, #cq-career .qblog th, #cq-career .qblog td { padding-inline: 3px; } }
 .gp-in { display: none; }
+.st-view { display: grid; gap: 14px; }
+.st-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.st-group { display: grid; gap: 6px; }
+.st-group h3 { margin: 6px 0 0; font: 700 18px var(--font-display); }
+.st-wrap { background: var(--surface); }
+.st-table { min-width: 100%; }
+.st-table th, .st-table td { text-align: right; white-space: nowrap; }
+.st-table .tl { text-align: left; }
+.st-team { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.st-team[data-tid] { cursor: pointer; }
+.st-team[data-tid]:hover .st-nm { text-decoration: underline; }
+.st-team .logo { width: 20px; height: 20px; flex: none; }
+.st-team .rk { font-size: 11px; color: var(--muted); font-weight: 600; }
+.st-nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.st-rk { color: var(--muted); font-weight: 600; width: 1.5em; }
+.st-table tr.st-cut td { border-bottom: 2px solid var(--muted); }
+.st-up { color: var(--good-fg); font-weight: 600; } .st-down { color: var(--bad-fg); font-weight: 600; }
+.st-same, .st-new { color: var(--muted); font-size: 12px; }
+.st-table small { color: var(--muted); }
+@media (max-width: 760px) {
+  .st-table .dk { display: none; }
+  .st-nm { max-width: 110px; }
+  .st-table th, .st-table td { padding-inline: 5px; }
+}
 .bbrk { margin-right: 3px; font-size: 0.75em; font-weight: 600; color: var(--muted); }
 @media (max-width: 760px) { #cq-career .rtg, #cq-career .gpc { display: none; } #cq-career .gp-in { display: inline; } #cq-career tr.totals .gp-in { display: block; font-size: 11px; font-weight: 400; color: var(--muted); } #view-cfbqb .qblog thead th { white-space: normal; line-height: 1.15; vertical-align: bottom; } #cq-career .pc2 { display: none; } #cq-log .result .sc { display: block; font-size: 12px; } }
 .qblog .rec small { display: block; font-size: 11px; color: var(--muted, inherit); opacity: 0.8; }
@@ -1211,6 +1235,9 @@ tr.pchart-row > td { background: var(--bg); padding: 0; text-align: left; }
     </div>
   </section>
 
+  <section id="view-standings" hidden><div class="st-view" id="bbst-body"></div></section>
+  <section id="view-cfbstandings" hidden><div class="st-view" id="fbst-body"></div></section>
+
   <section id="view-cfbteam" hidden>
     <div class="pp">
       <div><button type="button" class="pp-back" id="ct-back">‹ Back</button></div>
@@ -1472,13 +1499,13 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
+const VIEWS = ["standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
-  nba: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"]],
-  cfb: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"]],
-  nfl: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"]],
-  ncaab: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"]],
+  nba: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"], ["standings", "Standings"]],
+  cfb: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"], ["cfbstandings", "Standings"]],
+  nfl: [["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfblive", "Live scores"], ["cfbstandings", "Standings"]],
+  ncaab: [["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["live", "Live scores"], ["standings", "Standings"]],
 };
 const sportOf = view => view.startsWith("cfb") ? FB : BB;
 const efgOf = t => t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null;
@@ -4019,7 +4046,7 @@ function renderCfbTeamPage() {
 // Team pages open from team names around the college football views
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-tid]");
-  if (!el || !isFbView(state.view) || !el.closest("#view-cfb, #view-cfbteams, #view-cfbqb, #view-cfbteam")) return;
+  if (!el || !isFbView(state.view) || !el.closest("#view-cfb, #view-cfbteams, #view-cfbqb, #view-cfbteam, #view-cfbstandings")) return;
   if (el.closest("#view-cfbteam") && !el.classList.contains("ct-opp")) return;
   location.hash = fbHash("team-" + el.dataset.tid);
 });
@@ -4492,6 +4519,155 @@ function redZoneFromDrives(drives, teamId) {
   return { trips, td, fg };
 }
 
+/* ---------- standings and rankings (all four sports, straight from ESPN in the browser) ---------- */
+const ST_SOURCES = {
+  nba: { path: "basketball/nba", query: "", rankings: false, groups: "Conference" },
+  ncaab: { path: "basketball/mens-college-basketball", query: "?group=50", rankings: true, groups: "Conference" },
+  nfl: { path: "football/nfl", query: "?level=3", rankings: false, groups: "Division" },
+  cfb: { path: "football/college-football", query: "?group=80", rankings: true, groups: "Conference" },
+};
+const stView = { cache: {}, tab: load("st.stTab", {}), conf: load("st.stConf", {}), poll: load("st.stPoll", {}) };
+const stSport = () => isFbView(state.view) ? FB : BB;
+
+function loadStandings(sport) {
+  const src = ST_SOURCES[sport];
+  const c = (stView.cache[sport] ||= { standings: null, rankings: null, loading: false, error: false, at: 0 });
+  if (c.loading || (c.standings && Date.now() - c.at < 10 * 60 * 1000)) return;
+  c.loading = true;
+  const get = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  Promise.all([
+    get(`https://site.api.espn.com/apis/v2/sports/${src.path}/standings${src.query}`),
+    src.rankings ? get(`https://site.api.espn.com/apis/site/v2/sports/${src.path}/rankings`).catch(() => null) : null,
+  ])
+    .then(([st, rk]) => { c.standings = parseStandings(st, sport); c.rankings = rk ? parseRankings(rk) : null; c.at = Date.now(); c.error = false; })
+    .catch(() => { c.error = true; })
+    .finally(() => { c.loading = false; if (["standings", "cfbstandings"].includes(state.view)) render(); });
+}
+
+function parseStandings(json, sport) {
+  const groups = [];
+  const walk = node => {
+    if (node.children?.length) { node.children.forEach(walk); return; }
+    if (!node.standings?.entries?.length) return;
+    const rows = node.standings.entries.map(e => {
+      const t = e.team || {};
+      const by = {};
+      for (const s of e.stats || []) if (!(s.type in by)) by[s.type] = s;
+      const v = k => by[k]?.displayValue ?? by[k]?.summary ?? "";
+      const n = k => { const x = parseFloat(by[k]?.value ?? by[k]?.displayValue); return Number.isFinite(x) ? x : null; };
+      return {
+        id: String(t.id || ""), abbr: t.abbreviation || "",
+        name: sport === "nba" || sport === "nfl" ? (t.shortDisplayName || t.name || t.displayName) : (t.location || t.shortDisplayName || t.displayName),
+        full: t.displayName || "", logo: t.logos?.[0]?.href || "",
+        seed: n("playoffseed"), record: v("total"), pct: v("winpercent"), gb: v("gamesbehind"), streak: v("streak"),
+        last10: v("lasttengames"), home: v("home") || v("homerecord"), road: v("road") || v("awayrecord"),
+        conf: v("vsconf"), div: v("divisionrecord") || v("vsdiv"), pf: v("pointsfor"), pa: v("pointsagainst"),
+        diff: v("pointdifferential") || v("differential"), avgDiff: v("differential"),
+      };
+    });
+    if (sport === "nba") rows.sort((a, b) => (a.seed || 99) - (b.seed || 99));
+    groups.push({ name: (node.name || "").replace(/ Conference$/, ""), short: node.abbreviation || node.name, rows });
+  };
+  walk(json);
+  return groups;
+}
+
+function parseRankings(json) {
+  return (json.rankings || []).filter(p => !/FCS/i.test(p.name || "")).map(p => ({
+    name: p.shortName || p.name, full: p.name, date: p.headline || "",
+    ranks: (p.ranks || []).map(r => ({
+      rank: r.current, prev: r.previous, trend: r.trend, points: r.points, first: r.firstPlaceVotes,
+      record: r.recordSummary || "", id: String(r.team?.id || ""), name: r.team?.location || r.team?.name || "",
+      abbr: r.team?.abbreviation || "", logo: r.team?.logos?.[0]?.href || r.team?.logo || "",
+    })),
+    others: (p.others || []).map(o => ({ name: o.team?.location || o.team?.name || "", points: o.points })),
+  }));
+}
+
+// A team logo for any league, with ESPN's dark-mode version
+function stLogo(src, id, college) {
+  const url = src || (college && id ? `https://a.espncdn.com/i/teamlogos/ncaa/500/${encodeURIComponent(id)}.png` : "");
+  if (!url) return `<span class="logo"></span>`;
+  return `<span class="logo"><img class="logo-light" src="${esc(url)}" alt="" width="20" height="20" loading="lazy"><img class="logo-dark" src="${esc(url.replace("/500/", "/500-dark/"))}" alt="" width="20" height="20" loading="lazy"></span>`;
+}
+
+function renderStandings() {
+  const sport = stSport();
+  const src = ST_SOURCES[sport];
+  const box = document.getElementById(isFbView(state.view) ? "fbst-body" : "bbst-body");
+  document.getElementById(isFbView(state.view) ? "bbst-body" : "fbst-body").innerHTML = ""; // one set of menus at a time
+  const lgName = { nba: "NBA", ncaab: "College basketball", nfl: "NFL", cfb: "College football" }[sport];
+  document.getElementById("headline").textContent = `${lgName} ${src.rankings ? "standings & rankings" : "standings"}`;
+  if (isFbView(state.view)) document.getElementById("season").textContent = lgName;
+  document.getElementById("updated").textContent = "Straight from ESPN; refreshed whenever you open this page.";
+  loadStandings(sport);
+  const c = stView.cache[sport];
+  if (!c?.standings) { box.innerHTML = `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
+
+  const college = sport === "ncaab" || sport === "cfb";
+  const tab = src.rankings ? (stView.tab[sport] || "standings") : "standings";
+  const apRank = {};
+  const ap = c.rankings?.find(p => /^AP/i.test(p.name));
+  for (const r of ap?.ranks || []) apRank[r.id] = r.rank;
+  const teamCell = (r, badge = true) => {
+    const link = isFbView(state.view) && r.id ? ` data-tid="${esc(r.id)}"` : "";
+    return `<td class="tl"><span class="st-team"${link}>${stLogo(r.logo, r.id, college)}${badge && apRank[r.id] ? `<span class="rk">${apRank[r.id]}</span>` : ""}<span class="st-nm">${esc(r.name)}</span></span></td>`;
+  };
+
+  let controls = src.rankings ? `<div class="seg st-tabs" role="group" aria-label="Standings or rankings">
+      <button type="button" data-sttab="standings" aria-pressed="${tab === "standings"}">Standings</button>
+      <button type="button" data-sttab="rankings" aria-pressed="${tab === "rankings"}">Rankings</button></div>` : "";
+
+  let body = "";
+  if (tab === "rankings") {
+    const polls = c.rankings || [];
+    if (!polls.length) { box.innerHTML = controls + `<div class="empty">No rankings posted.</div>`; return; }
+    const pick = polls.find(p => p.name === stView.poll[sport]) || polls[0];
+    controls += `<label class="cfb-filter"><span>Poll</span><select id="st-poll">${polls.map(p => `<option value="${esc(p.name)}"${p === pick ? " selected" : ""}>${esc(p.full)}</option>`).join("")}</select></label>`;
+    const hasPts = pick.ranks.some(r => r.points);
+    const move = r => {
+      if (!r.prev || r.prev === r.rank) return r.prev ? `<span class="st-same">—</span>` : `<span class="st-new">new</span>`;
+      const d = r.prev - r.rank;
+      return d > 0 ? `<span class="st-up">▲${d}</span>` : `<span class="st-down">▼${-d}</span>`;
+    };
+    body = `<div class="qblog-wrap st-wrap"><table class="box st-table st-rank">
+      <thead><tr><th class="tl">RK</th><th class="tl">Team</th><th>Record</th>${hasPts ? `<th class="dk">PTS</th>` : ""}<th>Last</th></tr></thead>
+      <tbody>${pick.ranks.map(r => `<tr><td class="st-rk tl">${r.rank}</td>${teamCell(r, false)}<td>${esc(r.record)}</td>${hasPts ? `<td class="dk">${r.points ? Math.round(r.points).toLocaleString() : ""}${r.first ? `<small> (${r.first})</small>` : ""}</td>` : ""}<td>${move(r)}</td></tr>`).join("")}</tbody></table></div>
+      ${pick.others.length ? `<p class="pp-note">Others receiving votes: ${pick.others.map(o => `${esc(o.name)} ${Math.round(o.points)}`).join(", ")}.</p>` : ""}
+      <p class="pp-note">${hasPts ? "PTS is poll points (first-place votes in parentheses). " : ""}Last shows movement from the previous poll.</p>`;
+  } else {
+    const groups = c.standings;
+    const confPick = college ? (groups.some(g => g.name === stView.conf[sport]) ? stView.conf[sport] : "all") : "all";
+    if (college) controls += `<label class="cfb-filter"><span>Conference</span><select id="st-conf"><option value="all">All conferences</option>${groups.map(g => `<option value="${esc(g.name)}"${g.name === confPick ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>`;
+    const shown = confPick === "all" ? groups : groups.filter(g => g.name === confPick);
+    const cols = {
+      nba: [["W-L", r => r.record], ["PCT", r => r.pct, "dk"], ["GB", r => r.gb], ["L10", r => r.last10], ["STRK", r => r.streak], ["HOME", r => r.home, "dk"], ["ROAD", r => r.road, "dk"], ["CONF", r => r.conf, "dk"], ["DIFF", r => r.avgDiff, "dk"]],
+      nfl: [["W-L-T", r => r.record], ["PCT", r => r.pct, "dk"], ["DIV", r => r.div], ["PF", r => r.pf, "dk"], ["PA", r => r.pa, "dk"], ["DIFF", r => r.diff], ["STRK", r => r.streak], ["HOME", r => r.home, "dk"], ["ROAD", r => r.road, "dk"]],
+      cfb: [["CONF", r => r.conf], ["OVR", r => r.record], ["HOME", r => r.home, "dk"], ["AWAY", r => r.road, "dk"], ["DIFF", r => r.diff, "dk"], ["STRK", r => r.streak]],
+      ncaab: [["CONF", r => r.conf], ["OVR", r => r.record], ["HOME", r => r.home, "dk"], ["AWAY", r => r.road, "dk"], ["DIFF", r => r.diff, "dk"], ["STRK", r => r.streak]],
+    }[sport];
+    body = shown.map(g => `<section class="st-group"><h3>${esc(g.name)}</h3><div class="qblog-wrap st-wrap"><table class="box st-table">
+      <thead><tr>${sport === "nba" ? `<th class="tl">#</th>` : ""}<th class="tl">Team</th>${cols.map(([h, , cls]) => `<th${cls ? ` class="${cls}"` : ""}>${h}</th>`).join("")}</tr></thead>
+      <tbody>${g.rows.map((r, i) => `<tr class="${sport === "nba" && (r.seed === 6 || r.seed === 10) ? "st-cut" : ""}">${sport === "nba" ? `<td class="st-rk tl">${r.seed || i + 1}</td>` : ""}${teamCell(r)}${cols.map(([, f, cls]) => `<td${cls ? ` class="${cls}"` : ""}>${esc(f(r) || "—")}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div></section>`).join("") +
+      (sport === "nba" ? `<p class="pp-note">Seeds 1–6 make the playoffs; 7–10 go to the play-in tournament (lines mark the cutoffs).</p>` : "") +
+      (college ? `<p class="pp-note">CONF is the conference record (teams are listed in conference order); OVR is the overall record. Numbers beside names are AP rankings.</p>` : "");
+  }
+  box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-sttab]");
+  if (!b) return;
+  stView.tab[stSport()] = b.dataset.sttab;
+  save("st.stTab", stView.tab);
+  renderStandings();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "st-conf") { stView.conf[stSport()] = e.target.value; save("st.stConf", stView.conf); renderStandings(); }
+  if (e.target.id === "st-poll") { stView.poll[stSport()] = e.target.value; save("st.stPoll", stView.poll); renderStandings(); }
+});
+
 function openCfbBox(gameId) {
   box.gameId = gameId;
   box.data = null;
@@ -4838,8 +5014,9 @@ function render() {
   headlines.cfbqb = "Quarterback";
   headlines.cfbteam = "Team";
   headlines.cfblive = `${LG().name} live scores`;
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"].includes(state.view);
-  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || state.view === "cfbqb" || state.view === "cfblive";
+  headlines.standings = headlines.cfbstandings = "Standings";
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings"].includes(state.view);
+  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
   const sport = sportOf(state.view);
@@ -4875,7 +5052,7 @@ function render() {
   document.getElementById("notes-players").hidden = state.view !== "players";
   document.getElementById("notes-live").hidden = state.view !== "live";
   document.getElementById("notes-team").hidden = noGameWindow;
-  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive"].includes(state.view);
+  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive", "cfbstandings"].includes(state.view);
 
   document.querySelectorAll(".seg button[data-n]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === state.n)));
   const custom = document.getElementById("custom-n");
@@ -4892,6 +5069,7 @@ function render() {
   else if (state.view === "cfbqb") renderCfbQb();
   else if (state.view === "cfbteam") renderCfbTeamPage();
   else if (state.view === "cfblive") renderCfbLive();
+  else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
   else renderStats();
   updateFit();
 }

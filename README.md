@@ -64,6 +64,14 @@ Pick **NFL** in the sport menu. It has the same views as college football (the s
 
 `scripts/fetch_nfl.py` builds it all, and the daily GitHub Action runs it. Schedule, scores, records, yards, lines before kickoff, bios and career lines come from ESPN. Play-by-play comes from [nflverse](https://github.com/nflverse): EPA, win probability, air yards and expected completion % for every snap, plus closing lines for finished games and the IDs that link nflverse players to ESPN (for photos). Box-score totals count every play and match ESPN's official numbers. EPA and rate stats leave out garbage time (the offense's win probability under 5% or over 95%). Success uses the college yardage rule (50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th). Past seasons' EPA for career tables is computed once from each season's nflverse play-by-play since 2016 (`data/nfl/pastepa.json`).
 
+## Standings and rankings (every sport)
+
+**Standings** is in the page menu for each sport, loaded straight from ESPN in the browser each time it opens (no daily update needed):
+
+- **NBA** (`#standings`): East and West in playoff-seed order, with lines under 6th (playoffs) and 10th (play-in). W-L, GB, last 10 and streak, plus PCT, home, road, conference record and point differential on wider screens.
+- **NFL** (`#nflstandings`): by division, with W-L-T, division record, point differential and streak (plus PCT, points for/against, home and road on wider screens).
+- **College football and college basketball** (`#cfbstandings`, `#cbbstandings`): a **Standings** tab by conference (pick one or show all), with conference and overall records, AP ranks next to names, home/away and differential on wider screens; and a **Rankings** tab with each poll ESPN publishes (College Football Playoff, AP, Coaches), showing record, poll points with first-place votes, movement from the previous poll and others receiving votes. College football team names open their team pages.
+
 ## College basketball
 
 Pick **College Basketball** in the sport menu. It has the same views as the NBA, for men's Division I (`#cbbstats`, `#cbbmatchups`, `#cbbplayers`, `#cbblive`, `#cbbplayer-<id>`):
