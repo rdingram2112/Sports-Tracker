@@ -2769,7 +2769,7 @@ function renderCareer(seasons) {
       const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : "";
       return `<td data-g="${s.g}"><span class="pv">${fmtV(s, v[s.key])}</span><span class="pp${tone}">${pc == null ? "&nbsp;" : ordinal(pc)}</span></td>`;
     }).join("");
-    return `<tr><td><div class="season">${esc(se.season)}<span class="tm">${se.team ? logo(se.team) : ""}${esc(se.team)}</span></div></td><td class="dim">${se.gp}</td>${cells}</tr>`;
+    return `<tr><td><div class="season">${esc(se.season)}<span class="tm"${se.school ? ` title="${esc(se.school)}"` : ""}>${se.teamId ? logo("", "", `https://a.espncdn.com/i/teamlogos/ncaa/500/${se.teamId}.png`) : se.team ? logo(se.team) : ""}${esc(se.team)}</span></div></td><td class="dim">${se.gp}</td>${cells}</tr>`;
   });
   const cv = careerValues(total, totalGp || 1);
   const careerRow = `<tr class="career"><td>Career</td><td>${totalGp}</td>${CSTATS.map(s => `<td data-g="${s.g}">${fmtV(s, cv[s.key])}</td>`).join("")}</tr>`;

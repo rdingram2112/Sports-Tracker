@@ -94,7 +94,7 @@ Pick **College Basketball** in the sport menu. It has the same views as the NBA,
 
 A **Show** menu narrows Team stats, Matchups, Players and Live scores to the Top 25, all of Division I, or one conference.
 
-`python3 scripts/fetch_nba.py ncaab` builds it (the daily GitHub Action runs it) into `data/ncaab/`. The files match the NBA's, except player pages: each team has one file with its players' bios and careers (`data/ncaab/teams/ABBR.json`), and shots are stored by team and month (`data/ncaab/shots/ABBR/YYYY-MM.json`), so a player page only downloads its own team's data. League-wide season stats cover the last five seasons.
+`python3 scripts/fetch_nba.py ncaab` builds it (the daily GitHub Action runs it) into `data/ncaab/`. The files match the NBA's, except player pages: each team has one file with its players' bios and careers (`data/ncaab/teams/ABBR.json`), and shots are stored by team and month (`data/ncaab/shots/ABBR/YYYY-MM.json`), so a player page only downloads its own team's data. League-wide season stats cover the last five seasons. ESPN's league-wide season lists tag every season with a player's current school, so each returning player's own ESPN stats page is read once for the school he was at each past season (`data/ncaab/season_teams.json`); transfers show the right school, logo and stats for every year.
 
 ## Defense (college and NFL)
 

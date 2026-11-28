@@ -45,6 +45,8 @@ FIRST_SEASON = 2004  # ESPN's year for 2003-04
 SEASON_COLS = ["id", "name", "pos", "team", "gp", "min", "pts", "reb", "ast", "stl", "blk", "tov",
                "fgm", "fga", "tpm", "tpa", "ftm", "fta"]
 BIOS_OUT = OUT.parent / "bios.json"
+SEASON_TEAMS_OUT = OUT.parent / "season_teams.json"
+SEASON_TEAMS_MAX_PER_RUN = 1500
 BIO_REFRESH_DAYS = 60
 BIO_MAX_PER_RUN = 600
 CAREERS_OUT = OUT.parent / "careers.json"
@@ -64,6 +66,7 @@ CONFERENCES = {}              # college: Division I conferences {id: {name, shor
 def configure(league):
     """Point the script at another league (only "ncaab" so far)."""
     global LEAGUE, BASE, COMMON, OUT, SCHEDULE_OUT, PLAYERS_OUT, SHOTS_DIR, SEASONS_DIR, BIOS_OUT, CAREERS_OUT
+    global SEASON_TEAMS_OUT
     global SB_QUERY, SEASON_TYPES, TEAM_FILES, BIO_MAX_PER_RUN
     if league != "ncaab":
         return
@@ -74,6 +77,7 @@ def configure(league):
     OUT, SCHEDULE_OUT, PLAYERS_OUT = root / "games.json", root / "schedule.json", root / "players.json"
     SHOTS_DIR, SEASONS_DIR = root / "shots", root / "seasons"
     BIOS_OUT, CAREERS_OUT = root / "bios.json", root / "careers.json"
+    SEASON_TEAMS_OUT = root / "season_teams.json"
     SB_QUERY = "&groups=50&limit=400"   # every Division I game, not just ESPN's featured ones
     SEASON_TYPES = {2, 3}               # include the postseason (conference tournaments, March Madness)
     TEAM_FILES = True
@@ -257,6 +261,8 @@ def main():
     season_year = int(season["year"])
     write_seasons(season_year)
     write_bios(players)
+    if LEAGUE == "ncaab":
+        write_season_teams(players, season_year)
     write_careers(players, season_year)
 
 
@@ -558,6 +564,49 @@ def write_bios(players):
     print(f"Saved {len(bios)} bios ({min(len(due), BIO_MAX_PER_RUN)} fetched this run)")
 
 
+def write_season_teams(players, current_year):
+    """College: the school each player was at in past seasons.
+
+    ESPN's league-wide season lists tag every season with the player's current school, so transfers
+    looked like they'd spent their whole career there. The player's own stats page lists each season
+    with the school he played for. Past seasons don't change, so each player is looked up once
+    (and again only when a season of his isn't in the file yet)."""
+    cache = json.loads(SEASON_TEAMS_OUT.read_text()) if SEASON_TEAMS_OUT.exists() else {}
+    past = {}
+    for year in range(first_season(current_year), current_year):
+        path = SEASONS_DIR / f"{year}.json"
+        if path.exists():
+            for r in json.loads(path.read_text())["rows"]:
+                if r[0] in players and r[4] > 0:
+                    past.setdefault(r[0], set()).add(str(year))
+    due = [pid for pid, years in past.items() if not years <= set((cache.get(pid) or {}).keys())]
+    done = 0
+    for pid in due[:SEASON_TEAMS_MAX_PER_RUN]:
+        try:
+            d = get_json(f"{COMMON}/athletes/{pid}/stats")
+        except Exception as exc:
+            print(f"  season teams {pid}: {exc}", file=sys.stderr)
+            continue
+        teams = {t.get("id"): t for t in (d.get("teams") or {}).values()}
+        seasons = {}
+        for c in d.get("categories", []):
+            if c.get("name") != "totals":
+                continue
+            for row in c.get("statistics", []):
+                year = str((row.get("season") or {}).get("year", ""))
+                t = teams.get(row.get("teamId")) or {}
+                if year:
+                    seasons.setdefault(year, []).append(
+                        [t.get("abbreviation", ""), str(row.get("teamId", "")), t.get("shortDisplayName") or t.get("location", "")])
+        for year in past[pid]:  # remember seasons ESPN has nothing for, so they aren't asked for again
+            seasons.setdefault(year, [])
+        cache[pid] = seasons
+        done += 1
+        time.sleep(0.1)
+    SEASON_TEAMS_OUT.write_text(json.dumps(dict(sorted(cache.items())), separators=(",", ":"), sort_keys=True))
+    print(f"Saved past schools for {len(cache)} players ({done} looked up this run, {max(0, len(due) - done)} left)")
+
+
 # Stats shown on player pages, with how each is worked out from season totals.
 # Shooting stats need some volume (per game) to be compared, so tiny samples don't skew percentiles.
 CAREER_STATS = {
@@ -583,6 +632,7 @@ def write_careers(players, current_year):
     """Each current player's seasons, with percentiles among players at the same position that season."""
     wanted = set(players)
     careers = {pid: [] for pid in wanted}
+    season_teams = json.loads(SEASON_TEAMS_OUT.read_text()) if LEAGUE == "ncaab" and SEASON_TEAMS_OUT.exists() else {}
     for year in range(first_season(current_year), current_year + 1):
         path = SEASONS_DIR / f"{year}.json"
         if not path.exists():
@@ -622,8 +672,14 @@ def write_careers(players, current_year):
                 below = sum(1 for o in pool if (o > v if stat == "tov" else o < v))
                 equal = sum(1 for o in pool if abs(o - v) < 1e-9) - 1
                 pct[stat] = round((below + equal / 2) / (len(pool) - 1) * 100)
+            entry = {"season": data["season"], "team": r["team"]}
+            schools = (season_teams.get(r["id"]) or {}).get(str(year)) if year != current_year else None
+            if schools:  # where he actually played that season (two schools if he moved mid-season)
+                entry["team"] = "/".join(x[0] for x in schools)
+                entry["school"] = " / ".join(x[2] for x in schools)
+                entry["teamId"] = schools[-1][1]
             careers[r["id"]].append({
-                "season": data["season"], "team": r["team"], "pos": r["pos"], "gp": r["gp"],
+                **entry, "pos": r["pos"], "gp": r["gp"],
                 "tot": [r[k] for k in ("min", "pts", "reb", "ast", "stl", "blk", "tov",
                                         "fgm", "fga", "tpm", "tpa", "ftm", "fta")],
                 "pct": pct,
