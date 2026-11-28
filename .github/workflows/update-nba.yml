@@ -53,7 +53,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           git commit -m "Update sports data $(date -u +%Y-%m-%d)"
-          git push
+          # Someone else may have pushed meanwhile: replay this commit on top (its fresh data wins any clash) and retry
+          for i in 1 2 3 4; do
+            git pull --rebase -X theirs && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
 
       # GitHub Pages publishes from the main branch. Pushes made by this job
       # don't always start a Pages build on their own, so ask for one.
