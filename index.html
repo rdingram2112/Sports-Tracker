@@ -620,8 +620,25 @@ tbody tr:hover td { background: var(--head-bg); }
 .st-table th, .st-table td { text-align: right; white-space: nowrap; }
 .st-table .tl { text-align: left; }
 .st-team { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.st-team[data-tid] { cursor: pointer; }
-.st-team[data-tid]:hover .st-nm { text-decoration: underline; }
+.st-team[data-tid], .st-team[data-bbteam] { cursor: pointer; }
+.st-team[data-tid]:hover .st-nm, .st-team[data-bbteam]:hover .st-nm { text-decoration: underline; }
+/* College basketball team page */
+.bt-head { margin-top: 4px; }
+.bt-quads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bt-q { display: grid; gap: 2px; justify-items: center; padding: 10px 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.bt-q span { font: 700 12px var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.bt-q b { font: 700 26px var(--font-display); font-variant-numeric: tabular-nums; }
+.bt-q.q1 { border-top: 3px solid var(--good-fg); } .bt-q.q2 { border-top: 3px solid #3b82c4; } .bt-q.q3 { border-top: 3px solid #d99a2b; } .bt-q.q4 { border-top: 3px solid var(--bad-fg); }
+.bt-qb { display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 5px; border-radius: 6px; font: 700 11px var(--font-display); background: var(--surface-2); color: var(--muted); }
+.bt-qb.q1 { background: var(--good-bg); color: var(--good-fg); } .bt-qb.q2 { background: color-mix(in srgb, #3b82c4 16%, transparent); color: #2f6ea8; }
+.bt-qb.q3 { background: color-mix(in srgb, #d99a2b 18%, transparent); color: #9a6a12; } .bt-qb.q4 { background: var(--bad-bg); color: var(--bad-fg); }
+.bt-sched td:nth-child(-n+2), .bt-sched th:nth-child(-n+2), .bt-players td:first-child, .bt-players th:first-child, .bt-stats td:first-child, .bt-stats th:first-child { text-align: left; }
+.bt-sched tr.ct-conf .ct-on { font-weight: 700; }
+.bt-link { cursor: pointer; } .bt-link:hover .ct-on { text-decoration: underline; }
+.bt-stats td small { display: block; font-size: 11px; color: var(--muted); }
+#view-team .qblog { min-width: 100%; } #view-team .qblog-wrap { background: var(--surface); }
+.pp-team[data-bbteam] { cursor: pointer; }
+@media (max-width: 760px) { .bt-players .dk { display: none; } .bt-q b { font-size: 22px; } }
 .st-team .logo { width: 20px; height: 20px; flex: none; }
 .st-team .rk { font-size: 11px; color: var(--muted); font-weight: 600; }
 .st-nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
@@ -1437,6 +1454,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     </div>
   </section>
 
+  <section id="view-team" hidden><div class="pp" id="bbteam-body"></div></section>
   <section id="view-standings" hidden><div class="st-view" id="bbst-body"></div></section>
   <section id="view-cfbstandings" hidden><div class="st-view" id="fbst-body"></div></section>
 
@@ -1701,7 +1719,7 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
+const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
@@ -2711,7 +2729,7 @@ function renderPlayerPage() {
   head.innerHTML = `
     <div class="pp-photo" data-init="${initials(name)}"><img src="https://a.espncdn.com/i/headshots/${BBL().espn}/players/full/${esc(id)}.png" alt="${esc(name)}" width="168" height="168"></div>
     <div class="pp-id">
-      <div class="pp-team">${team ? logo(team) : ""}<span>${esc(teamInfo(team).name || team)}${bio.position ? ` · ${esc(bio.position)}` : ""}${bio.jersey ? ` · ${esc(bio.jersey)}` : ""}</span></div>
+      <div class="pp-team"${BB === "ncaab" && team ? ` data-bbteam="${esc(team)}"` : ""}>${team ? logo(team) : ""}<span>${esc(teamInfo(team).name || team)}${bio.position ? ` · ${esc(bio.position)}` : ""}${bio.jersey ? ` · ${esc(bio.jersey)}` : ""}</span></div>
       <dl class="pp-facts">
         ${fact("Age", age != null ? `${age} (born ${dobText})` : "")}
         ${fact("Height / weight", [bio.height, bio.weight].filter(Boolean).join(", "))}
@@ -4834,7 +4852,7 @@ function renderStandings() {
   const ap = c.rankings?.find(p => /^AP/i.test(p.name));
   for (const r of ap?.ranks || []) apRank[r.id] = r.rank;
   const teamCell = (r, badge = true) => {
-    const link = isFbView(state.view) && r.id ? ` data-tid="${esc(r.id)}"` : "";
+    const link = isFbView(state.view) && r.id ? ` data-tid="${esc(r.id)}"` : sport === "ncaab" && state.data?.teams[r.abbr]?.d1 ? ` data-bbteam="${esc(r.abbr)}"` : "";
     return `<td class="tl"><span class="st-team"${link}>${stLogo(r.logo, r.id, college)}${badge && apRank[r.id] ? `<span class="rk">${apRank[r.id]}</span>` : ""}<span class="st-nm">${esc(r.name)}</span></span></td>`;
   };
 
@@ -5015,6 +5033,145 @@ function renderCfpTree(b) {
   return renderTree(tree, "College Football Playoff") + `<p class="pp-note">${b.note}</p>`;
 }
 
+
+/* ---------- college basketball team pages (#cbbteam-ABBR) ---------- */
+const bbt = { schedules: {}, net: null, netLoading: false };
+// NCAA quadrants: the opponent's NET rank, by where the game was played
+const QUAD_CUTS = { home: [30, 75, 160], neutral: [50, 100, 200], away: [75, 135, 240] };
+const quadOf = (rank, site) => {
+  if (!rank) return null;
+  const c = QUAD_CUTS[site] || QUAD_CUTS.home;
+  return rank <= c[0] ? 1 : rank <= c[1] ? 2 : rank <= c[2] ? 3 : 4;
+};
+
+function loadBbTeamData(team) {
+  if (!bbt.net && !bbt.netLoading) {
+    bbt.netLoading = true;
+    fetch("data/ncaab/net.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
+      .then(d => { bbt.net = d || { teams: {}, current: false }; bbt.netLoading = false; if (state.view === "team") render(); });
+  }
+  const id = state.data?.teams[team]?.id;
+  if (!id || bbt.schedules[id]) return;
+  bbt.schedules[id] = { loading: true };
+  const base = `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/${encodeURIComponent(id)}/schedule`;
+  const get = u => fetch(u, { cache: "no-store" }).then(r => r.ok ? r.json() : { events: [] }).catch(() => ({ events: [] }));
+  Promise.all([get(base), get(base + "?seasontype=3")]).then(([reg, post]) => {
+    const seen = new Set();
+    const events = [...(reg.events || []), ...(post.events || [])].filter(e => !seen.has(e.id) && seen.add(e.id));
+    bbt.schedules[id] = { events, team: reg.team || {} };
+  }).finally(() => { if (state.view === "team") render(); });
+}
+
+function renderBbTeam() {
+  const abbr = state.bbTeam;
+  const root = document.getElementById("bbteam-body");
+  const t = state.data.teams[abbr];
+  if (!t) { root.innerHTML = `<div class="gd-msg">Team not found.</div>`; return; }
+  loadBbTeamData(abbr);
+  document.getElementById("headline").textContent = t.name;
+  if (!state.players) loadPlayers();
+  const sched = bbt.schedules[t.id];
+  const confs = state.data.conferences || {};
+
+  // Season stats and ranks among Division I (also the stand-in ranking before the NET comes out)
+  const rows = rankAll(aggregate(state.data.games, 0));
+  const me = rows.find(r => r.team === abbr);
+  const d1 = rows.length;
+  const ourRank = Object.fromEntries(rows.map(r => [r.team, r.netRank]));
+  const netNow = bbt.net?.current;
+  const oppRank = o => netNow ? bbt.net.teams[o]?.rank : ourRank[o];
+
+  // Schedule with results and quadrants
+  const games = (sched?.events || []).map(ev => {
+    const c = ev.competitions?.[0] || {};
+    const mine = (c.competitors || []).find(x => x.team?.abbreviation === abbr) || {};
+    const opp = (c.competitors || []).find(x => x !== mine) || {};
+    const oAbbr = opp.team?.abbreviation || "";
+    const site = c.neutralSite ? "neutral" : mine.homeAway === "home" ? "home" : "away";
+    const st = c.status?.type?.state || "pre";
+    const score = x => Number(x?.score?.displayValue ?? x?.score?.value ?? x?.score);
+    const d1opp = !!state.data.teams[oAbbr]?.d1;
+    return { id: ev.id, date: ev.date, site, st, detail: c.status?.type?.shortDetail || "", opp: oAbbr,
+      oppName: opp.team?.location || opp.team?.shortDisplayName || opp.team?.displayName || oAbbr, oppLogo: opp.team?.logos?.[0]?.href || opp.team?.logo || "",
+      oppRank: opp.curatedRank?.current && opp.curatedRank.current <= 25 ? opp.curatedRank.current : null,
+      pf: score(mine), pa: score(opp), won: mine.winner === true, conf: !!t.conf && state.data.teams[oAbbr]?.conf === t.conf,
+      quad: d1opp ? quadOf(oppRank(oAbbr), site) : null, d1opp, tv: (c.broadcasts || []).flatMap(b => b.media?.shortName ? [b.media.shortName] : b.names || []).join(", ") };
+  });
+  const done = games.filter(g => g.st === "post");
+  const wl = list => `${list.filter(g => g.won).length}-${list.filter(g => !g.won).length}`;
+  const quads = [1, 2, 3, 4].map(q => wl(done.filter(g => g.quad === q)));
+
+  // Header: logo, rank, conference, records and quadrant records
+  const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : "";
+  const netRank = netNow ? bbt.net.teams[abbr]?.rank : null;
+  const quadNote = netNow
+    ? `Quadrants use the NCAA NET (through ${new Date(bbt.net.through + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}).`
+    : "The NCAA hasn't released this season's NET yet (usually early December), so quadrants use this site's efficiency ranking (net rating among Division I) as a stand-in until it does.";
+  const headHtml = `<div class="pp-head bt-head">
+      <div class="ct-logo">${logo(abbr, "", t.logo).replace(/width="28" height="28"/g, 'width="120" height="120"')}</div>
+      <div class="pp-id">
+        <div class="pp-team"><span>${t.rank ? `#${t.rank} · ` : ""}${esc(confs[t.conf]?.short || "")}${sched?.team?.standingSummary ? ` · ${esc(sched.team.standingSummary)}` : ""}</span></div>
+        <dl class="pp-facts">
+          ${fact("Record", esc(done.length ? wl(done) : sched?.team?.recordSummary || "0-0"))}
+          ${t.conf ? fact("Conference", wl(done.filter(g => g.conf))) : ""}
+          ${fact(netNow ? "NET" : "Net rating", netNow ? (netRank ? `#${netRank}` : "") : me ? `${(me.net > 0 ? "+" : "") + me.net.toFixed(1)} (${ordinal(me.netRank)} of ${d1})` : "")}
+          ${fact("Home · Away · Neutral", ["home", "away", "neutral"].map(s => wl(done.filter(g => g.site === s))).join(" · "))}
+        </dl>
+      </div>
+    </div>
+    <div class="bt-quads">${quads.map((r, i) => `<div class="bt-q q${i + 1}"><span>Quad ${i + 1}</span><b>${r}</b></div>`).join("")}</div>
+    <p class="pp-note">${quadNote} Quad 1: opponent ranked 1–30 at home, 1–50 neutral, 1–75 away; Quad 2: 31–75 / 51–100 / 76–135; Quad 3: 76–160 / 101–200 / 136–240; Quad 4: the rest. Games against non-Division I teams don't count.</p>`;
+
+  // Team stats summary with Division I ranks
+  const statsHtml = me ? `<div class="qblog-wrap"><table class="box qblog bt-stats"><thead><tr><th>Season</th><th>Value</th><th>D-I rank</th></tr></thead><tbody>${
+    STATS.map(s => { const r = me[s.key + "Rank"]; const cls = r <= 25 ? "rk-good" : r > d1 - 25 ? "rk-bad" : "";
+      return `<tr><td>${esc(s.label)}<small>${esc(s.hint || "")}</small></td><td class="pts">${fmt(s, me[s.key])}</td><td><span class="ct-r ${cls}">${ordinal(r)}</span></td></tr>`; }).join("")
+  }</tbody></table></div><p class="pp-note">All ${me.gp} games this season, ranked among ${d1} Division I teams.</p>` : `<div class="gd-msg">No games yet.</div>`;
+
+  // Schedule
+  const siteMark = g => g.site === "home" ? "vs" : g.site === "away" ? "@" : "vs*";
+  const schedHtml = sched?.events ? (games.length ? `<div class="qblog-wrap"><table class="box qblog bt-sched"><thead><tr><th>Date</th><th>Opponent</th><th>Q</th><th>Result</th></tr></thead><tbody>${games.map(g => {
+    const date = new Date(g.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" });
+    const res = g.st === "post" ? `<span class="result ${g.won ? "w" : "l"}">${g.won ? "W" : "L"} ${g.pf}–${g.pa}</span>`
+      : g.st === "in" ? `<span class="live">Live ${g.pf}–${g.pa}</span>`
+      : `<span class="ct-time">${new Date(g.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}${g.tv ? `<small>${esc(g.tv)}</small>` : ""}</span>`;
+    const oppLink = state.data.teams[g.opp]?.d1 ? ` data-bbteam="${esc(g.opp)}"` : "";
+    return `<tr class="${g.conf ? "ct-conf" : ""}"><td>${esc(date)}</td>
+      <td><span class="ct-opp${oppLink ? " bt-link" : ""}"${oppLink}><span class="ct-at">${siteMark(g)}</span>${logo(g.opp, "", g.oppLogo).replace(/width="28" height="28"/g, 'width="18" height="18"')}<span class="ct-on">${g.oppRank ? `<span class="rk">${g.oppRank}</span>` : ""}${esc(g.oppName)}</span></span></td>
+      <td>${g.quad ? `<span class="bt-qb q${g.quad}">Q${g.quad}</span>` : `<span class="bt-qb">—</span>`}</td><td>${res}</td></tr>`;
+  }).join("")}</tbody></table></div><p class="pp-note">vs* is a neutral site. Conference games are in bold. Q is the game's quadrant (see above).</p>` : `<div class="gd-msg">No games on the schedule.</div>`) : `<div class="gd-msg">Loading schedule…</div>`;
+
+  // Player stats (per game), from this season's box scores
+  let playersHtml = `<div class="gd-msg">Loading players…</div>`;
+  if (state.players) {
+    const { byPlayer, col, info } = state.players;
+    const list = Object.entries(byPlayer).filter(([pid]) => info[pid]?.team === abbr).map(([pid, rs]) => {
+      const mine = rs.filter(r => r[col.team] === abbr);
+      const tot = Object.fromEntries(PSUM.map(k => [k, mine.reduce((a, r) => a + (r[col[k]] || 0), 0)]));
+      return { pid, name: info[pid].name, pos: info[pid].pos, gp: mine.length, ...tot };
+    }).filter(p => p.gp).sort((a, b) => b.min - a.min);
+    const pg = (p, k) => (p[k] / p.gp).toFixed(1);
+    const pc = (m, a) => a ? (m / a * 100).toFixed(1) : "—";
+    playersHtml = list.length ? `<div class="qblog-wrap"><table class="box qblog bt-players"><thead><tr><th>Player</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th class="dk">STL</th><th class="dk">BLK</th><th class="dk">TOV</th><th>eFG%</th><th class="dk">3P%</th><th class="dk">FT%</th></tr></thead><tbody>${
+      list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td>${p.gp}</td><td>${pg(p, "min")}</td><td class="pts">${pg(p, "pts")}</td><td>${pg(p, "reb")}</td><td>${pg(p, "ast")}</td>
+        <td class="dk">${pg(p, "stl")}</td><td class="dk">${pg(p, "blk")}</td><td class="dk">${pg(p, "tov")}</td><td>${p.fga ? ((p.fgm + 0.5 * p.tpm) / p.fga * 100).toFixed(1) : "—"}</td><td class="dk">${pc(p.tpm, p.tpa)}</td><td class="dk">${pc(p.ftm, p.fta)}</td></tr>`).join("")
+    }</tbody></table></div><p class="pp-note">Per game. Tap a player for his page.</p>` : `<div class="gd-msg">No player stats yet.</div>`;
+  }
+
+  root.innerHTML = `<div><button type="button" class="pp-back" id="bt-back">‹ Back</button></div>${headHtml}
+    <div class="pp-section"><h2>Schedule</h2>${schedHtml}</div>
+    <div class="pp-section"><h2>Team stats</h2>${statsHtml}</div>
+    <div class="pp-section"><h2>Players</h2>${playersHtml}</div>`;
+}
+
+document.addEventListener("click", e => {
+  const back = e.target.closest("#bt-back");
+  if (back) { if (state.btFromApp) history.back(); else setView("stats"); return; }
+  const p = e.target.closest("#bbteam-body button[data-profile]");
+  if (p) { openPlayer(p.dataset.profile); return; }
+  const t = e.target.closest("[data-bbteam]");
+  if (t && BB === "ncaab") location.hash = bbHash("team-" + encodeURIComponent(t.dataset.bbteam));
+});
 
 function openCfbBox(gameId) {
   box.gameId = gameId;
@@ -5363,7 +5520,8 @@ function render() {
   headlines.cfbteam = "Team";
   headlines.cfblive = `${LG().name} live scores`;
   headlines.standings = headlines.cfbstandings = "Standings";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings"].includes(state.view);
+  headlines.team = "Team";
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team"].includes(state.view);
   document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
@@ -5395,7 +5553,7 @@ function render() {
   }
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
-  document.getElementById("view").value = state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view;
+  document.getElementById("view").value = state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
   if (tabs.dataset.sport !== sport) {
     const short = { "Live scores": "Live", "Team stats": "Teams" };
@@ -5427,6 +5585,7 @@ function render() {
   else if (state.view === "cfbteam") renderCfbTeamPage();
   else if (state.view === "cfblive") renderCfbLive();
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
+  else if (state.view === "team") renderBbTeam();
   else renderStats();
   updateFit();
 }
@@ -5451,6 +5610,8 @@ const viewFromHash = () => {
   else if (h.startsWith("cfb")) switchLeague("cfb");
   else if (h.startsWith("cbb")) { switchBb("ncaab"); h = h.slice(3); }
   else if (h) switchBb("nba");
+  const tm = /^team-(.+)$/.exec(h);
+  if (tm && BB === "ncaab") { state.bbTeam = decodeURIComponent(tm[1]); return "team"; }
   const m = /^player-(\d+)$/.exec(h);
   if (m) { state.playerId = m[1]; return "player"; }
   const q = /^cfb(qb|rb|wr|dl)-(\d+)$/.exec(h);
@@ -5458,7 +5619,7 @@ const viewFromHash = () => {
   const t = /^cfbteam-(\d+)$/.exec(h);
   if (t) { state.cfbTeamId = t[1]; return "cfbteam"; }
   if (!h) return startView();
-  return VIEWS.includes(h) && !["player", "cfbqb", "cfbteam"].includes(h) ? h : "stats";
+  return VIEWS.includes(h) && !["player", "cfbqb", "cfbteam", "team"].includes(h) ? h : "stats";
 };
 // Opening the app (no page in the address) lands on live scores for the sport used last.
 function startView() {
@@ -5482,16 +5643,19 @@ function setView(v) {
   if (state.view === "player" && !state.playerId) state.view = "players";
   if (state.view === "cfbqb" && !state.cfbqbId) state.view = "cfbplayers";
   if (state.view === "cfbteam" && !state.cfbTeamId) state.view = "cfbteams";
+  if (state.view === "team" && !state.bbTeam) state.view = "stats";
   save("st.lastSport", sportOf(state.view));
   let hash = state.view === "stats" ? "#stats" : state.view === "player" ? "#player-" + state.playerId
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
-    : state.view === "cfbteam" ? "#cfbteam-" + state.cfbTeamId : "#" + state.view;
+    : state.view === "cfbteam" ? "#cfbteam-" + state.cfbTeamId
+    : state.view === "team" ? "#team-" + encodeURIComponent(state.bbTeam) : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
   if (!isFbView(state.view) && BB === "ncaab" && hash) hash = "#cbb" + hash.slice(1);
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }
   if (state.view === "cfbteam") { state.ctFromApp = prev != null ? true : state.ctFromApp; window.scrollTo(0, 0); }
+  if (state.view === "team") { state.btFromApp = prev != null ? true : state.btFromApp; window.scrollTo(0, 0); }
   render();
 }
 
@@ -5566,6 +5730,7 @@ document.getElementById("head-row").addEventListener("click", e => {
 document.getElementById("rows").addEventListener("click", e => {
   const row = e.target.closest("tr.team-row");
   if (!row) return;
+  if (BB === "ncaab") { location.hash = bbHash("team-" + encodeURIComponent(row.dataset.team)); return; }  // college: the team's page
   state.expanded = state.expanded === row.dataset.team ? null : row.dataset.team;
   render();
   if (state.expanded) document.querySelector(`tr.team-row[data-team="${state.expanded}"] .team-btn`)?.focus({ preventScroll: true });

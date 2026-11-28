@@ -25,6 +25,7 @@ years back (enough for any current player's career), and player-page data is spl
 loads its own team's file: data/ncaab/teams/ABBR.json (bios and careers) and data/ncaab/shots/ABBR/YYYY-MM.json.
 """
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -250,6 +251,8 @@ def main():
     else:
         write_shots(shots_by_month)
     write_schedule(season["displayName"])
+    if LEAGUE == "ncaab":
+        write_net(teams, season["startDate"][:10])
 
     season_year = int(season["year"])
     write_seasons(season_year)
@@ -355,6 +358,117 @@ def write_shots(shots_by_month):
             path.write_text(body)
     (SHOTS_DIR / "index.json").write_text(json.dumps({"months": sorted(shots_by_month)}))
     print(f"Saved {sum(len(r) for r in shots_by_month.values())} shots in {SHOTS_DIR}")
+
+
+NET_URL = "https://www.ncaa.com/rankings/basketball-men/d1/ncaa-mens-basketball-net-rankings"
+NET_ALIASES = {  # NCAA's names that don't simplify to ESPN's
+    "new orleans": "lsu new orleans", "mississippi valley": "mississippi valley state", "southeastern louisiana": "se louisiana",
+    "southern california": "usc", "utrgv": "ut rio grande valley", "a m corpus christi": "texas am corpus christi",
+    "am corpus christi": "texas am corpus christi", "american": "american university", "usc upstate": "south carolina upstate",
+    "csu bakersfield": "cal state bakersfield", "saint francis": "saint francis", "west georgia": "west georgia",
+    "uconn": "connecticut", "miami fl": "miami", "miami oh": "miami oh", "saint marys ca": "saint marys", "st johns ny": "st johns",
+    "lmu ca": "loyola marymount", "loyola chicago": "loyola chicago", "loyola md": "loyola maryland", "ole miss": "ole miss",
+    "unc greensboro": "unc greensboro", "uncw": "unc wilmington", "unc asheville": "unc asheville", "uic": "uic",
+    "fiu": "florida international", "fgcu": "florida gulf coast", "utsa": "utsa", "utep": "utep", "ut arlington": "ut arlington",
+    "app state": "app state", "southern miss": "southern miss", "ualbany": "ualbany", "umbc": "umbc", "umass lowell": "umass lowell",
+    "csun": "cal state northridge", "cal st fullerton": "cal state fullerton", "cal st bakersfield": "cal state bakersfield",
+    "long beach st": "long beach state", "sfa": "stephen f austin", "etsu": "east tennessee state", "siue": "siu edwardsville",
+    "nc state": "nc state", "penn": "pennsylvania", "army west point": "army", "omaha": "omaha", "ga southern": "georgia southern",
+    "southeastern la": "southeastern louisiana", "la tech": "louisiana tech", "louisiana": "louisiana", "ul monroe": "ul monroe",
+    "fla atlantic": "florida atlantic", "western ky": "western kentucky", "eastern ky": "eastern kentucky", "northern ky": "northern kentucky",
+    "central mich": "central michigan", "eastern mich": "eastern michigan", "western mich": "western michigan",
+    "southern ill": "southern illinois", "northern ill": "northern illinois", "western ill": "western illinois", "eastern ill": "eastern illinois",
+    "middle tenn": "middle tennessee", "south fla": "south florida", "central conn st": "central connecticut", "north ala": "north alabama",
+    "ark pine bluff": "arkansas pine bluff", "alcorn": "alcorn state", "prairie view": "prairie view am", "texas am cc": "texas am corpus christi",
+    "seattle u": "seattle u", "st thomas mn": "st thomas minnesota", "saint josephs": "saint josephs", "mt st marys": "mount st marys",
+    "fdu": "fairleigh dickinson", "liu": "long island university", "njit": "njit", "vcu": "vcu", "byu": "byu", "tcu": "tcu", "smu": "smu",
+    "lsu": "lsu", "ucf": "ucf", "usc": "usc", "ucla": "ucla", "unlv": "unlv", "uab": "uab", "utah tech": "utah tech",
+    "southern u": "southern", "grambling": "grambling", "bethune cookman": "bethune cookman", "queens nc": "queens",
+    "ut martin": "ut martin", "tarleton st": "tarleton state", "texas am commerce": "east texas am", "east texas am": "east texas am",
+    "kansas city": "kansas city", "purdue fort wayne": "purdue fort wayne", "iu indy": "iu indianapolis", "detroit mercy": "detroit mercy",
+    "col of charleston": "charleston", "charleston so": "charleston southern", "the citadel": "the citadel", "gardner webb": "gardner webb",
+    "nicholls": "nicholls", "mcneese": "mcneese", "ut rio grande valley": "ut rio grande valley", "bowling green": "bowling green",
+}
+
+
+NET_WORDS = {"colo": "colorado", "ark": "arkansas", "wash": "washington", "caro": "carolina", "mo": "missouri", "ga": "georgia",
+             "ariz": "arizona", "ind": "indiana", "conn": "connecticut", "la": "louisiana", "val": "valley", "mich": "michigan",
+             "ill": "illinois", "ky": "kentucky", "tenn": "tennessee", "fla": "florida", "ala": "alabama", "miss": "mississippi",
+             "okla": "oklahoma", "neb": "nebraska", "cal": "cal", "u": "university", "st": "state", "so": "southern"}
+
+
+def _norm(name):
+    n = str(name or "").lower().replace("&", "").replace("é", "e").replace("ʻ", "").replace("'", "").replace("’", "")
+    keep = re.search(r"\((fl|oh)\)", n)                  # Miami (FL) / Miami (OH) are different schools
+    n = re.sub(r"\([^)]*\)", " ", n) + (" " + keep.group(1) if keep else "")
+    n = n.replace("n.c.", "north carolina ")
+    words = [w for w in re.split(r"[\s.\-]+", n) if w]
+    return " ".join(words)
+
+
+def _expand(n):
+    words = n.split()
+    return " ".join(NET_WORDS.get(w, w) if i > 0 or w not in ("st",) else w for i, w in enumerate(words))
+
+
+def net_name_index(teams):
+    """{normalized ESPN team name: abbr} for Division I teams (location and full name)."""
+    idx = {}
+    for abbr, t in teams.items():
+        if not t.get("d1"):
+            continue
+        for k in (t.get("short"), t.get("name"), abbr):
+            if k:
+                idx.setdefault(_norm(k), abbr)
+    return idx
+
+
+def match_net_name(school, idx):
+    n = _norm(school)
+    e = _expand(n)
+    cands = [NET_ALIASES.get(n), NET_ALIASES.get(e), n, e, e.replace("saint ", "st ", 1), n.replace("st ", "saint ", 1),
+             e + " university", e.replace(" university", ""), n.replace(" university", "")]
+    for cand in cands:
+        if cand and cand in idx:
+            return idx[cand]
+    return None
+
+
+def write_net(teams, season_start):
+    """College: the NCAA's NET rankings with each team's Quad 1-4 records (data/ncaab/net.json).
+    The page shows last season's final rankings until the new NET comes out in early December; `current`
+    says whether these are this season's."""
+    import html as _html
+    out_path = OUT.parent / "net.json"
+    try:
+        req = urllib.request.Request(NET_URL, headers={"User-Agent": "sports-tracker/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            page = resp.read().decode("utf-8", "ignore")
+    except Exception as exc:
+        print(f"  NET rankings: {exc}", file=sys.stderr)
+        return
+    rows = [[_html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S)]
+            for r in re.findall(r"<tr>(.*?)</tr>", page, re.S)]
+    rows = [r for r in rows if len(r) >= 13 and r[0].isdigit()]
+    m = re.search(r"Through Games ([A-Za-z]{3})\.? (\d{1,2}) (\d{4})", page)
+    through = None
+    if m:
+        try:
+            through = datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%b %d %Y").date().isoformat()
+        except ValueError:
+            through = None
+    idx = net_name_index(teams)
+    ranks, unmatched = {}, []
+    for r in rows:
+        abbr = match_net_name(r[1], idx)
+        if not abbr:
+            unmatched.append(r[1])
+            continue
+        ranks[abbr] = {"rank": int(r[0]), "record": r[2], "q": r[9:13]}
+    current = bool(through and through >= season_start)
+    out_path.write_text(json.dumps({"through": through, "current": current, "teams": ranks, "unmatched": unmatched},
+                                   separators=(",", ":"), sort_keys=True))
+    print(f"Saved NET rankings through {through} ({'this' if current else 'last'} season): {len(ranks)} teams, {len(unmatched)} unmatched")
 
 
 def first_season(current_year):

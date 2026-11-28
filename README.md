@@ -88,6 +88,10 @@ Pick **College Basketball** in the sport menu. It has the same views as the NBA,
 - **Player pages**: bio (position, class, hometown), college career with percentiles among players at the same position each season, and a shot chart compared with every Division I shot this season.
 - **Live scores** with box scores.
 
+- **Team pages** (`#cbbteam-<ABBR>`): tap a team on Team stats, Standings or Rankings, an opponent in a schedule, or the team line on a player page. At the top: AP rank, conference and standing, overall, conference and home/away/neutral records, and **Quad 1–4 records**. Then the full schedule (results, upcoming games with TV, and each game's quadrant), season team stats with Division I ranks, and every player's per-game stats.
+
+**Quadrants** follow the NCAA's rules: the opponent's NET rank by site (Quad 1 = 1–30 home, 1–50 neutral, 1–75 away; Quad 2 = 31–75 / 51–100 / 76–135; Quad 3 = 76–160 / 101–200 / 136–240; Quad 4 = the rest; non-Division I games don't count). The daily update reads the official NET from NCAA.com into `data/ncaab/net.json`; until this season's NET is released (usually early December) the page uses the site's own net-rating ranking as a stand-in and says so.
+
 A **Show** menu narrows Team stats, Matchups, Players and Live scores to the Top 25, all of Division I, or one conference.
 
 `python3 scripts/fetch_nba.py ncaab` builds it (the daily GitHub Action runs it) into `data/ncaab/`. The files match the NBA's, except player pages: each team has one file with its players' bios and careers (`data/ncaab/teams/ABBR.json`), and shots are stored by team and month (`data/ncaab/shots/ABBR/YYYY-MM.json`), so a player page only downloads its own team's data. League-wide season stats cover the last five seasons.
