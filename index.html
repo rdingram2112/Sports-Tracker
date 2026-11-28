@@ -959,6 +959,27 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .pl li.scoring .pl-text { font-weight: 600; }
 .pl .pl-score { font-size: 12px; color: var(--good-fg); font-weight: 700; }
 .gd-preview .cfb-card { box-shadow: none; }
+.lp-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; display: grid; gap: 6px; }
+.lp-card.lp-score { border-color: color-mix(in srgb, var(--good-fg) 45%, var(--line)); }
+.lp-meta { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.lp-meta b { color: var(--fg); font-size: 14px; }
+.lp-meta .logo { width: 20px; height: 20px; }
+.lp-text { font-size: 15px; line-height: 1.4; font-weight: 500; }
+.sp-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.sp-q { padding: 6px 12px; font: 700 12px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--head-bg); border-top: 1px solid var(--line); }
+.sp-q:first-child { border-top: 0; }
+.sp { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-top: 1px solid var(--line); }
+.sp-q + .sp { border-top: 0; }
+.sp-badge { display: inline-grid; place-items: center; height: 22px; border-radius: 6px; font: 700 11px var(--font-display); letter-spacing: 0.06em; background: var(--surface-2); color: var(--muted); margin-top: 1px; }
+.sp-badge.sp-td { background: var(--good-bg); color: var(--good-fg); }
+.sp-badge.sp-fg { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.sp-main { min-width: 0; display: grid; gap: 2px; }
+.sp-top { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.sp-top b { color: var(--fg); font-size: 13px; }
+.sp-top .logo { width: 18px; height: 18px; }
+.sp-text { font-size: 14px; }
+.sp-score { display: grid; text-align: right; font: 600 13px var(--font-body); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.sp-none { padding: 12px; color: var(--muted); }
 .wp-wrap { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px 4px 0; }
 .wp-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
 .wp-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; }
@@ -1567,7 +1588,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
       <div class="gd-head">
         <div class="gd-title" id="gd-title"></div>
         <div class="gd-actions">
-          <div class="seg gd-tabs" id="gd-tabs" role="group" aria-label="Game view" hidden><button type="button" data-gtab="game">Field</button><button type="button" data-gtab="box">Box score</button></div>
+          <div class="seg gd-tabs" id="gd-tabs" role="group" aria-label="Game view" hidden><button type="button" data-gtab="game">Game</button><button type="button" data-gtab="drives">Drives</button><button type="button" data-gtab="box">Box score</button></div>
           <button type="button" class="gd-toggle" id="gd-toggle" aria-pressed="false">Show all stats</button>
           <button type="button" class="gd-close" id="gd-close" aria-label="Close box score">✕</button>
         </div>
@@ -4391,7 +4412,10 @@ function parseCfbBox(json) {
       athletes: (cat.athletes || []).map(a => ({ id: String(a.athlete?.id || ""), name: a.athlete?.displayName || "", short: a.athlete?.shortName || a.athlete?.displayName || "", stats: a.stats || [] })) }]))]));
   const wp = (json.winprobability || []).at(-1)?.homeWinPercentage;
   return { cfb: true, id: String(header.id || ""), state: st.state, detail: st.shortDetail || st.detail || "", start: header.date, sides, teamStats, players,
-    drives: parseDrives(json, sides), winprob: wp == null ? null : wp, wpSeries: wpSeries(json) };
+    drives: parseDrives(json, sides), winprob: wp == null ? null : wp, wpSeries: wpSeries(json),
+    scoring: (json.scoringPlays || []).map(p => ({ text: String(p.text || "").trim(), period: p.period?.number || null, clock: p.clock?.displayValue || "",
+      team: String(p.team?.id || ""), away: p.awayScore, home: p.homeScore, kind: p.scoringType?.abbreviation || p.type?.abbreviation || "",
+      kindName: p.scoringType?.displayName || p.type?.text || "" })) };
 }
 
 // Which of our player pages an ESPN athlete id has, if any
@@ -4417,7 +4441,7 @@ function renderCfbBox(data) {
       : `<div class="gd-state">${esc(data.detail || "Final")}</div>`;
   title.innerHTML = away && home ? `<div class="gd-score">${side(away, started && a < h)}<span class="dash">@</span>${side(home, started && h < a)}</div>${stateText}` : "Box score";
   syncGdTabs(data);
-  if (box.tab === "game") { body.innerHTML = renderGameTab(data); return; }
+  if (box.tab === "game" || box.tab === "drives") { body.innerHTML = renderGameTab(data); return; }
   if (!started || !Object.keys(data.players).length) {
     body.innerHTML = `<div class="gd-msg">The box score appears once the game kicks off.</div>`;
     return;
@@ -4555,6 +4579,7 @@ function fieldSvg(data, s) {
 
 function renderGameTab(data) {
   const { away, home } = data.sides;
+  const sideOf = id => id === home.id ? home : away;
   const mini = t => cfbLogo(t).replace(/width="34" height="34"/g, 'width="20" height="20"');
   if (data.state === "pre") {
     const g = cfb.data?.weeks.flatMap(w => w.games).find(x => x.id === data.id);
@@ -4582,12 +4607,28 @@ function renderGameTab(data) {
       <span>${esc(away.abbr)} ${Math.round((1 - wp) * 100)}%</span>
       <div class="fl-wpbar"><i style="width:${(1 - wp) * 100}%;background:#${String(away.color || "777").replace("#", "")}"></i><i style="width:${wp * 100}%;background:#${String(home.color || "999").replace("#", "")}"></i></div>
       <span>${Math.round(wp * 100)}% ${esc(home.abbr)}</span></div>` : "";
-  const situation = s ? `<div class="fl-sit"><b>${mini(s.team === home.id ? home : away)}${esc(s.label)}</b>${lastDrive && s.team === lastDrive.teamId && lastDrive.desc ? `<span>This drive: ${esc(lastDrive.desc)}</span>` : ""}${lastPlay ? `<span class="fl-last">Last play: ${esc(lastPlay.text)}</span>` : ""}</div>`
-    : between ? `<div class="fl-sit"><b>${esc(between)}</b><span>Waiting for the next snap.</span>${lastPlay ? `<span class="fl-last">Last play: ${esc(lastPlay.text)}</span>` : ""}</div>`
-    : data.state === "post" ? `<div class="fl-sit"><b>Final</b></div>` : "";
+  const situation = s ? `<div class="fl-sit"><b>${mini(s.team === home.id ? home : away)}${esc(s.label)}</b>${lastDrive && s.team === lastDrive.teamId && lastDrive.desc ? `<span>This drive: ${esc(lastDrive.desc)}</span>` : ""}</div>`
+    : between ? `<div class="fl-sit"><b>${esc(between)}</b><span>Waiting for the next snap.</span></div>` : "";
+  // The latest play, on its own card
+  const lpTeam = lastPlay ? sideOf(lastPlay.start.team || lastDrive.teamId) : null;
+  const latest = lastPlay ? `<section class="gd-team"><h3>${data.state === "post" ? "Final play" : "Latest play"}</h3>
+    <div class="lp-card${lastPlay.scoring ? " lp-score" : ""}"><div class="lp-meta">${mini(lpTeam)}<b>${esc(lpTeam.abbr)}</b><span>${lastPlay.period ? `${lastPlay.period > 4 ? "OT" : "Q" + lastPlay.period} ` : ""}${esc(lastPlay.clock)}${lastPlay.dd ? ` · ${esc(lastPlay.dd)}` : ""}</span></div>
+    <div class="lp-text">${esc(lastPlay.text)}</div>${lastPlay.scoring ? `<div class="pl-score">${esc(away.abbr)} ${lastPlay.away ?? ""} – ${esc(home.abbr)} ${lastPlay.home ?? ""}</div>` : ""}</div></section>` : "";
+  // Scoring plays, by quarter
+  const sc = data.scoring || [];
+  const qName = n => n > 4 ? (n === 5 ? "Overtime" : `Overtime ${n - 4}`) : ["1st", "2nd", "3rd", "4th"][n - 1] + " quarter";
+  let lastQ = null;
+  const scoringHtml = sc.length ? sc.map(p => {
+    const t = sideOf(p.team);
+    const qh = p.period !== lastQ ? `<li class="sp-q">${qName(p.period || 1)}</li>` : "";
+    lastQ = p.period;
+    const badge = /TD|touchdown/i.test(p.kind + p.kindName) ? "TD" : /FG|field goal/i.test(p.kind + p.kindName) ? "FG" : /safety|SF/i.test(p.kind + p.kindName) ? "SAF" : (p.kind || "").slice(0, 3);
+    return `${qh}<li class="sp"><span class="sp-badge sp-${badge.toLowerCase()}">${esc(badge)}</span><div class="sp-main"><div class="sp-top">${mini(t)}<b>${esc(t.abbr)}</b><span>${esc(p.clock)}</span></div><div class="sp-text">${esc(p.text)}</div></div><div class="sp-score"><span>${esc(away.abbr)} ${p.away ?? ""}</span><span>${esc(home.abbr)} ${p.home ?? ""}</span></div></li>`;
+  }).join("") : `<li class="sp-none">No scoring yet.</li>`;
+  const scoringSec = `<section class="gd-team"><h3>Scoring plays</h3><ol class="sp-list">${scoringHtml}</ol></section>`;
   const field = data.state === "in" ? `<div class="fl-wrap">${fieldSvg(data, s)}<div class="fl-key"><span><i class="k-los"></i>Line of scrimmage</span><span><i class="k-fd"></i>First down</span><span><i class="k-drive"></i>This drive</span></div></div>` : "";
 
-  const sideOf = id => id === home.id ? home : away;
+  if (box.tab !== "drives") return `${field}${situation}${wpBar}${latest}${scoringSec}`;
   const drivesHtml = drives.length ? [...drives].reverse().map((dr, i) => {
     const t = sideOf(dr.teamId);
     const open = box.openDrives ? box.openDrives.has(dr.id) : i === 0;
@@ -4597,16 +4638,17 @@ function renderGameTab(data) {
       <summary>${mini(t)}<b>${esc(t.abbr)}</b><span class="dr-res">${esc(res)}</span><span class="dr-desc">${esc(dr.desc)}${dr.startText ? ` · from ${esc(dr.startText)}` : ""}</span></summary>
       <ol class="pl">${plays || "<li>No plays yet.</li>"}</ol></details>`;
   }).join("") : `<div class="gd-msg">No play-by-play yet.</div>`;
-  return `${field}${situation}${wpBar}<section class="gd-team"><h3>Play-by-play</h3><div class="drives">${drivesHtml}</div></section>`;
+  return `<section class="gd-team"><h3>Drives</h3><div class="drives">${drivesHtml}</div></section>`;
 }
 
 function syncGdTabs(data) {
   const tabs = document.getElementById("gd-tabs");
   tabs.hidden = false;
-  if (!box.tab) box.tab = data.state === "post" ? "box" : "game";
+  if (!box.tab || (box.tab === "drives" && data.state === "pre")) box.tab = "game";
   tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gtab === box.tab)));
-  tabs.querySelector('[data-gtab="game"]').textContent = data.state === "pre" ? "Preview" : data.state === "in" ? "Field" : "Plays";
-  document.getElementById("gd-toggle").hidden = box.tab === "game";
+  tabs.querySelector('[data-gtab="game"]').textContent = data.state === "pre" ? "Preview" : "Game";
+  tabs.querySelector('[data-gtab="drives"]').hidden = data.state === "pre";
+  document.getElementById("gd-toggle").hidden = box.tab !== "box";
 }
 document.getElementById("gd-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-gtab]");
