@@ -654,9 +654,12 @@ tbody tr:hover td { background: var(--head-bg); }
 .bk-note { padding: 4px 10px 6px; font-size: 11px; color: var(--muted); background: var(--head-bg); border-top: 1px solid var(--line); }
 /* College Football Playoff tree: four rounds, with bracket lines joining each pair */
 .cb-scroll { overflow-x: auto; padding: 2px 2px 8px; }
-.cb-tree { --gap: 30px; display: grid; grid-template-columns: repeat(4, minmax(200px, 250px)); grid-template-rows: auto auto; column-gap: var(--gap); row-gap: 8px; }
+.cb-tree { --gap: 30px; --colw: minmax(210px, 250px); display: grid; grid-template-rows: auto auto; column-gap: var(--gap); row-gap: 8px; }
 .cb-head { grid-row: 1; font: 700 12px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.cb-col { grid-row: 2; display: grid; grid-template-rows: repeat(4, 128px); }
+.cb-col { grid-row: 2; display: grid; }
+.cb-pis { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 20px; }
+.cb-pi { display: grid; gap: 8px; }
+.cb-pi-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .cb-cell { position: relative; display: flex; align-items: center; }
 .cb-box { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; position: relative; z-index: 1; }
 .cb-label { padding: 4px 10px; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--head-bg); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -672,7 +675,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .cb-in2::after { content: ""; position: absolute; left: calc(-1 * var(--gap) / 2); width: calc(var(--gap) / 2); top: 50%; border-top: 2px solid var(--line); }
 .cb-swipe { display: none; }
 @media (max-width: 760px) {
-  .cb-tree { --gap: 22px; grid-template-columns: repeat(4, 200px); }
+  .cb-tree { --gap: 22px; --colw: 200px; }
   .cb-swipe { display: block; margin-top: -4px; }
   .bk-rounds { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
   .bk-games { gap: 8px; }
@@ -4799,7 +4802,7 @@ function renderStandings() {
   let body = "";
   if (tab === "playoffs") {
     const b = sport === "nba" ? bracketNba(c.standings) : sport === "nfl" ? bracketNfl(c.standings) : bracketCfp(c.standings, c.rankings);
-    box.innerHTML = `<div class="st-controls">${controls}</div>` + (!b ? `<div class="empty">No rankings posted yet, so there's no projected field.</div>` : b.cfp ? renderCfpTree(b) : renderBracket(b));
+    box.innerHTML = `<div class="st-controls">${controls}</div>` + (!b ? `<div class="empty">No rankings posted yet, so there's no projected field.</div>` : b.cfp ? renderCfpTree(b) : (b.before || "") + renderTree(b.tree) + `<p class="pp-note">${b.note}</p>`);
     return;
   }
   if (tab === "rankings") {
@@ -4852,42 +4855,38 @@ document.addEventListener("change", e => {
 });
 
 /* ---------- projected playoff brackets (NBA, NFL, College Football Playoff) ----------
-   "If the season ended today": seeds from the current standings (or the CFP rankings), and the
-   better seed advances every round. */
+   "If the season ended today": seeds from the current standings (or the CFP rankings). Brackets show
+   the seeded field only; later rounds are "winner of" slots, so no results are projected. */
 const recPct = r => {
   const [w, l, t] = String(r || "").split("-").map(Number);
   const g = (w || 0) + (l || 0) + (t || 0);
   return g ? ((w || 0) + 0.5 * (t || 0)) / g : 0;
 };
 const bkTeam = (r, seed, extra = {}) => r ? { seed, name: r.name, logo: r.logo, id: r.id, record: r.record, ...extra } : null;
-const bkGame = (a, b, note = "") => {
-  const winner = !a ? b : !b ? a : a.seed <= b.seed ? a : b;
-  return { a, b, winner, note };
-};
-const bkFinal = (a, b, note = "") => {   // across conferences: better record
-  const winner = !a ? b : !b ? a : recPct(a.record) >= recPct(b.record) ? a : b;
-  return { a, b, winner, note };
-};
 
 function bracketNba(groups) {
-  const sections = [], champs = [];
+  const conf = {};
   for (const g of groups) {
     const s = {};
     for (const r of g.rows) if (r.seed) s[r.seed] = bkTeam(r, r.seed);
-    const pi1 = bkGame(s[7], s[8], "Winner is the 7 seed"), pi2 = bkGame(s[9], s[10], "Loser is out");
-    const loser1 = pi1.winner === s[7] ? s[8] : s[7];
-    const pi3 = bkGame(loser1, pi2.winner, "Winner is the 8 seed");
-    const seven = pi1.winner && { ...pi1.winner, seed: 7 }, eight = pi3.winner && { ...pi3.winner, seed: 8 };
-    const r1 = [bkGame(s[1], eight), bkGame(s[4], s[5]), bkGame(s[3], s[6]), bkGame(s[2], seven)];
-    const sf = [bkGame(r1[0].winner, r1[1].winner), bkGame(r1[2].winner, r1[3].winner)];
-    const cf = [bkGame(sf[0].winner, sf[1].winner)];
-    champs.push(cf[0].winner);
-    sections.push({ name: `${g.name} Conference`, rounds: [
-      { name: "Play-in", games: [pi1, pi2, pi3] }, { name: "First round", games: r1 },
-      { name: "Conference semifinals", games: sf }, { name: "Conference finals", games: cf }] });
+    conf[/^east/i.test(g.name) ? "East" : "West"] = s;
   }
-  sections.push({ name: "NBA Finals", rounds: [{ name: "Finals", games: [bkFinal(champs[0], champs[1], "Better record has home court")] }] });
-  return { sections, note: "Seeds 1–6 go straight to the first round; 7–10 play in for the last two spots. Every series goes to the better seed (the Finals to the better record)." };
+  const t = treeParts();
+  const col1 = [], playIn = [];
+  for (const side of ["East", "West"]) {
+    const s = conf[side] || {};
+    col1.push(t.box("First round · " + side, t.team(s[1]), t.slot("Play-in 8 seed")), t.box("First round · " + side, t.team(s[4]), t.team(s[5])),
+      t.box("First round · " + side, t.team(s[3]), t.team(s[6])), t.box("First round · " + side, t.team(s[2]), t.slot("Play-in 7 seed")));
+    playIn.push(`<div class="cb-pi"><div class="cb-head">${side} play-in</div><div class="cb-pi-games">
+      ${t.box("Winner is the 7 seed", t.team(s[7]), t.team(s[8]))}${t.box("Loser is out", t.team(s[9]), t.team(s[10]))}
+      ${t.box("Winner is the 8 seed", t.slot("Loser of 7/8"), t.slot("Winner of 9/10"))}</div></div>`);
+  }
+  const semis = [0, 1, 2, 3].map(i => t.box(`Conference semifinal · ${i < 2 ? "East" : "West"}`, t.slot(`First-round winner (${["1/8", "3/6", "1/8", "3/6"][i]})`), t.slot(`First-round winner (${["4/5", "2/7", "4/5", "2/7"][i]})`)));
+  const finals = ["East", "West"].map(side => t.box(`${side} finals`, t.slot("Semifinal winner"), t.slot("Semifinal winner")));
+  const nbaFinal = [t.box("NBA Finals", t.slot("East champion"), t.slot("West champion"))];
+  return { tree: { rows: 8, cols: [["First round", col1, "in0"], ["Conf. semifinals", semis, "in2"], ["Conf. finals", finals, "in2"], ["NBA Finals", nbaFinal, "in2"]] },
+    before: `<div class="cb-pis">${playIn.join("")}</div>`,
+    note: "Seeds if the season ended today: 1–6 in each conference go straight to the first round; 7–10 play in for the last two spots. No results are projected." };
 }
 
 function bracketNfl(groups) {
@@ -4896,19 +4895,40 @@ function bracketNfl(groups) {
     const conf = /^AFC/.test(g.name) ? "AFC" : /^NFC/.test(g.name) ? "NFC" : g.parent || g.name;
     for (const r of g.rows) if (r.seed && r.seed <= 7) (confs[conf] ||= {})[r.seed] = bkTeam(r, r.seed);
   }
-  const sections = [], champs = [];
+  const t = treeParts();
+  const wc = [], div = [], cc = [];
   for (const conf of ["AFC", "NFC"]) {
     const s = confs[conf] || {};
-    const wc = [bkGame(s[2], s[7]), bkGame(s[3], s[6]), bkGame(s[4], s[5])];
-    const left = wc.map(g => g.winner).filter(Boolean).sort((a, b) => a.seed - b.seed);
-    const div = [bkGame(s[1], left[2], "1 seed hosts the lowest seed left"), bkGame(left[0], left[1])];
-    const cc = [bkGame(div[0].winner, div[1].winner)];
-    champs.push(cc[0].winner);
-    sections.push({ name: conf, rounds: [
-      { name: "Wild Card", games: wc, bye: s[1] }, { name: "Divisional", games: div }, { name: `${conf} Championship`, games: cc }] });
+    wc.push(t.box(`${conf} · Bye`, t.team(s[1]), t.slot("Off Wild Card weekend")), t.box(`${conf} Wild Card`, t.team(s[2]), t.team(s[7])),
+      t.box(`${conf} Wild Card`, t.team(s[3]), t.team(s[6])), t.box(`${conf} Wild Card`, t.team(s[4]), t.team(s[5])));
+    div.push(t.box(`${conf} Divisional`, t.team(s[1]), t.slot("Lowest seed left")), t.box(`${conf} Divisional`, t.slot("Wild Card winner"), t.slot("Wild Card winner")));
+    cc.push(t.box(`${conf} Championship`, t.slot("Divisional winner"), t.slot("Divisional winner")));
   }
-  sections.push({ name: "Super Bowl", rounds: [{ name: "Super Bowl", games: [bkFinal(champs[0], champs[1])] }] });
-  return { sections, note: "Division winners are seeds 1–4, then three wild cards; the 1 seed gets a bye. Every game goes to the better seed (the Super Bowl to the better record)." };
+  const sb = [t.box("Super Bowl", t.slot("AFC champion"), t.slot("NFC champion"))];
+  return { tree: { rows: 8, cols: [["Wild Card", wc, "in0"], ["Divisional", div, "in2"], ["Conference", cc, "in2"], ["Super Bowl", sb, "in2"]] },
+    note: "Seeds if the season ended today: division winners are 1–4, then three wild cards, and the 1 seed gets a bye. The NFL reseeds after the Wild Card round, so the 1 seed plays the lowest seed left and the other two winners meet. No results are projected." };
+}
+
+// Pieces shared by the bracket drawings: team rows, "winner of" slots and game boxes
+function treeParts() {
+  const team = t => t
+    ? `<div class="cb-t"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.record || "")}</span></div>`
+    : `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">TBD</span></div>`;
+  const slot = text => `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">${esc(text)}</span></div>`;
+  const box = (label, a, b) => `<div class="cb-box"><div class="cb-label">${esc(label)}</div>${a}${b}</div>`;
+  return { team, slot, box };
+}
+
+// A bracket: columns of games; each column either lines up 1:1 with the last ("in1") or joins pairs ("in2").
+function renderTree(tree, title) {
+  const head = tree.cols.map(([name], i) => `<div class="cb-head" style="grid-column:${i + 1}">${esc(name)}</div>`).join("");
+  const cols = tree.cols.map(([, boxes, join], i) => {
+    const span = tree.rows / boxes.length;
+    const cells = boxes.map((b, k) => `<div class="cb-cell ${join === "in0" ? "" : "cb-" + join}" style="grid-row:${k * span + 1} / span ${span}">${b}</div>`).join("");
+    return `<div class="cb-col" style="grid-column:${i + 1};grid-template-rows:repeat(${tree.rows}, 128px)">${cells}</div>`;
+  }).join("");
+  return `<section class="bk-sec">${title ? `<h3>${esc(title)}</h3>` : ""}<div class="cb-scroll"><div class="cb-tree" style="grid-template-columns:repeat(${tree.cols.length}, var(--colw))">${head}${cols}</div></div>
+    <p class="pp-note cb-swipe">Swipe sideways to see the whole bracket.</p></section>`;
 }
 
 function bracketCfp(groups, rankings) {
@@ -4942,40 +4962,17 @@ function bracketCfp(groups, rankings) {
 
 // The College Football Playoff drawn as a bracket: first round → quarterfinals → semifinals → title game
 function renderCfpTree(b) {
-  const s = b.field;
-  const team = t => t
-    ? `<div class="cb-t"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.record || "")}</span></div>`
-    : "";
-  const slot = text => `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">${esc(text)}</span></div>`;
-  const box = (label, a, b2) => `<div class="cb-box"><div class="cb-label">${label}</div>${a}${b2}</div>`;
-  // first round games line up with the quarterfinal each one feeds
-  const r1 = [[8, 9, 1], [5, 12, 4], [6, 11, 3], [7, 10, 2]];
-  const col1 = r1.map(([hi, lo], i) => `<div class="cb-cell" style="grid-row:${i + 1}">${box(`First round · at ${esc(s[hi]?.name || "#" + hi)}`, team(s[hi]), team(s[lo]))}</div>`).join("");
-  const col2 = r1.map(([hi, lo, bye], i) => `<div class="cb-cell cb-in1" style="grid-row:${i + 1}">${box(`Quarterfinal ${i + 1}`, team(s[bye]), slot(`Winner ${hi}/${lo}`))}</div>`).join("");
-  const col3 = [0, 1].map(i => `<div class="cb-cell cb-in2" style="grid-row:${i * 2 + 1} / span 2">${box(`Semifinal ${i + 1}`, slot(`Quarterfinal ${i * 2 + 1} winner`), slot(`Quarterfinal ${i * 2 + 2} winner`))}</div>`).join("");
-  const col4 = `<div class="cb-cell cb-in2" style="grid-row:1 / span 4">${box("National Championship", slot("Semifinal 1 winner"), slot("Semifinal 2 winner"))}</div>`;
-  return `<section class="bk-sec"><h3>College Football Playoff</h3>
-    <div class="cb-scroll"><div class="cb-tree">
-      <div class="cb-head" style="grid-column:1">First round</div><div class="cb-head" style="grid-column:2">Quarterfinals</div>
-      <div class="cb-head" style="grid-column:3">Semifinals</div><div class="cb-head" style="grid-column:4">Championship</div>
-      <div class="cb-col" style="grid-column:1">${col1}</div><div class="cb-col" style="grid-column:2">${col2}</div>
-      <div class="cb-col" style="grid-column:3">${col3}</div><div class="cb-col" style="grid-column:4">${col4}</div>
-    </div></div>
-    <p class="pp-note cb-swipe">Swipe sideways to see the whole bracket.</p></section>
-    <p class="pp-note">${b.note}</p>`;
+  const s = b.field, t = treeParts();
+  const r1 = [[8, 9, 1], [5, 12, 4], [6, 11, 3], [7, 10, 2]];  // each first-round game feeds the quarterfinal beside it
+  const tree = { rows: 4, cols: [
+    ["First round", r1.map(([hi, lo]) => t.box(`First round · at ${s[hi]?.name || "#" + hi}`, t.team(s[hi]), t.team(s[lo]))), "in0"],
+    ["Quarterfinals", r1.map(([hi, lo, bye], i) => t.box(`Quarterfinal ${i + 1}`, t.team(s[bye]), t.slot(`Winner ${hi}/${lo}`))), "in1"],
+    ["Semifinals", [0, 1].map(i => t.box(`Semifinal ${i + 1}`, t.slot(`Quarterfinal ${i * 2 + 1} winner`), t.slot(`Quarterfinal ${i * 2 + 2} winner`))), "in2"],
+    ["Championship", [t.box("National Championship", t.slot("Semifinal 1 winner"), t.slot("Semifinal 2 winner"))], "in2"],
+  ] };
+  return renderTree(tree, "College Football Playoff") + `<p class="pp-note">${b.note}</p>`;
 }
 
-function renderBracket(b) {
-  const team = (t, win) => t
-    ? `<div class="bk-t${win ? " win" : " lose"}"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${t.rank && t.rank !== t.seed ? `<span class="rk">${t.rank}</span>` : ""}${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.record || "")}</span></div>`
-    : `<div class="bk-t tbd"><span class="bk-seed"></span><span class="bk-nm">TBD</span></div>`;
-  const game = g => `<div class="bk-g">${team(g.a, g.winner === g.a)}${team(g.b, g.winner === g.b)}${g.note ? `<div class="bk-note">${esc(g.note)}</div>` : ""}</div>`;
-  return b.sections.map(sec => `<section class="bk-sec"><h3>${esc(sec.name)}</h3><div class="bk-rounds">${sec.rounds.map(r => `
-      <div class="bk-round"><div class="bk-rname">${esc(r.name)}</div><div class="bk-games">
-        ${r.bye ? `<div class="bk-g bk-bye">${team(r.bye, true)}<div class="bk-note">Bye</div></div>` : ""}
-        ${r.games.map(game).join("")}</div></div>`).join("")}</div></section>`).join("") +
-    `<p class="pp-note">Projected as if the season ended today. ${b.note}</p>`;
-}
 
 function openCfbBox(gameId) {
   box.gameId = gameId;
