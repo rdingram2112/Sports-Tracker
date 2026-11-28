@@ -630,6 +630,32 @@ tbody tr:hover td { background: var(--head-bg); }
 .st-up { color: var(--good-fg); font-weight: 600; } .st-down { color: var(--bad-fg); font-weight: 600; }
 .st-same, .st-new { color: var(--muted); font-size: 12px; }
 .st-table small { color: var(--muted); }
+/* Projected brackets: rounds side by side on wide screens, stacked on phones */
+.bk-sec { display: grid; gap: 8px; }
+.bk-sec h3 { margin: 6px 0 0; font: 700 20px var(--font-display); }
+.bk-rounds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 300px); gap: 14px; overflow-x: auto; padding-bottom: 4px; }
+.bk-round { display: grid; grid-template-rows: auto 1fr; gap: 8px; }
+.bk-games { display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.bk-rname { font: 700 12px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.bk-g { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.bk-t { display: grid; grid-template-columns: 22px 20px 1fr auto; align-items: center; gap: 7px; padding: 7px 10px; font-size: 14px; }
+.bk-t + .bk-t { border-top: 1px solid var(--line); }
+.bk-t .logo { width: 20px; height: 20px; }
+.bk-t.win { font-weight: 700; }
+.bk-t.win .bk-seed { background: var(--accent); color: #fff; }
+.bk-t.lose { color: var(--muted); }
+.bk-t.lose .logo { opacity: 0.55; }
+.bk-t.tbd { color: var(--muted); font-style: italic; grid-template-columns: 22px 1fr; }
+.bk-seed { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-2); font: 700 12px var(--font-display); color: var(--muted); }
+.bk-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-nm .rk { font-size: 11px; color: var(--muted); margin-right: 3px; font-weight: 600; }
+.bk-champ { display: block; font-size: 11px; font-weight: 600; color: var(--accent); line-height: 1.1; }
+.bk-rec { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bk-note { padding: 4px 10px 6px; font-size: 11px; color: var(--muted); background: var(--head-bg); border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .bk-rounds { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
+  .bk-games { gap: 8px; }
+}
 @media (max-width: 760px) {
   .st-table .dk { display: none; }
   .st-nm { max-width: 110px; }
@@ -4652,10 +4678,10 @@ function redZoneFromDrives(drives, teamId) {
 
 /* ---------- standings and rankings (all four sports, straight from ESPN in the browser) ---------- */
 const ST_SOURCES = {
-  nba: { path: "basketball/nba", query: "", rankings: false, groups: "Conference" },
+  nba: { path: "basketball/nba", query: "", rankings: false, bracket: true, groups: "Conference" },
   ncaab: { path: "basketball/mens-college-basketball", query: "?group=50", rankings: true, groups: "Conference" },
-  nfl: { path: "football/nfl", query: "?level=3", rankings: false, groups: "Division" },
-  cfb: { path: "football/college-football", query: "?group=80", rankings: true, groups: "Conference" },
+  nfl: { path: "football/nfl", query: "?level=3", rankings: false, bracket: true, groups: "Division" },
+  cfb: { path: "football/college-football", query: "?group=80", rankings: true, bracket: true, groups: "Conference" },
 };
 const stView = { cache: {}, tab: load("st.stTab", {}), conf: load("st.stConf", {}), poll: load("st.stPoll", {}) };
 const stSport = () => isFbView(state.view) ? FB : BB;
@@ -4677,8 +4703,8 @@ function loadStandings(sport) {
 
 function parseStandings(json, sport) {
   const groups = [];
-  const walk = node => {
-    if (node.children?.length) { node.children.forEach(walk); return; }
+  const walk = (node, parent = null, parentShort = null) => {
+    if (node.children?.length) { node.children.forEach(c => node === json ? walk(c) : walk(c, node.name, node.shortName || node.name)); return; }
     if (!node.standings?.entries?.length) return;
     const rows = node.standings.entries.map(e => {
       const t = e.team || {};
@@ -4697,7 +4723,7 @@ function parseStandings(json, sport) {
       };
     });
     if (sport === "nba") rows.sort((a, b) => (a.seed || 99) - (b.seed || 99));
-    groups.push({ name: (node.name || "").replace(/ Conference$/, ""), short: node.abbreviation || node.name, rows });
+    groups.push({ name: (node.name || "").replace(/ Conference$/, ""), short: node.shortName || node.abbreviation || node.name, parent, parentShort, rows });
   };
   walk(json);
   return groups;
@@ -4728,7 +4754,7 @@ function renderStandings() {
   const box = document.getElementById(isFbView(state.view) ? "fbst-body" : "bbst-body");
   document.getElementById(isFbView(state.view) ? "bbst-body" : "fbst-body").innerHTML = ""; // one set of menus at a time
   const lgName = { nba: "NBA", ncaab: "College basketball", nfl: "NFL", cfb: "College football" }[sport];
-  document.getElementById("headline").textContent = `${lgName} ${src.rankings ? "standings & rankings" : "standings"}`;
+  document.getElementById("headline").textContent = `${lgName} ${(stView.tab[sport] === "playoffs" && src.bracket) ? "projected playoffs" : src.rankings ? "standings & rankings" : "standings"}`;
   if (isFbView(state.view)) document.getElementById("season").textContent = lgName;
   document.getElementById("updated").textContent = "Straight from ESPN; refreshed whenever you open this page.";
   loadStandings(sport);
@@ -4736,7 +4762,8 @@ function renderStandings() {
   if (!c?.standings) { box.innerHTML = `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
 
   const college = sport === "ncaab" || sport === "cfb";
-  const tab = src.rankings ? (stView.tab[sport] || "standings") : "standings";
+  const tabList = [["standings", "Standings"], ...(src.rankings ? [["rankings", "Rankings"]] : []), ...(src.bracket ? [["playoffs", "Playoffs"]] : [])];
+  const tab = tabList.some(([k]) => k === stView.tab[sport]) ? stView.tab[sport] : "standings";
   const apRank = {};
   const ap = c.rankings?.find(p => /^AP/i.test(p.name));
   for (const r of ap?.ranks || []) apRank[r.id] = r.rank;
@@ -4745,11 +4772,15 @@ function renderStandings() {
     return `<td class="tl"><span class="st-team"${link}>${stLogo(r.logo, r.id, college)}${badge && apRank[r.id] ? `<span class="rk">${apRank[r.id]}</span>` : ""}<span class="st-nm">${esc(r.name)}</span></span></td>`;
   };
 
-  let controls = src.rankings ? `<div class="seg st-tabs" role="group" aria-label="Standings or rankings">
-      <button type="button" data-sttab="standings" aria-pressed="${tab === "standings"}">Standings</button>
-      <button type="button" data-sttab="rankings" aria-pressed="${tab === "rankings"}">Rankings</button></div>` : "";
+  let controls = tabList.length > 1 ? `<div class="seg st-tabs" role="group" aria-label="Standings view">
+      ${tabList.map(([k, l]) => `<button type="button" data-sttab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>` : "";
 
   let body = "";
+  if (tab === "playoffs") {
+    const b = sport === "nba" ? bracketNba(c.standings) : sport === "nfl" ? bracketNfl(c.standings) : bracketCfp(c.standings, c.rankings);
+    box.innerHTML = `<div class="st-controls">${controls}</div>` + (b ? renderBracket(b) : `<div class="empty">No rankings posted yet, so there's no projected field.</div>`);
+    return;
+  }
   if (tab === "rankings") {
     const polls = c.rankings || [];
     if (!polls.length) { box.innerHTML = controls + `<div class="empty">No rankings posted.</div>`; return; }
@@ -4798,6 +4829,113 @@ document.addEventListener("change", e => {
   if (e.target.id === "st-conf") { stView.conf[stSport()] = e.target.value; save("st.stConf", stView.conf); renderStandings(); }
   if (e.target.id === "st-poll") { stView.poll[stSport()] = e.target.value; save("st.stPoll", stView.poll); renderStandings(); }
 });
+
+/* ---------- projected playoff brackets (NBA, NFL, College Football Playoff) ----------
+   "If the season ended today": seeds from the current standings (or the CFP rankings), and the
+   better seed advances every round. */
+const recPct = r => {
+  const [w, l, t] = String(r || "").split("-").map(Number);
+  const g = (w || 0) + (l || 0) + (t || 0);
+  return g ? ((w || 0) + 0.5 * (t || 0)) / g : 0;
+};
+const bkTeam = (r, seed, extra = {}) => r ? { seed, name: r.name, logo: r.logo, id: r.id, record: r.record, ...extra } : null;
+const bkGame = (a, b, note = "") => {
+  const winner = !a ? b : !b ? a : a.seed <= b.seed ? a : b;
+  return { a, b, winner, note };
+};
+const bkFinal = (a, b, note = "") => {   // across conferences: better record
+  const winner = !a ? b : !b ? a : recPct(a.record) >= recPct(b.record) ? a : b;
+  return { a, b, winner, note };
+};
+
+function bracketNba(groups) {
+  const sections = [], champs = [];
+  for (const g of groups) {
+    const s = {};
+    for (const r of g.rows) if (r.seed) s[r.seed] = bkTeam(r, r.seed);
+    const pi1 = bkGame(s[7], s[8], "Winner is the 7 seed"), pi2 = bkGame(s[9], s[10], "Loser is out");
+    const loser1 = pi1.winner === s[7] ? s[8] : s[7];
+    const pi3 = bkGame(loser1, pi2.winner, "Winner is the 8 seed");
+    const seven = pi1.winner && { ...pi1.winner, seed: 7 }, eight = pi3.winner && { ...pi3.winner, seed: 8 };
+    const r1 = [bkGame(s[1], eight), bkGame(s[4], s[5]), bkGame(s[3], s[6]), bkGame(s[2], seven)];
+    const sf = [bkGame(r1[0].winner, r1[1].winner), bkGame(r1[2].winner, r1[3].winner)];
+    const cf = [bkGame(sf[0].winner, sf[1].winner)];
+    champs.push(cf[0].winner);
+    sections.push({ name: `${g.name} Conference`, rounds: [
+      { name: "Play-in", games: [pi1, pi2, pi3] }, { name: "First round", games: r1 },
+      { name: "Conference semifinals", games: sf }, { name: "Conference finals", games: cf }] });
+  }
+  sections.push({ name: "NBA Finals", rounds: [{ name: "Finals", games: [bkFinal(champs[0], champs[1], "Better record has home court")] }] });
+  return { sections, note: "Seeds 1–6 go straight to the first round; 7–10 play in for the last two spots. Every series goes to the better seed (the Finals to the better record)." };
+}
+
+function bracketNfl(groups) {
+  const confs = {};
+  for (const g of groups) {
+    const conf = /^AFC/.test(g.name) ? "AFC" : /^NFC/.test(g.name) ? "NFC" : g.parent || g.name;
+    for (const r of g.rows) if (r.seed && r.seed <= 7) (confs[conf] ||= {})[r.seed] = bkTeam(r, r.seed);
+  }
+  const sections = [], champs = [];
+  for (const conf of ["AFC", "NFC"]) {
+    const s = confs[conf] || {};
+    const wc = [bkGame(s[2], s[7]), bkGame(s[3], s[6]), bkGame(s[4], s[5])];
+    const left = wc.map(g => g.winner).filter(Boolean).sort((a, b) => a.seed - b.seed);
+    const div = [bkGame(s[1], left[2], "1 seed hosts the lowest seed left"), bkGame(left[0], left[1])];
+    const cc = [bkGame(div[0].winner, div[1].winner)];
+    champs.push(cc[0].winner);
+    sections.push({ name: conf, rounds: [
+      { name: "Wild Card", games: wc, bye: s[1] }, { name: "Divisional", games: div }, { name: `${conf} Championship`, games: cc }] });
+  }
+  sections.push({ name: "Super Bowl", rounds: [{ name: "Super Bowl", games: [bkFinal(champs[0], champs[1])] }] });
+  return { sections, note: "Division winners are seeds 1–4, then three wild cards; the 1 seed gets a bye. Every game goes to the better seed (the Super Bowl to the better record)." };
+}
+
+function bracketCfp(groups, rankings) {
+  const poll = (rankings || []).find(p => /playoff|cfp/i.test(p.full + p.name)) || (rankings || []).find(p => /^AP/i.test(p.name));
+  if (!poll) return null;
+  const rank = {};
+  for (const r of poll.ranks) rank[r.id] = r;
+  // Projected champion of each conference: its leader (the better of the two division leaders where a conference has divisions)
+  const byConf = {};
+  for (const g of groups) {
+    const conf = g.parentShort || g.short || g.name;
+    if (/indep/i.test(conf) || !g.rows.length) continue;
+    const lead = g.rows[0];
+    const cur = byConf[conf];
+    const better = (x, y) => (rank[x.id]?.rank ?? 99) - (rank[y.id]?.rank ?? 99) || recPct(y.conf) - recPct(x.conf) || recPct(y.record) - recPct(x.record);
+    if (!cur || better(lead, cur) < 0) byConf[conf] = lead;
+  }
+  const champs = Object.entries(byConf).map(([conf, r]) => ({ ...r, champOf: conf }));
+  const order = (a, b) => (rank[a.id]?.rank ?? 99) - (rank[b.id]?.rank ?? 99) || recPct(b.record) - recPct(a.record);
+  const autos = champs.sort(order).slice(0, 5);
+  const autoIds = new Set(autos.map(r => r.id));
+  const rows = {};
+  for (const g of groups) for (const r of g.rows) rows[r.id] = r;
+  const atLarge = poll.ranks.filter(r => !autoIds.has(r.id)).slice(0, 12 - autos.length)
+    .map(r => rows[r.id] || { id: r.id, name: r.name, logo: r.logo, record: r.record });
+  const field = [...autos, ...atLarge].sort(order).slice(0, 12)
+    .map((r, i) => bkTeam(r, i + 1, { rank: rank[r.id]?.rank, champ: autoIds.has(r.id) ? r.champOf : "" }));
+  const s = Object.fromEntries(field.map(t => [t.seed, t]));
+  const r1 = [bkGame(s[8], s[9]), bkGame(s[5], s[12]), bkGame(s[6], s[11]), bkGame(s[7], s[10])];
+  const qf = [bkGame(s[1], r1[0].winner), bkGame(s[4], r1[1].winner), bkGame(s[3], r1[2].winner), bkGame(s[2], r1[3].winner)];
+  const sf = [bkGame(qf[0].winner, qf[1].winner), bkGame(qf[2].winner, qf[3].winner)];
+  const fin = [bkGame(sf[0].winner, sf[1].winner)];
+  return { sections: [{ name: "College Football Playoff", rounds: [
+    { name: "First round", games: r1, note: "On campus" }, { name: "Quarterfinals", games: qf }, { name: "Semifinals", games: sf }, { name: "Championship", games: fin }] }],
+    note: `12 teams: the five highest-ranked conference champions (each conference's current leader, marked) plus the seven highest-ranked other teams, seeded by the ${poll.full}. Seeds 1–4 get byes. Every game goes to the better seed.` };
+}
+
+function renderBracket(b) {
+  const team = (t, win) => t
+    ? `<div class="bk-t${win ? " win" : " lose"}"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${t.rank && t.rank !== t.seed ? `<span class="rk">${t.rank}</span>` : ""}${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.record || "")}</span></div>`
+    : `<div class="bk-t tbd"><span class="bk-seed"></span><span class="bk-nm">TBD</span></div>`;
+  const game = g => `<div class="bk-g">${team(g.a, g.winner === g.a)}${team(g.b, g.winner === g.b)}${g.note ? `<div class="bk-note">${esc(g.note)}</div>` : ""}</div>`;
+  return b.sections.map(sec => `<section class="bk-sec"><h3>${esc(sec.name)}</h3><div class="bk-rounds">${sec.rounds.map(r => `
+      <div class="bk-round"><div class="bk-rname">${esc(r.name)}</div><div class="bk-games">
+        ${r.bye ? `<div class="bk-g bk-bye">${team(r.bye, true)}<div class="bk-note">Bye</div></div>` : ""}
+        ${r.games.map(game).join("")}</div></div>`).join("")}</div></section>`).join("") +
+    `<p class="pp-note">Projected as if the season ended today. ${b.note}</p>`;
+}
 
 function openCfbBox(gameId) {
   box.gameId = gameId;

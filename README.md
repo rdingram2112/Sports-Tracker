@@ -72,6 +72,12 @@ Pick **NFL** in the sport menu. It has the same views as college football (the s
 - **NFL** (`#nflstandings`): by division, with W-L-T, division record, point differential and streak (plus PCT, points for/against, home and road on wider screens).
 - **College football and college basketball** (`#cfbstandings`, `#cbbstandings`): a **Standings** tab by conference (pick one or show all), with conference and overall records, AP ranks next to names, home/away and differential on wider screens; and a **Rankings** tab with each poll ESPN publishes (College Football Playoff, AP, Coaches), showing record, poll points with first-place votes, movement from the previous poll and others receiving votes. College football team names open their team pages.
 
+**Projected playoffs**: the NBA, NFL and college football Standings pages have a **Playoffs** tab with a projected bracket, as if the season ended today, with the better seed winning every round:
+
+- **NBA**: seeds 1–6 in each conference, the play-in for 7–10 (7 vs 8, 9 vs 10, then for the 8 seed), first round, conference semifinals and finals, and the Finals (better record has home court).
+- **NFL**: ESPN's seeds 1–7 in each conference (division winners 1–4, the 1 seed on a bye), Wild Card, Divisional, conference championships and the Super Bowl.
+- **College Football Playoff**: 12 teams, the five highest-ranked conference champions (each conference's current leader, the better division leader where a conference has divisions) plus the seven highest-ranked other teams, seeded by the CFP rankings (AP before they're released), with byes for seeds 1–4, then the first round, quarterfinals, semifinals and title game.
+
 ## College basketball
 
 Pick **College Basketball** in the sport menu. It has the same views as the NBA, for men's Division I (`#cbbstats`, `#cbbmatchups`, `#cbbplayers`, `#cbblive`, `#cbbplayer-<id>`):
