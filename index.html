@@ -5149,8 +5149,9 @@ function loadStandings(sport) {
   Promise.all([
     get(`https://site.api.espn.com/apis/v2/sports/${src.path}/standings${src.query}`),
     src.rankings ? get(`https://site.api.espn.com/apis/site/v2/sports/${src.path}/rankings`).catch(() => null) : null,
+    sport === "cfb" ? fetch("data/cfb/cfp.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null) : null,
   ])
-    .then(([st, rk]) => { c.standings = parseStandings(st, sport); c.rankings = rk ? parseRankings(rk) : null; c.at = Date.now(); c.error = false; })
+    .then(([st, rk, cfpSaved]) => { c.standings = parseStandings(st, sport); c.rankings = rk ? parseRankings(rk) : null; c.cfpSaved = cfpSaved; c.at = Date.now(); c.error = false; })
     .catch(() => { c.error = true; })
     .finally(() => { c.loading = false; if (["standings", "cfbstandings"].includes(state.view)) render(); });
 }
@@ -5231,8 +5232,8 @@ function renderStandings() {
 
   let body = "";
   if (tab === "playoffs") {
-    const b = sport === "nba" ? bracketNba(c.standings) : sport === "nfl" ? bracketNfl(c.standings) : bracketCfp(c.standings, c.rankings);
-    box.innerHTML = `<div class="st-controls">${controls}</div>` + (!b ? `<div class="empty">No rankings posted yet, so there's no projected field.</div>` : b.cfp ? renderCfpTree(b) : (b.before || "") + renderTree(b.tree) + `<p class="pp-note">${b.note}</p>`);
+    const b = sport === "nba" ? bracketNba(c.standings) : sport === "nfl" ? bracketNfl(c.standings) : bracketCfp(c.standings, c.rankings, c.cfpSaved);
+    box.innerHTML = `<div class="st-controls">${controls}</div>` + (!b ? `<div class="empty">${sport === "cfb" ? "The playoff committee hasn't released its rankings yet this season, so there's no projected field." : "No rankings posted yet, so there's no projected field."}</div>` : b.cfp ? renderCfpTree(b) : (b.before || "") + renderTree(b.tree) + `<p class="pp-note">${b.note}</p>`);
     return;
   }
   if (tab === "top25") {
@@ -5586,8 +5587,11 @@ function renderTree(tree, title) {
     <p class="pp-note cb-swipe">Swipe sideways to see the whole bracket.</p></section>`;
 }
 
-function bracketCfp(groups, rankings) {
-  const poll = (rankings || []).find(p => /playoff|cfp/i.test(p.full + p.name)) || (rankings || []).find(p => /^AP/i.test(p.name));
+function bracketCfp(groups, rankings, saved) {
+  // Always the committee's rankings: ESPN's current list when it has them, otherwise the latest release the
+  // daily update saved (some weeks the new AP poll is out before the committee's). Never the AP poll.
+  const live = (rankings || []).find(p => /playoff|cfp/i.test(p.full + p.name));
+  const poll = live || (saved?.ranks?.length ? { name: "CFP", full: saved.name || "Playoff Committee Rankings", week: saved.week, date: saved.date, ranks: saved.ranks } : null);
   if (!poll) return null;
   const rank = {};
   for (const r of poll.ranks) rank[r.id] = r;
@@ -5612,7 +5616,7 @@ function bracketCfp(groups, rankings) {
   const field = [...autos, ...atLarge].sort(order).slice(0, 12)
     .map((r, i) => bkTeam(r, i + 1, { rank: rank[r.id]?.rank, champ: autoIds.has(r.id) ? r.champOf : "" }));
   return { cfp: true, field: Object.fromEntries(field.map(t => [t.seed, t])),
-    note: `The 12-team field if the season ended today: the five highest-ranked conference champions (each conference's current leader, marked) plus the seven highest-ranked other teams, seeded by the ${poll.full}. Seeds 1–4 get byes; first-round games are at the higher seed. No game results are projected.` };
+    note: `The 12-team field if the season ended today: the five highest-ranked conference champions (each conference's current leader, marked) plus the seven highest-ranked other teams, seeded by the ${poll.full}${!live && poll.week ? ` (${poll.week}${poll.date ? `, released ${new Date(poll.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}; the newest the committee has put out)` : ""}. Seeds 1–4 get byes; first-round games are at the higher seed. No game results are projected.` };
 }
 
 // The College Football Playoff drawn as a bracket: first round → quarterfinals → semifinals → title game

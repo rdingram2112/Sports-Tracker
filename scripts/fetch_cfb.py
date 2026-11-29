@@ -379,6 +379,26 @@ def red_zone(plays):
     return [sum(1 for d in trips if d[1]), len(trips)]
 
 
+def save_cfp(year, teams):
+    core = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football"
+    releases = get_json(f"{core}/seasons/{year}/rankings/21").get("rankings", [])
+    if not releases:
+        print("No CFP rankings yet this season")
+        return
+    latest = get_json(releases[-1]["$ref"].replace("http://", "https://"))
+    ranks = []
+    for r in latest.get("ranks", []):
+        m = re.search(r"/teams/(\d+)", (r.get("team") or {}).get("$ref", ""))
+        tid = m.group(1) if m else ""
+        t = teams.get(tid, {})
+        ranks.append({"rank": r.get("current"), "id": tid, "name": t.get("name", ""), "abbr": t.get("abbr", ""),
+                      "logo": t.get("logo", ""), "record": (r.get("record") or {}).get("summary", "")})
+    (DIR / "cfp.json").write_text(json.dumps({"season": year, "name": latest.get("name", "Playoff Committee Rankings"),
+                                              "week": (latest.get("occurrence") or {}).get("displayValue", ""),
+                                              "date": latest.get("date", ""), "ranks": ranks}, separators=(",", ":")))
+    print(f"CFP rankings: {(latest.get('occurrence') or {}).get('displayValue', '')} ({len(ranks)} teams)")
+
+
 def norm_name(name):
     """Loose school-name key so ESPN and CollegeFootballData names line up (accents, punctuation)."""
     name = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
@@ -556,6 +576,13 @@ def main():
     polls = get_json(f"{BASE}/rankings").get("rankings", [])
     poll = next((p for p in polls if "playoff" in (p.get("name", "") + p.get("shortName", "")).lower()), None) \
         or next((p for p in polls if p.get("name", "").startswith("AP")), None)
+    # The latest College Football Playoff committee rankings, for the projected bracket. ESPN's rankings list drops
+    # them some weeks (when the new AP poll is out before the committee's), so ask its data service for the
+    # season's committee releases and keep the newest.
+    try:
+        save_cfp(first.get("season", {}).get("year"), teams)
+    except Exception as exc:
+        print(f"  CFP rankings: {exc}", file=sys.stderr)
     ranks, poll_info = {}, None
     if poll:
         ranks = {str(r["team"]["id"]): r["current"] for r in poll.get("ranks", [])}
