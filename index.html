@@ -5140,7 +5140,7 @@ function renderStandings() {
 }
 
 /* ---------- college football recruiting (247Sports Composite via CollegeFootballData) ---------- */
-const rec = Object.assign({ data: null, loading: false, error: false, year: null, tab: "teams", pos: "all", st: "all", q: "", all: false },
+const rec = Object.assign({ data: null, loading: false, error: false, year: null, tab: "teams", pos: "all", st: "all", q: "", all: false, conf: load("st.recConf", "all") },
   (v => v && typeof v === "object" ? { year: v.year ?? null, tab: v.tab === "players" ? "players" : "teams" } : {})(load("st.rec", null)));
 function loadRecruiting() {
   if (rec.data || rec.loading) return;
@@ -5179,11 +5179,17 @@ function renderRecruiting() {
   let controls = seg("recyear", cycles.map(c => [c.year, `${c.year} class`]), cy.year) + seg("rectab", [["teams", "Teams"], ["players", "Players"]], rec.tab);
   let body = "";
   if (rec.tab === "teams") {
-    body = cy.teams.length ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
+    const confs = Object.entries(cfb.data?.conferences || {}).sort((a, b) => a[1].short.localeCompare(b[1].short));
+    if (confs.length && !confs.some(([id]) => id === rec.conf)) rec.conf = "all";
+    if (confs.length) controls += `<label class="cfb-filter"><span>Conference</span><select id="rec-conf"><option value="all">All</option>${confs.map(([id, c]) => `<option value="${esc(id)}"${id === rec.conf ? " selected" : ""}>${esc(c.short)}</option>`).join("")}</select></label>`;
+    const teams = rec.conf === "all" || !confs.length ? cy.teams : cy.teams.filter(t => cfb.data.teams[t.id]?.conf === rec.conf);
+    const note = `<p class="pp-note">${rec.conf !== "all" ? "RK is the national rank. " : ""}${cy.official ? "247Sports team rankings." : "247 hasn't finalized this class, so points are worked out here from each school's commits with 247's formula (each commit's rating minus 70, the best counting most). Checked against last year's final 247 points, it lands within a place or two near the top."} # is the number of commits (high school signees and commits); 5★-4★-3★ counts them by stars; Avg is the average rating (100 scale). Tap a school for its page.</p>`;
+    body = !cy.teams.length
+      ? `<div class="empty">No ${cy.year} commitments yet. ${cy.year > cycles[0].year ? "Next year's class fills in as the recruiting services rate it and players commit." : ""}</div>`
+      : !teams.length ? `<div class="empty">No ${cy.year} commits for this conference yet.</div>`
+      : `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
       <thead><tr><th class="tl">RK</th><th class="tl">Team</th><th>#</th><th>5★-4★-3★</th><th class="dk">Avg</th><th>Points</th></tr></thead>
-      <tbody>${cy.teams.map(t => `<tr><td class="st-rk tl">${t.rank}</td><td class="tl">${recSchool(t.team, t.id)}</td><td>${t.commits}</td><td>${t.five}-${t.four}-${t.three}</td><td class="dk">${(t.avg * 100).toFixed(2)}</td><td><b>${t.points.toFixed(2)}</b></td></tr>`).join("")}</tbody></table></div>
-      <p class="pp-note">${cy.official ? "247Sports team rankings." : "247 hasn't finalized this class, so points are worked out here from each school's commits with 247's formula (each commit's rating minus 70, the best counting most). Checked against last year's final 247 points, it lands within a place or two near the top."} # is the number of commits (high school signees and commits); 5★-4★-3★ counts them by stars; Avg is the average rating (100 scale). Tap a school for its page.</p>`
-      : `<div class="empty">No ${cy.year} commitments yet. ${cy.year > cycles[0].year ? "Next year's class fills in as the recruiting services rate it and players commit." : ""}</div>`;
+      <tbody>${teams.map(t => `<tr><td class="st-rk tl">${t.rank}</td><td class="tl">${recSchool(t.team, t.id)}</td><td>${t.commits}</td><td>${t.five}-${t.four}-${t.three}</td><td class="dk">${(t.avg * 100).toFixed(2)}</td><td><b>${t.points.toFixed(2)}</b></td></tr>`).join("")}</tbody></table></div>${note}`;
   } else {
     const positions = [...new Set(cy.players.map(p => p.pos).filter(Boolean))].sort();
     const states = [...new Set(cy.players.map(p => p.st).filter(Boolean))].sort();
@@ -5246,6 +5252,7 @@ document.addEventListener("click", e => {
   renderRecruiting();
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "rec-conf") { rec.conf = e.target.value; save("st.recConf", rec.conf); renderRecruiting(); }
   if (e.target.id === "rec-pos") { rec.pos = e.target.value; rec.all = false; renderRecruiting(); }
   if (e.target.id === "rec-st") { rec.st = e.target.value; rec.all = false; renderRecruiting(); }
 });
