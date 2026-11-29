@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+from tv import tv_of  # noqa: E402
 import unicodedata
 import time
 import urllib.request
@@ -539,7 +540,7 @@ def main():
                 "away": sides.get("away"), "home": sides.get("home"),
                 "neutral": comp.get("neutralSite", False), "confGame": comp.get("conferenceCompetition", False),
                 "venue": (comp.get("venue") or {}).get("fullName", ""),
-                "tv": comp.get("broadcast") or ", ".join(n for b in comp.get("broadcasts", []) for n in b.get("names", [])),
+                "tv": tv_of(comp),
                 "note": ((comp.get("notes") or [{}])[0] or {}).get("headline", ""),
                 "line": line,
             })

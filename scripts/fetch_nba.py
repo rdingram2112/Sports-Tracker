@@ -27,6 +27,7 @@ loads its own team's file: data/ncaab/teams/ABBR.json (bios and careers) and dat
 import json
 import re
 import sys
+from tv import tv_of  # noqa: E402
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -781,6 +782,7 @@ def write_schedule(season_name):
                 "state": ev["status"]["type"]["state"],  # pre, in, post
                 "detail": ev["status"]["type"].get("shortDetail", ""),
                 "line": betting_line(comp),
+                "tv": tv_of(comp),
             })
             if LEAGUE == "ncaab":
                 rk = {c["homeAway"]: (c.get("curatedRank") or {}).get("current") for c in comp["competitors"]}

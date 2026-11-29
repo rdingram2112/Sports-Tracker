@@ -348,6 +348,8 @@ tbody tr:hover td { background: var(--head-bg); }
 /* Matchups */
 .days { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .days .cfb-filter select { max-width: 70vw; }
+.card-tv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; padding: 2px 0; }
+.card-tv span { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .card-time .mx-rk { font-weight: 600; color: var(--muted); white-space: nowrap; }
 .days button {
   font: 600 14px var(--font-body);
@@ -2108,7 +2110,7 @@ function loadMxDay(date) {
       const games = parseLive(j).filter(g => etDay(g.start) === date).map(g => ({
         gameId: g.id, start: g.start, away: g.away.abbr, home: g.home.abbr, awayRecord: g.away.record, homeRecord: g.home.record,
         state: g.state, detail: g.detail, line: g.line, awayRank: g.away.rank, homeRank: g.home.rank,
-        awayScore: g.away.score, homeScore: g.home.score,
+        awayScore: g.away.score, homeScore: g.home.score, tv: g.tv,
       })).sort((a, b) => a.start.localeCompare(b.start));
       mx.days[key] = { games };
     })
@@ -2212,6 +2214,7 @@ function renderMatchups() {
         <span class="at">@</span>
         <div class="side home"${bbTeamLink(g.home) ? ` data-bbteam="${esc(g.home)}"` : ""}>${logo(g.home, hi.name)}<div class="who"><span class="abbr">${g.homeRank ? `<span class="bbrk">${g.homeRank}</span>` : ""}${g.home}</span><span class="nm">${hi.short || hi.name}</span>${rec(g.homeRecord)}</div></div>
       </div>
+      ${g.state !== "post" ? tvLine(g.tv) : ""}
       ${lineStrip(g)}
       ${statRows}${gpRow}
     </article>`;
@@ -2555,6 +2558,28 @@ function liveDayKey() {
   return shiftDay(etDay(new Date().toISOString()), live.day);
 }
 
+// Where a game is on: the national network(s) when there is one, otherwise each team's local channel ("OKC: KSBI · BKN: YES").
+// Team apps are left out. (Same rule as scripts/tv.py.)
+function tvOf(comp) {
+  const abbr = Object.fromEntries((comp?.competitors || []).map(c => [c.homeAway, c.team?.abbreviation || ""]));
+  const nat = [], local = { away: [], home: [] };
+  for (const g of comp?.geoBroadcasts || []) {
+    const name = g.media?.shortName || "";
+    if (!name || /app/i.test(name)) continue;
+    const market = String(g.market?.type || "").toLowerCase(), kind = String(g.type?.shortName || "").toLowerCase();
+    if (market === "national") nat.push(name);
+    else if (local[market]) local[market].push([kind !== "tv", name]);
+  }
+  if (!nat.length && !local.away.length && !local.home.length) for (const b of comp?.broadcasts || []) {
+    const names = (b.names || []).filter(n => !/app/i.test(n));
+    if (b.market === "national") nat.push(...names);
+    else if (local[b.market]) local[b.market].push(...names.map(n => [true, n]));
+  }
+  if (nat.length) return [...new Set(nat)].join(", ");
+  return ["away", "home"].filter(k => local[k].length).map(k => `${abbr[k] || k}: ${local[k].sort((a, b) => a[0] - b[0])[0][1]}`).join(" · ");
+}
+const tvLine = tv => tv ? `<div class="card-tv"><span>TV</span>${esc(tv)}</div>` : "";
+
 function parseLive(json) {
   return (json.events || []).map(ev => {
     const comp = ev.competitions[0];
@@ -2583,6 +2608,7 @@ function parseLive(json) {
       away: side(away),
       home: side(home),
       line: odds ? { spread: odds.details, total: odds.overUnder } : null,
+      tv: tvOf(comp),
     };
   }).sort((a, b) => {
     const order = { in: 0, pre: 1, post: 2 };
@@ -2657,6 +2683,7 @@ function renderLive() {
         ${started ? `<thead><tr><th></th>${Array.from({ length: nper }, (_, i) => `<th>${perLabel(i)}</th>`).join("")}<th>T</th></tr></thead>` : ""}
         <tbody>${row(g.away, awayScore < homeScore)}${row(g.home, homeScore < awayScore)}</tbody>
       </table>
+      ${g.state !== "post" ? tvLine(g.tv) : ""}
       ${started ? `<div class="leaders">${leaderCol(g.away)}${leaderCol(g.home)}</div><div class="open-hint">Game, plays &amp; box score ›</div>` : ""}
     </article>`;
   };
@@ -3540,7 +3567,7 @@ function cfbCard(g, ts) {
   if (g.state === "in") when = `<span class="live">Live · ${esc(g.detail)}</span>`;
   else if (g.state === "post") when = esc(g.detail || "Final");
   else when = tbd ? "Time TBD" : new Date(g.start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  const tags = [g.state === "pre" ? g.tv : "", g.note || (g.neutral ? "Neutral site" : ""), g.confGame ? `${LG().Conf} game` : ""].filter(Boolean);
+  const tags = [g.state !== "post" && g.tv ? `TV: ${g.tv}` : "", g.note || (g.neutral ? "Neutral site" : ""), g.confGame ? `${LG().Conf} game` : ""].filter(Boolean);
 
   const row = (t, result) => `<div class="cfb-team${result === "won" ? " won" : ""}"${t.id && t.id !== "-1" && cfb.data.teams[t.id] ? ` data-tid="${esc(t.id)}"` : ""}>${cfbLogo(t)}
       <div class="nm"><b>${t.rank ? `<span class="rk">#${t.rank}</span>` : ""}${esc(t.name)}</b><span>${[t.record, conf(t.conf)].filter(Boolean).map(esc).join(" · ")}</span></div>
@@ -4726,7 +4753,7 @@ function parseCfbLive(json) {
     return {
       id: ev.id, start: ev.date, state: st.type.state, detail: st.type.shortDetail || st.type.detail || "",
       away: side(away), home: side(home), neutral: !!comp.neutralSite,
-      tv: comp.broadcast || (comp.broadcasts || []).flatMap(b => b.names || []).join(", "),
+      tv: tvOf(comp),
       leaders: (comp.leaders || []).map(L => ({ name: L.name, value: L.leaders?.[0]?.displayValue || "",
         who: L.leaders?.[0]?.athlete?.shortName || "", team: String(L.leaders?.[0]?.team?.id || "") })).filter(L => L.value),
       situation: sit && st.type.state === "in" ? { text: sit.downDistanceText || sit.shortDownDistanceText || "", poss: String(sit.possession || ""),
@@ -5400,7 +5427,7 @@ function loadFavDay(lg, date, force) {
         const comps = c2.competitors || [];
         return { id: ev.id, lg, start: ev.date, state: st.type?.state || "pre", detail: st.type?.shortDetail || "",
           away: side(comps.find(x => x.homeAway === "away") || comps[0] || {}), home: side(comps.find(x => x.homeAway === "home") || comps[1] || {}),
-          tv: (c2.broadcasts || []).flatMap(b => b.names || []).join(", "), line: c2.odds?.[0]?.details || "" };
+          tv: tvOf(c2), line: c2.odds?.[0]?.details || "" };
       }), at: Date.now() };
     })
     .catch(() => { fv.cache[key] = { error: true }; })
@@ -5981,7 +6008,7 @@ function renderBbTeam() {
       oppName: (college ? opp.team?.location : opp.team?.shortDisplayName) || opp.team?.shortDisplayName || opp.team?.displayName || oAbbr, oppLogo: opp.team?.logos?.[0]?.href || opp.team?.logo || "",
       oppRank: opp.curatedRank?.current && opp.curatedRank.current <= 25 ? opp.curatedRank.current : null,
       pf: score(mine), pa: score(opp), won: mine.winner === true, conf: !!t.conf && state.data.teams[oAbbr]?.conf === t.conf,
-      quad: d1opp ? quadOf(oppRank(oAbbr), site) : null, d1opp, tv: (c.broadcasts || []).flatMap(b => b.media?.shortName ? [b.media.shortName] : b.names || []).join(", ") };
+      quad: d1opp ? quadOf(oppRank(oAbbr), site) : null, d1opp, tv: tvOf(c) };
   });
   const done = games.filter(g => g.st === "post");
   const wl = list => `${list.filter(g => g.won).length}-${list.filter(g => !g.won).length}`;

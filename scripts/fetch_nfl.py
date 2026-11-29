@@ -23,6 +23,7 @@ import gzip
 import io
 import json
 import sys
+from tv import tv_of  # noqa: E402
 import time
 import urllib.request
 from datetime import date, datetime, timezone
@@ -508,7 +509,7 @@ def main():
                 "id": ev["id"], "start": ev["date"], "state": st.get("state"), "detail": st.get("shortDetail", ""),
                 "away": a, "home": h, "neutral": comp.get("neutralSite", False), "confGame": bool(div_game),
                 "venue": (comp.get("venue") or {}).get("fullName", ""),
-                "tv": comp.get("broadcast") or ", ".join(n for b in comp.get("broadcasts", []) for n in b.get("names", [])),
+                "tv": tv_of(comp),
                 "note": ((comp.get("notes") or [{}])[0] or {}).get("headline", ""), "line": line,
             })
             if st.get("state") == "post":

@@ -166,6 +166,10 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 `scripts/fetch_cfb.py` writes `data/cfb/season.json` (every week's games plus a row per team per completed game). Box scores are downloaded once per game (`data/cfb/boxscores.json`), and the last betting line seen before kickoff is kept (`data/cfb/lines.json`) because ESPN removes lines once games start. The daily GitHub Action runs it each morning and mid-afternoon Eastern.
 
+## TV channels
+
+Live scores, Matchups and the ★ page show where each game is on, from ESPN's broadcast listings: a national network alone when there is one (ESPN, TNT, NBC, ABC, FOX, Big Ten Network, or a national stream like ESPN+, Peacock or Prime Video), otherwise each team's local channel ("OKC: KSBI · BKN: DAZN (YES)"). Team apps are left out. The rule lives in `scripts/tv.py` (for the saved schedules) and `tvOf` in `index.html` (for live data).
+
 ## Favorites and push alerts
 
 **Favorites** (the ★ tab, `#favs`): your teams in any league (preset: Dallas Cowboys, Oklahoma State football and basketball, Oklahoma City Thunder). Their games show first in Matchups and Live scores for that sport, under "★ Your teams", even when a filter (Top 25, a conference) would leave them out. The ★ page lists every favorite's game on a chosen day (3 days back to a week ahead) with live scores refreshed every 30 seconds; tap one for the game popup. Add teams there (any NBA, NFL, FBS or Division I team) or with the ☆ button on a team page, and pick each team's alerts: game start, end of each period (each quarter; halftime in college basketball) and final score. Favorites are saved in this browser.
