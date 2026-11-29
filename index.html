@@ -629,6 +629,11 @@ tbody tr:hover td { background: var(--head-bg); }
 .rec-commit[data-tid]:hover span { text-decoration: underline; }
 .rec-unc { color: var(--muted); font-style: italic; }
 .rec-rt { display: none; }
+.rec-move { display: block; color: var(--accent); font-size: 12px; font-weight: 600; }
+.rec-signed { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--good-fg); background: var(--good-bg); border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: middle; }
+.rec-kind { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 6px; padding: 1px 5px; margin-right: 5px; background: var(--surface-2); }
+.rec-kind.flip { background: var(--bad-bg); color: var(--bad-fg); }
+.rec-kind.commit { background: var(--good-bg); color: var(--good-fg); }
 @media (max-width: 760px) { .rec-rt { display: block; } }
 .rec-more { margin: 12px 0 0; }
 .rec-search { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); width: 11em; }
@@ -5141,7 +5146,7 @@ function renderStandings() {
 
 /* ---------- college football recruiting (247Sports Composite via CollegeFootballData) ---------- */
 const rec = Object.assign({ data: null, loading: false, error: false, year: null, tab: "teams", pos: "all", st: "all", q: "", all: false, conf: load("st.recConf", "all") },
-  (v => v && typeof v === "object" ? { year: v.year ?? null, tab: v.tab === "players" ? "players" : "teams" } : {})(load("st.rec", null)));
+  (v => v && typeof v === "object" ? { year: v.year ?? null, tab: ["players", "moves"].includes(v.tab) ? v.tab : "teams" } : {})(load("st.rec", null)));
 function loadRecruiting() {
   if (rec.data || rec.loading) return;
   rec.loading = true;
@@ -5164,11 +5169,15 @@ const recSchool = (name, id) => name
   ? `<span class="rec-commit"${id ? ` data-tid="${esc(id)}"` : ""}>${recLogo(id)}<span>${esc(cfb.data?.teams[id]?.name || name)}</span></span>`
   : `<span class="rec-unc">Uncommitted</span>`;
 const recSave = () => save("st.rec", { year: rec.year, tab: rec.tab });
+const recDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+// A recent commitment change, as first seen by the daily update
+const recMove = p => !p.since ? "" : `<small class="rec-move">${p.school ? (p.prevName ? `Flipped from ${esc(p.prevName)}` : "Committed") : `Decommitted${p.prevName ? ` from ${esc(p.prevName)}` : ""}`} · ${recDate(p.since)}</small>`;
+const recSigned = p => /sign/i.test(p.status || "") ? ` <span class="rec-signed">Signed</span>` : "";
 
 function renderRecruiting() {
   const box = document.getElementById("rec-body");
   document.getElementById("season").textContent = "College football";
-  document.getElementById("updated").textContent = "247Sports Composite ratings via CollegeFootballData, updated twice a day.";
+  document.getElementById("updated").textContent = "Ratings and rankings: 247Sports Composite (via CollegeFootballData). Commitments: ESPN. Updated twice a day.";
   if (!cfb.data) loadCfb();
   loadRecruiting();
   if (!rec.data) { box.innerHTML = `<div class="empty">${rec.error ? "Couldn't load the recruiting data." : "Loading recruiting…"}</div>`; return; }
@@ -5176,7 +5185,7 @@ function renderRecruiting() {
   const cy = cycles.find(c => c.year === rec.year) || cycles[0];
   rec.year = cy.year;
   const seg = (attr, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
-  let controls = seg("recyear", cycles.map(c => [c.year, `${c.year} class`]), cy.year) + seg("rectab", [["teams", "Teams"], ["players", "Players"]], rec.tab);
+  let controls = seg("recyear", cycles.map(c => [c.year, `${c.year} class`]), cy.year) + seg("rectab", [["teams", "Teams"], ["players", "Players"], ["moves", "Latest moves"]], rec.tab);
   let body = "";
   if (rec.tab === "teams") {
     const confs = Object.entries(cfb.data?.conferences || {}).sort((a, b) => a[1].short.localeCompare(b[1].short));
@@ -5190,6 +5199,17 @@ function renderRecruiting() {
       : `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
       <thead><tr><th class="tl">RK</th><th class="tl">Team</th><th>#</th><th>5★-4★-3★</th><th class="dk">Avg</th><th>Points</th></tr></thead>
       <tbody>${teams.map(t => `<tr><td class="st-rk tl">${t.rank}</td><td class="tl">${recSchool(t.team, t.id)}</td><td>${t.commits}</td><td>${t.five}-${t.four}-${t.three}</td><td class="dk">${(t.avg * 100).toFixed(2)}</td><td><b>${t.points.toFixed(2)}</b></td></tr>`).join("")}</tbody></table></div>${note}`;
+  } else if (rec.tab === "moves") {
+    const moves = cy.players.filter(p => p.since).sort((a, b) => b.since.localeCompare(a.since) || (a.rank || 1e9) - (b.rank || 1e9));
+    const kind = p => p.school ? (p.prevName ? "Flip" : "Commit") : "Decommit";
+    body = moves.length ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
+      <thead><tr><th class="tl">Date</th><th class="tl">Player</th><th>Stars</th><th class="tl">Move</th></tr></thead>
+      <tbody>${moves.map(p => `<tr><td class="tl">${recDate(p.since)}</td>
+        <td class="tl rec-pl"><b>${esc(p.name)}</b><small>${p.rank ? `#${p.rank} · ` : ""}${esc(p.pos)} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small></td>
+        <td>${recStars(p.stars)}</td>
+        <td class="tl"><small class="rec-kind ${kind(p).toLowerCase()}">${kind(p)}</small>${p.school ? recSchool(p.school, p.id) : ""}${p.prevName ? `<small class="dim" style="display:block">from ${esc(p.prevName)}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>
+      <p class="pp-note">Commitments, flips and decommitments in the ${cy.year} class, newest first. ESPN doesn't publish dates, so each is dated by the update that first saw it (twice a day), starting ${recDate(rec.data.movesSince || "2026-11-29")}.</p>`
+      : `<div class="empty">No commitment changes seen yet. The update checks ESPN twice a day; every commitment, flip and decommitment from ${recDate(rec.data.movesSince || "2026-11-29")} on is listed here with its date.</div>`;
   } else {
     const positions = [...new Set(cy.players.map(p => p.pos).filter(Boolean))].sort();
     const states = [...new Set(cy.players.map(p => p.st).filter(Boolean))].sort();
@@ -5204,11 +5224,11 @@ function renderRecruiting() {
     body = total ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
       <thead><tr><th class="tl">RK</th><th class="tl">Player</th><th>Stars</th><th class="dk">Rating</th><th class="tl">Commit</th></tr></thead>
       <tbody>${list.map(p => `<tr><td class="st-rk tl">${p.rank ?? ""}</td>
-        <td class="tl rec-pl"><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small></td>
+        <td class="tl rec-pl"><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small>${recMove(p)}</td>
         <td>${recStars(p.stars)}<small class="dim rec-rt">${(p.rating * 100).toFixed(2)}</small></td><td class="dk">${(p.rating * 100).toFixed(2)}</td>
-        <td class="tl">${recSchool(p.school, p.id)}</td></tr>`).join("")}</tbody></table></div>
+        <td class="tl">${recSchool(p.school, p.id)}${recSigned(p)}</td></tr>`).join("")}</tbody></table></div>
       ${total > 100 ? `<button type="button" class="pp-back rec-more" id="rec-more">${rec.all ? "Show top 100" : `Show all ${total}`}</button>` : ""}
-      <p class="pp-note">National rank, stars and rating (100 scale) from the 247Sports Composite. Filter by position or home state, or search a player, high school or college.</p>`
+      <p class="pp-note">National rank, stars and rating (100 scale) from the 247Sports Composite; commitments from ESPN, checked twice a day (recent flips show their date). Filter by position or home state, or search a player, high school or college.</p>`
       : `<div class="empty">${cy.players.length ? "No recruits match." : `No ${cy.year} recruits rated yet. Next year's class fills in as the recruiting services rate it.`}</div>`;
   }
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
@@ -5229,7 +5249,7 @@ function renderCtRecruiting() {
       <div class="ct-rec-sum"><div><span>Rank</span><b>#${t?.rank ?? "—"}</b></div><div><span>Points</span><b>${t ? t.points.toFixed(2) : "—"}</b></div>
         <div><span>Commits</span><b>${commits.length}</b></div><div><span>5★-4★-3★</span><b>${t ? `${t.five}-${t.four}-${t.three}` : "—"}</b></div></div>
       <div class="qblog-wrap st-wrap"><table class="box st-table rec-table"><thead><tr><th class="tl">Player</th><th>Stars</th><th>Natl</th></tr></thead>
-      <tbody>${commits.map(p => `<tr><td class="tl rec-pl"><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small></td><td>${recStars(p.stars)}<small class="dim" style="display:block">${(p.rating * 100).toFixed(2)}</small></td><td>${p.rank ? `#${p.rank}` : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+      <tbody>${commits.map(p => `<tr><td class="tl rec-pl"><b>${esc(p.name)}${recSigned(p)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small>${recMove(p)}</td><td>${recStars(p.stars)}<small class="dim" style="display:block">${(p.rating * 100).toFixed(2)}</small></td><td>${p.rank ? `#${p.rank}` : "—"}</td></tr>`).join("")}</tbody></table></div>`;
   }).join("");
   const P = rec.data.portal;
   const ins = P.rows.filter(r => r.toId === tid), outs = P.rows.filter(r => r.fromId === tid);

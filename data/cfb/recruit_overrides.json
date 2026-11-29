@@ -1,13 +1,4 @@
 {
-  "_about": "Commitment changes CollegeFootballData hasn't picked up yet, keyed by class year and recruit name. Once its data agrees, the entry does nothing and can be removed.",
-  "2027": {
-    "DJ Jacobs": {
-      "committedTo": "Miami",
-      "note": "Flipped from Ohio State (247Sports)"
-    },
-    "Mark Matthews": {
-      "committedTo": "Georgia",
-      "note": "Committed to Georgia 11/9 (reported by user)"
-    }
-  }
+  "_about": "Hand corrections for commitments both ESPN and CollegeFootballData have wrong, keyed by class year and recruit name: {\"2027\": {\"Name\": {\"committedTo\": \"School\" or \"\" for uncommitted}}}. Usually empty: commitments come from ESPN.",
+  "2027": {}
 }
