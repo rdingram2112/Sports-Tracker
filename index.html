@@ -620,7 +620,8 @@ tbody tr:hover td { background: var(--head-bg); }
 .st-table th, .st-table td { text-align: right; white-space: nowrap; }
 .st-table .tl { text-align: left; }
 .st-team { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.st-team[data-tid], .st-team[data-bbteam] { cursor: pointer; }
+.st-team[data-tid], .st-team[data-bbteam], .side[data-bbteam], .score-team[data-bbteam] { cursor: pointer; }
+.side[data-bbteam]:hover .nm, .score-team[data-bbteam]:hover .abbr { text-decoration: underline; }
 .st-team[data-tid]:hover .st-nm, .st-team[data-bbteam]:hover .st-nm { text-decoration: underline; }
 /* College basketball team page */
 .bt-head { margin-top: 4px; }
@@ -639,6 +640,23 @@ tbody tr:hover td { background: var(--head-bg); }
 #view-team .qblog { min-width: 100%; } #view-team .qblog-wrap { background: var(--surface); }
 .pp-team[data-bbteam] { cursor: pointer; }
 @media (max-width: 760px) { .bt-players .dk { display: none; } .bt-q b { font-size: 22px; } }
+.bt-pctl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.bt-pctl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-pctl .seg button { white-space: nowrap; }
+.bt-players th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.bt-players th.on, .bt-players td.on { background: var(--row-hover); }
+.bt-pgroup { display: none; }
+@media (max-width: 760px) {
+  .bt-pgroup { display: inline-flex; }
+  .bt-pwrap[data-group="basic"] [data-g]:not([data-g="basic"]),
+  .bt-pwrap[data-group="eff"] [data-g]:not([data-g="eff"]),
+  .bt-pwrap[data-group="hustle"] [data-g]:not([data-g="hustle"]) { display: none; }
+  .bt-players th, .bt-players td { padding-inline: 5px; }
+  .bt-pwrap[data-group="eff"] .bt-players tr > :nth-child(2) { display: none; }
+  .bt-pwrap[data-group="eff"] .bt-players th, .bt-pwrap[data-group="eff"] .bt-players td { padding-inline: 3px; font-size: 13px; }
+  .bt-players .ct-pl { white-space: normal; }
+  .bt-pctl .seg button { padding-inline: 9px; font-size: 13px; }
+}
 .st-team .logo { width: 20px; height: 20px; flex: none; }
 .t25 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .t25-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
@@ -1998,9 +2016,9 @@ function renderMatchups() {
     return `<article class="card">
       <div class="card-time"><span>${when}</span><span>${ai.short} at ${hi.short}</span></div>
       <div class="card-teams">
-        <div class="side away">${logo(g.away, ai.name)}<div class="who"><span class="abbr">${g.awayRank ? `<span class="bbrk">${g.awayRank}</span>` : ""}${g.away}</span><span class="nm">${ai.short || ai.name}</span>${rec(g.awayRecord)}</div></div>
+        <div class="side away"${BB === "ncaab" && ai.d1 ? ` data-bbteam="${esc(g.away)}"` : ""}>${logo(g.away, ai.name)}<div class="who"><span class="abbr">${g.awayRank ? `<span class="bbrk">${g.awayRank}</span>` : ""}${g.away}</span><span class="nm">${ai.short || ai.name}</span>${rec(g.awayRecord)}</div></div>
         <span class="at">@</span>
-        <div class="side home">${logo(g.home, hi.name)}<div class="who"><span class="abbr">${g.homeRank ? `<span class="bbrk">${g.homeRank}</span>` : ""}${g.home}</span><span class="nm">${hi.short || hi.name}</span>${rec(g.homeRecord)}</div></div>
+        <div class="side home"${BB === "ncaab" && hi.d1 ? ` data-bbteam="${esc(g.home)}"` : ""}>${logo(g.home, hi.name)}<div class="who"><span class="abbr">${g.homeRank ? `<span class="bbrk">${g.homeRank}</span>` : ""}${g.home}</span><span class="nm">${hi.short || hi.name}</span>${rec(g.homeRecord)}</div></div>
       </div>
       ${lineStrip(g)}
       ${statRows}${gpRow}
@@ -2425,7 +2443,7 @@ function renderLive() {
       : `${esc(teamInfo(g.away.abbr).short || g.away.abbr)} at ${esc(teamInfo(g.home.abbr).short || g.home.abbr)}`;
 
     const row = (t, trailing) => `<tr class="${started && trailing ? "trailing" : ""}">
-        <td><div class="score-team">${logo(t.abbr, "", t.logoUrl)}<div><div class="abbr">${t.rank ? `<span class="rk">${t.rank}</span>` : ""}${esc(t.abbr)}</div><div class="rec">${esc(t.record)}</div></div></div></td>
+        <td><div class="score-team"${BB === "ncaab" && teamInfo(t.abbr).d1 ? ` data-bbteam="${esc(t.abbr)}"` : ""}>${logo(t.abbr, "", t.logoUrl)}<div><div class="abbr">${t.rank ? `<span class="rk">${t.rank}</span>` : ""}${esc(t.abbr)}</div><div class="rec">${esc(t.record)}</div></div></div></td>
         ${started ? Array.from({ length: nper }, (_, i) => `<td>${t.periods[i] ?? ""}</td>`).join("") + `<td class="total">${esc(t.score)}</td>` : ""}
       </tr>`;
 
@@ -2596,6 +2614,7 @@ function closeBox() {
   if (dialog.open) dialog.close();
 }
 document.getElementById("live-cards").addEventListener("click", e => {
+  if (BB === "ncaab" && e.target.closest("[data-bbteam]")) return;  // team name: the team page opens instead
   const card = e.target.closest(".live-card[data-gid]");
   if (card) openBox(card.dataset.gid);
 });
@@ -5125,6 +5144,11 @@ function renderCfpTree(b) {
 
 /* ---------- college basketball team pages (#cbbteam-ABBR) ---------- */
 const bbt = { schedules: {}, net: null, netLoading: false };
+// Team page player table: time span, per game or totals, stat group (phones) and sort
+// Team page column order: counting stats, then shooting (short labels so Efficiency fits a phone)
+const BT_COLS = ["min", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "efg", "tpr", "tp", "ftr", "ftp"];
+const BT_SHORT = { efg: "eFG%", tpr: "3PR", ftr: "FTR" };
+const btp = Object.assign({ span: 0, mode: "per", group: "basic", sort: "min", dir: "desc" }, (v => v && typeof v === "object" ? v : {})(load("st.btPlayers", null)));
 // NCAA quadrants: the opponent's NET rank, by where the game was played
 const QUAD_CUTS = { home: [30, 75, 160], neutral: [50, 100, 200], away: [75, 135, 240] };
 const quadOf = (rank, site) => {
@@ -5230,21 +5254,41 @@ function renderBbTeam() {
       <td>${g.quad ? `<span class="bt-qb q${g.quad}">Q${g.quad}</span>` : `<span class="bt-qb">—</span>`}</td><td>${res}</td></tr>`;
   }).join("")}</tbody></table></div><p class="pp-note">vs* is a neutral site. Conference games are in bold. Q is the game's quadrant (see above).</p>` : `<div class="gd-msg">No games on the schedule.</div>`) : `<div class="gd-msg">Loading schedule…</div>`;
 
-  // Player stats (per game), from this season's box scores
+  // Player stats from this season's box scores, with the Players page's filters
   let playersHtml = `<div class="gd-msg">Loading players…</div>`;
   if (state.players) {
     const { byPlayer, col, info } = state.players;
+    const per = btp.mode === "per";
+    const gameDay = {};
+    for (const g of state.data.games) gameDay[g.gameId] ||= etDay(g.date);
+    const allDays = state.data.games.map(g => etDay(g.date)).sort();
+    const start = btp.span && allDays.length ? shiftDay(allDays[allDays.length - 1], -(btp.span - 1)) : null;
+    const teamGp = new Set(state.data.games.filter(g => g.team === abbr && (!start || gameDay[g.gameId] >= start)).map(g => g.gameId)).size;
     const list = Object.entries(byPlayer).filter(([pid]) => info[pid]?.team === abbr).map(([pid, rs]) => {
-      const mine = rs.filter(r => r[col.team] === abbr);
+      const mine = rs.filter(r => r[col.team] === abbr && (!start || gameDay[r[col.gameId]] >= start));
       const tot = Object.fromEntries(PSUM.map(k => [k, mine.reduce((a, r) => a + (r[col[k]] || 0), 0)]));
-      return { pid, name: info[pid].name, pos: info[pid].pos, gp: mine.length, ...tot };
-    }).filter(p => p.gp).sort((a, b) => b.min - a.min);
-    const pg = (p, k) => (p[k] / p.gp).toFixed(1);
-    const pc = (m, a) => a ? (m / a * 100).toFixed(1) : "—";
-    playersHtml = list.length ? `<div class="qblog-wrap"><table class="box qblog bt-players"><thead><tr><th>Player</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th class="dk">STL</th><th class="dk">BLK</th><th class="dk">TOV</th><th>eFG%</th><th class="dk">3P%</th><th class="dk">FT%</th></tr></thead><tbody>${
-      list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td>${p.gp}</td><td>${pg(p, "min")}</td><td class="pts">${pg(p, "pts")}</td><td>${pg(p, "reb")}</td><td>${pg(p, "ast")}</td>
-        <td class="dk">${pg(p, "stl")}</td><td class="dk">${pg(p, "blk")}</td><td class="dk">${pg(p, "tov")}</td><td>${p.fga ? ((p.fgm + 0.5 * p.tpm) / p.fga * 100).toFixed(1) : "—"}</td><td class="dk">${pc(p.tpm, p.tpa)}</td><td class="dk">${pc(p.ftm, p.fta)}</td></tr>`).join("")
-    }</tbody></table></div><p class="pp-note">Per game. Tap a player for his page.</p>` : `<div class="gd-msg">No player stats yet.</div>`;
+      const gp = mine.length;
+      const v = { pid, name: info[pid].name, pos: info[pid].pos, gp, tot };
+      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : gp ? (per ? tot[st.key] / gp : tot[st.key]) : null;
+      return v;
+    }).filter(p => p.gp);
+    const btStats = BT_COLS.map(k => PSTATS.find(st => st.key === k));
+    const k = btp.sort, sign = btp.dir === "asc" ? 1 : -1;
+    list.sort((a, b) => k === "name" ? a.name.localeCompare(b.name) * sign : ((a[k] ?? -1) - (b[k] ?? -1)) * sign || b.min - a.min);
+    const arrow = key => btp.sort === key ? (btp.dir === "desc" ? " ▼" : " ▲") : "";
+    const th = (key, label, g) => `<th${g ? ` data-g="${g}"` : ""} class="${btp.sort === key ? "on" : ""}"><button type="button" data-btsort="${key}">${label}${arrow(key)}</button></th>`;
+    const cell = (st, v) => v == null ? "—" : st.pct ? v.toFixed(1) : per ? v.toFixed(1) : String(Math.round(v));
+    const seg = (name, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-bt${name}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
+    const controls = `<div class="bt-pctl">
+        ${seg("span", [[7, "Last week"], [14, "Last 2 weeks"], [30, "Last month"], [0, "Season"]], btp.span)}
+        <div class="bt-pctl-row">${seg("mode", [["per", "Per game"], ["total", "Totals"]], btp.mode)}
+        <span class="bt-pgroup">${seg("group", [["basic", "Basics"], ["eff", "Efficiency"], ["hustle", "Hustle"]], btp.group)}</span></div>
+      </div>`;
+    playersHtml = controls + (list.length ? `<div class="qblog-wrap bt-pwrap" data-group="${btp.group}"><table class="box qblog bt-players"><thead><tr>${th("name", "Player")}${th("gp", "GP")}${btStats.map(st => th(st.key, BT_SHORT[st.key] || st.label, st.g)).join("")}</tr></thead><tbody>${
+      list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td class="${btp.sort === "gp" ? "on" : ""}">${p.gp}</td>${
+        btStats.map(st => `<td data-g="${st.g}" class="${st.key === "pts" ? "pts " : ""}${btp.sort === st.key ? "on" : ""}">${cell(st, p[st.key])}</td>`).join("")}</tr>`).join("")
+    }</tbody></table></div>` : `<div class="gd-msg">No games ${start ? "in this stretch" : "yet"}.</div>`) +
+      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${per ? "Per game" : "Totals"}; percentages come from total makes and attempts. eFG% counts a three as 1.5 makes; 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
   }
 
   root.innerHTML = `<div><button type="button" class="pp-back" id="bt-back">‹ Back</button></div>${headHtml}
@@ -5256,6 +5300,17 @@ function renderBbTeam() {
 document.addEventListener("click", e => {
   const back = e.target.closest("#bt-back");
   if (back) { if (state.btFromApp) history.back(); else setView("stats"); return; }
+  const bs = e.target.closest("#bbteam-body button[data-btsort], #bbteam-body button[data-btspan], #bbteam-body button[data-btmode], #bbteam-body button[data-btgroup]");
+  if (bs) {
+    const d = bs.dataset;
+    if (d.btsort) { if (btp.sort === d.btsort) btp.dir = btp.dir === "desc" ? "asc" : "desc"; else { btp.sort = d.btsort; btp.dir = d.btsort === "name" || d.btsort === "tov" ? "asc" : "desc"; } }
+    if (d.btspan != null) btp.span = Number(d.btspan);
+    if (d.btmode) btp.mode = d.btmode;
+    if (d.btgroup) btp.group = d.btgroup;
+    save("st.btPlayers", btp);
+    renderBbTeam();
+    return;
+  }
   const p = e.target.closest("#bbteam-body button[data-profile]");
   if (p) { openPlayer(p.dataset.profile); return; }
   const t = e.target.closest("[data-bbteam]");
