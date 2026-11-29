@@ -24,6 +24,9 @@ def class_points(ratings):
 
 
 def build(season_year, key, teams, out_path, cfbd_get, norm_name):
+    # Flips and decommitments CollegeFootballData hasn't picked up yet (data/cfb/recruit_overrides.json)
+    ov_path = out_path.parent / "recruit_overrides.json"
+    overrides = json.loads(ov_path.read_text()) if ov_path.exists() else {}
     if not key:
         print("No CFBD_API_KEY set; keeping the saved recruiting data.")
         return
@@ -55,6 +58,11 @@ def build(season_year, key, teams, out_path, cfbd_get, norm_name):
             print(f"  recruiting {year}: {exc}", file=sys.stderr)
             continue
         players = sorted((p for p in players if p.get("rating")), key=lambda p: (p.get("ranking") or 99999, -p["rating"]))
+        for p in players:
+            o = (overrides.get(str(year)) or {}).get(p.get("name"))
+            if o and "committedTo" in o and p.get("committedTo") != o["committedTo"]:
+                print(f"  override: {p['name']} {p.get('committedTo') or 'uncommitted'} -> {o['committedTo'] or 'uncommitted'}")
+                p["committedTo"] = o["committedTo"] or None
         rows, commits = [], {}
         for p in players:
             school = p.get("committedTo") or ""

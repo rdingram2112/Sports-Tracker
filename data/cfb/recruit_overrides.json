@@ -1,0 +1,6 @@
+{
+  "_about": "Commitment changes CollegeFootballData hasn't picked up yet, keyed by class year and recruit name. Once its data agrees, the entry does nothing and can be removed.",
+  "2027": {
+    "DJ Jacobs": {"committedTo": "Miami", "note": "Flipped from Ohio State (247Sports)"}
+  }
+}
