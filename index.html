@@ -4997,7 +4997,23 @@ function renderGameTab(data) {
   const scoringSec = `<section class="gd-team"><h3>Scoring plays</h3><ol class="sp-list">${scoringHtml}</ol></section>`;
   const field = data.state === "in" ? `<div class="fl-wrap">${fieldSvg(data, s)}<div class="fl-key"><span><i class="k-los"></i>Line of scrimmage</span><span><i class="k-fd"></i>First down</span><span><i class="k-drive"></i>This drive</span></div></div>` : "";
 
-  if (box.tab !== "drives") return `${field}${situation}${wpBar}${latest}${scoringSec}`;
+  // A short team-stats summary (the Box score tab has the full list); the better side in bold
+  const ta = data.teamStats?.[away.id] || {}, th = data.teamStats?.[home.id] || {};
+  const first = v => parseFloat(String(v ?? "").split(/[-/]/)[0]);
+  const rate = v => { const [m, a] = String(v ?? "").split("-").map(Number); return a ? m / a : NaN; };
+  const secsOf = v => { const [m, s2] = String(v ?? "").split(":").map(Number); return m * 60 + (s2 || 0); };
+  const SUM = [["Total Yards", "Total yards", first, 1], ["Passing", "Passing yards", first, 1], ["Rushing", "Rushing yards", first, 1],
+    ["1st Downs", "1st downs", first, 1], ["3rd down efficiency", "3rd down", rate, 1], ["Red Zone (Made-Att)", "Red zone", rate, 1],
+    ["Turnovers", "Turnovers", first, -1], ["Sacks-Yards Lost", "Sacks allowed", first, -1], ["Possession", "Possession", secsOf, 1]];
+  const sumRows = SUM.filter(([k]) => ta[k] != null || th[k] != null).map(([k, label, val, dir]) => {
+    const a = val(ta[k]), h = val(th[k]);
+    const edge = Number.isFinite(a) && Number.isFinite(h) && a !== h ? ((a - h) * dir > 0 ? "a" : "h") : "";
+    return `<tr><td class="${edge === "a" ? "bb-edge" : ""}">${esc(ta[k] ?? "—")}</td><th scope="row">${label}</th><td class="${edge === "h" ? "bb-edge" : ""}">${esc(th[k] ?? "—")}</td></tr>`;
+  }).join("");
+  const teamSum = sumRows ? `<section class="gd-team"><h3>Team stats</h3><div class="box-wrap"><table class="box cfb-tstats">
+    <thead><tr><th>${mini(away)}${esc(away.abbr)}</th><th></th><th>${esc(home.abbr)}${mini(home)}</th></tr></thead><tbody>${sumRows}</tbody></table></div>
+    <p class="pp-note">The Box score tab has every team stat and each player's numbers.</p></section>` : "";
+  if (box.tab !== "drives") return `${field}${situation}${wpBar}${latest}${teamSum}${scoringSec}`;
   const drivesHtml = drives.length ? [...drives].reverse().map((dr, i) => {
     const t = sideOf(dr.teamId);
     const open = box.openDrives ? box.openDrives.has(dr.id) : i === 0;

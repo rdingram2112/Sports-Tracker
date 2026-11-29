@@ -118,7 +118,7 @@ NFL numbers come from nflverse play-by-play, which lists every tackler, sack, hi
 
 **Live scores** (`#cfblive`): this week's games straight from ESPN in the browser, refreshed every 30 seconds while games are on. Live games come first, showing quarter-by-quarter scores, who has the ball, down and distance (highlighted in the red zone), the last play, and passing, rushing and receiving leaders. Upcoming games show kickoff, TV and the line. Filter to Top 25 games, all FBS, or one conference. Tap a game to open it:
 
-- **Game** (opens first): during a live game, the field and win probability; then the **latest play** (quarter, clock, down and distance) and every **scoring play** by quarter with a TD/FG/safety badge and the running score. Finished games show the final play and the scoring summary.
+- **Game** (opens first): during a live game, the field and win probability; then the **latest play** (quarter, clock, down and distance) a **team stats** summary side by side (total, passing and rushing yards, 1st downs, 3rd down, red zone, turnovers, sacks allowed, possession; the better side in bold) and every **scoring play** by quarter with a TD/FG/safety badge and the running score. Finished games show the final play and the scoring summary.
 - **Drives**: the full play-by-play, drive by drive.
   The live field is drawn in both teams' colors with the line of scrimmage, the first-down line, the ball with the direction of play, and the current drive; underneath are the down and distance and the drive so far.
   Drives are listed newest first with their results; drives you open or close stay that way through the 30-second refreshes.
