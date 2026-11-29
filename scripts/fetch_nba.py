@@ -158,6 +158,7 @@ def main():
             days.append(d)
 
     new = 0
+    neutral = {}  # game id -> played at a neutral site (every day's scoreboard is read each run, so old games get it too)
     for day in sorted(set(days)):
         sb = get_json(f"{BASE}/scoreboard?dates={day.replace('-', '')}{SB_QUERY}")
         for ev in sb.get("events", []):
@@ -172,6 +173,7 @@ def main():
                     teams[t["abbreviation"]]["rank"] = rk if rk and rk <= 25 else None  # latest AP ranking
             if ev["status"]["type"]["name"] != "STATUS_FINAL":
                 continue
+            neutral[ev["id"]] = bool(ev["competitions"][0].get("neutralSite"))
             need_team = ev["id"] not in have
             need_players = ev["id"] not in have_players
             need_shots = ev["id"] not in have_shots
@@ -228,6 +230,11 @@ def main():
             new += 1
             time.sleep(0.2)
 
+    for g in games:
+        if neutral.get(g["gameId"]):
+            g["neutral"] = True
+        elif g["gameId"] in neutral:
+            g.pop("neutral", None)
     games.sort(key=lambda g: (g["date"], g["gameId"]))
     out = {
         "season": season["displayName"],

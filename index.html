@@ -1677,6 +1677,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <p>Click a team in Team stats to see each game in the selected window, most recent first.</p>
     <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, offensive rebounds, free throw attempts, FT%, steals and blocks, and lowest defensive rating and turnovers. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
     <p>Offensive and defensive ratings are points scored and allowed per 100 possessions; net rating is the difference. Possessions are estimated as FGA + 0.44 × FTA − OREB + TOV, averaged between the two teams, so values can differ slightly from NBA.com's.</p>
+    <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
     <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB, FTA, TOV, STL and BLK are per-game averages. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
   </div>
 </div>
@@ -1684,9 +1685,9 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
 <script>
 // matchup: also shown on matchup cards. groupStart: draws a divider before the column.
 const STATS = [
-  { key: "net", g: "ratings",  label: "NET",  hint: "net rating", signed: true, higherBetter: true, matchup: true },
-  { key: "ortg", g: "ratings", label: "ORTG", hint: "off. rating", higherBetter: true },
-  { key: "drtg", g: "ratings", label: "DRTG", hint: "def. rating", higherBetter: false },
+  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true, matchup: true },
+  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true },
+  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false },
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
   { key: "tpr", g: "shooting", label: "3P Rate", hint: "3PA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "tp", g: "shooting",  label: "3P%",  hint: "three-point", pct: true, higherBetter: true, matchup: true },
@@ -1798,7 +1799,61 @@ function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } ca
 // Estimated possessions for one team in one game.
 const possOf = g => g.fga + 0.44 * g.fta - g.oreb + g.tov;
 
+/* College basketball: opponent-adjusted offensive and defensive ratings.
+   Each game's points per 100 possessions is modelled as league average + the offense's strength + the
+   opposing defense's weakness + home court (none at neutral sites), fitted by possession-weighted
+   least squares over every game this season (with a light pull toward average so a team with a few
+   games isn't extreme; non-Division I opponents are treated as one team). A game's adjusted rating takes
+   the opponent and venue out: what the team would have done against an average Division I team on a
+   neutral floor. Returns { "gameId|team": { o, d } } plus the fitted home-court edge. */
+let adjCache = { games: null, out: null };
+function adjustedRatings(games) {
+  if (adjCache.games === games) return adjCache.out;
+  const byGame = {};
+  for (const g of games) (byGame[g.gameId] ||= []).push(g);
+  const key = t => state.data.teams[t]?.d1 ? t : "_nonD1";
+  const obs = [];  // one per team-game: the offense's efficiency
+  for (const pair of Object.values(byGame)) {
+    if (pair.length !== 2) continue;
+    const p = (possOf(pair[0]) + possOf(pair[1])) / 2;
+    if (!(p > 0)) continue;
+    for (const [me, op] of [[pair[0], pair[1]], [pair[1], pair[0]]]) {
+      const site = me.neutral ? 0 : me.home ? 1 : -1;
+      obs.push({ g: me, off: key(me.team), def: key(op.team), eff: me.pts / p * 100, w: p, site });
+    }
+  }
+  const W = obs.reduce((a, x) => a + x.w, 0) || 1;
+  const mu = obs.reduce((a, x) => a + x.w * x.eff, 0) / W;
+  const o = {}, dd = {}, PRIOR = 140;  // the pull toward average: about two games' possessions
+  let h = 0;
+  for (let it = 0; it < 40; it++) {
+    const so = {}, wo = {}, sd = {}, wd = {};
+    for (const x of obs) {
+      so[x.off] = (so[x.off] || 0) + x.w * (x.eff - mu - (dd[x.def] || 0) - h * x.site); wo[x.off] = (wo[x.off] || 0) + x.w;
+    }
+    for (const t in so) o[t] = so[t] / (wo[t] + PRIOR);
+    for (const x of obs) {
+      sd[x.def] = (sd[x.def] || 0) + x.w * (x.eff - mu - (o[x.off] || 0) - h * x.site); wd[x.def] = (wd[x.def] || 0) + x.w;
+    }
+    for (const t in sd) dd[t] = sd[t] / (wd[t] + PRIOR);
+    let num = 0, den = 0;
+    for (const x of obs) if (x.site) { num += x.w * x.site * (x.eff - mu - o[x.off] - dd[x.def]); den += x.w; }
+    h = den ? num / den : 0;
+  }
+  const out = {};
+  for (const x of obs) {
+    // offense: remove the opposing defense and venue; defense (points allowed): remove the opposing offense and its venue edge
+    const k = x.g.gameId + "|" + x.g.team;
+    (out[k] ||= {}).o = x.eff - (dd[x.def] || 0) - h * x.site;
+    const kd = x.g.gameId + "|" + x.g.opp;
+    (out[kd] ||= {}).d = x.eff - (o[x.off] || 0) - h * x.site;
+  }
+  adjCache = { games, out: { byGame: out, home: h, avg: mu } };
+  return adjCache.out;
+}
+
 function aggregate(games, n) {
+  const adj = BB === "ncaab" ? adjustedRatings(games).byGame : null;
   const byTeam = {};
   const byGame = {};
   for (const g of games) {
@@ -1808,7 +1863,7 @@ function aggregate(games, n) {
   return Object.entries(byTeam).filter(([team]) => BB !== "ncaab" || state.data.teams[team]?.d1).map(([team, list]) => {
     const slice = n > 0 ? list.slice(-n) : list;
     const t = { fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, tov: 0, pts: 0, stl: 0, blk: 0 };
-    let oppPts = 0, poss = 0;
+    let oppPts = 0, poss = 0, adjO = 0, adjD = 0;
     const log = [];
     for (const g of slice) {
       for (const k in t) t[k] += g[k];
@@ -1816,7 +1871,9 @@ function aggregate(games, n) {
       const p = (possOf(g) + possOf(opp)) / 2; // average both teams' estimates
       oppPts += opp.pts;
       poss += p;
-      const ortgG = g.pts / p * 100, drtgG = opp.pts / p * 100;
+      const a = adj?.[g.gameId + "|" + g.team];
+      const ortgG = a?.o ?? g.pts / p * 100, drtgG = a?.d ?? opp.pts / p * 100;
+      adjO += ortgG * p; adjD += drtgG * p;
       log.push({
         date: g.date, opp: opp.team, home: g.home, pts: g.pts, oppPts: opp.pts,
         net: ortgG - drtgG, ortg: ortgG, drtg: drtgG,
@@ -1828,8 +1885,9 @@ function aggregate(games, n) {
       });
     }
     const gp = slice.length;
-    const ortg = poss ? t.pts / poss * 100 : 0;
-    const drtg = poss ? oppPts / poss * 100 : 0;
+    // College: possession-weighted average of each game's opponent-adjusted rating
+    const ortg = poss ? (adj ? adjO : t.pts * 100) / poss : 0;
+    const drtg = poss ? (adj ? adjD : oppPts * 100) / poss : 0;
     return {
       team, gp,
       ortg, drtg,
@@ -5219,7 +5277,7 @@ function renderBbTeam() {
   const netRank = netNow ? bbt.net.teams[abbr]?.rank : null;
   const quadNote = netNow
     ? `Quadrants use the NCAA NET (through ${new Date(bbt.net.through + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}).`
-    : "The NCAA hasn't released this season's NET yet (usually early December), so quadrants use this site's efficiency ranking (net rating among Division I) as a stand-in until it does.";
+    : "The NCAA hasn't released this season's NET yet (usually early December), so quadrants use this site's efficiency ranking (opponent-adjusted net rating among Division I) as a stand-in until it does.";
   const headHtml = `<div class="pp-head bt-head">
       <div class="ct-logo">${logo(abbr, "", t.logo).replace(/width="28" height="28"/g, 'width="120" height="120"')}</div>
       <div class="pp-id">
@@ -5227,7 +5285,7 @@ function renderBbTeam() {
         <dl class="pp-facts">
           ${fact("Record", esc(done.length ? wl(done) : sched?.team?.recordSummary || "0-0"))}
           ${t.conf ? fact("Conference", wl(done.filter(g => g.conf))) : ""}
-          ${fact(netNow ? "NET" : "Net rating", netNow ? (netRank ? `#${netRank}` : "") : me ? `${(me.net > 0 ? "+" : "") + me.net.toFixed(1)} (${ordinal(me.netRank)} of ${d1})` : "")}
+          ${fact(netNow ? "NET" : "Adj. net rating", netNow ? (netRank ? `#${netRank}` : "") : me ? `${(me.net > 0 ? "+" : "") + me.net.toFixed(1)} (${ordinal(me.netRank)} of ${d1})` : "")}
           ${fact("Home · Away · Neutral", ["home", "away", "neutral"].map(s => wl(done.filter(g => g.site === s))).join(" · "))}
         </dl>
       </div>
