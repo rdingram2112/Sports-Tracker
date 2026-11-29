@@ -638,6 +638,9 @@ tbody tr:hover td { background: var(--head-bg); }
 .rec-more { margin: 12px 0 0; }
 .rec-search { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); width: 11em; }
 .ct-rec-h { font-size: 17px; margin: 14px 0 4px; }
+.seg.team-tabs { margin: 4px 0 2px; position: sticky; top: 8px; z-index: 5; box-shadow: var(--shadow); width: max-content; max-width: 100%; overflow-x: auto; }
+.seg.team-tabs button { white-space: nowrap; }
+@media (max-width: 760px) { .seg.team-tabs button { padding-inline: 11px; font-size: 14px; } }
 .ct-rec-sub { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 6px; }
 .ct-rec-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .ct-rec-sum > div { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; }
@@ -1535,18 +1538,19 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <div class="pp">
       <div><button type="button" class="pp-back" id="ct-back">‹ Back</button></div>
       <div class="pp-head" id="ct-head"></div>
-      <div class="pp-section">
+      <div class="seg team-tabs" id="ct-tabs" role="tablist" aria-label="Team page sections"></div>
+      <div class="pp-section" data-ct="overview">
         <h2>Overview</h2>
         <div class="qblog-wrap" id="ct-overview"></div>
         <p class="pp-note" id="ct-ov-note"></p>
       </div>
-      <div class="pp-section">
+      <div class="pp-section" data-ct="schedule">
         <h2>Schedule</h2>
         <div class="qblog-wrap" id="ct-sched"></div>
         <p class="pp-note">Lines are the last ones posted before kickoff. Tap an opponent for their page.</p>
       </div>
-      <div class="pp-section ct-players" id="ct-players"></div>
-      <div class="pp-section" id="ct-recruit"></div>
+      <div class="pp-section ct-players" id="ct-players" data-ct="players"></div>
+      <div class="pp-section" id="ct-recruit" data-ct="recruiting"></div>
     </div>
   </section>
 
@@ -5234,6 +5238,22 @@ function renderRecruiting() {
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
 }
 
+/* Team pages: tabs at the top pick one section at a time (remembered per sport) */
+const teamTab = Object.assign({ cfb: "overview", nfl: "overview", ncaab: "schedule" }, (v => v && typeof v === "object" ? v : {})(load("st.teamTab", null)));
+function syncCtTabs() {
+  const tabs = [["overview", "Overview"], ["schedule", "Schedule"], ["players", "Players"], ...(FB === "cfb" ? [["recruiting", "Recruiting"]] : [])];
+  if (!tabs.some(([k]) => k === teamTab[FB])) teamTab[FB] = "overview";
+  document.getElementById("ct-tabs").innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" data-cttab="${k}" aria-pressed="${teamTab[FB] === k}">${l}</button>`).join("");
+  document.querySelectorAll("#view-cfbteam [data-ct]").forEach(el => { el.hidden = el.dataset.ct !== teamTab[FB]; });
+}
+document.getElementById("ct-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-cttab]");
+  if (!b) return;
+  teamTab[FB] = b.dataset.cttab;
+  save("st.teamTab", teamTab);
+  syncCtTabs();
+});
+
 // Team page: this school's classes and its transfer portal moves
 function renderCtRecruiting() {
   const el = document.getElementById("ct-recruit");
@@ -5630,13 +5650,23 @@ function renderBbTeam() {
       `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${per ? "Per game" : "Totals"}; percentages come from total makes and attempts. eFG% counts a three as 1.5 makes; 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
   }
 
+  const bTabs = [["schedule", "Schedule"], ["stats", "Team stats"], ["players", "Players"]];
+  if (!bTabs.some(([k]) => k === teamTab.ncaab)) teamTab.ncaab = "schedule";
+  const sec = (k, title, html) => `<div class="pp-section"${teamTab.ncaab === k ? "" : " hidden"} data-bt="${k}"><h2>${title}</h2>${html}</div>`;
   root.innerHTML = `<div><button type="button" class="pp-back" id="bt-back">‹ Back</button></div>${headHtml}
-    <div class="pp-section"><h2>Schedule</h2>${schedHtml}</div>
-    <div class="pp-section"><h2>Team stats</h2>${statsHtml}</div>
-    <div class="pp-section"><h2>Players</h2>${playersHtml}</div>`;
+    <div class="seg team-tabs" role="tablist" aria-label="Team page sections">${bTabs.map(([k, l]) => `<button type="button" role="tab" data-bttab="${k}" aria-pressed="${teamTab.ncaab === k}">${l}</button>`).join("")}</div>
+    ${sec("schedule", "Schedule", schedHtml)}${sec("stats", "Team stats", statsHtml)}${sec("players", "Players", playersHtml)}`;
 }
 
 document.addEventListener("click", e => {
+  const tb = e.target.closest("#bbteam-body button[data-bttab]");
+  if (tb) {
+    teamTab.ncaab = tb.dataset.bttab;
+    save("st.teamTab", teamTab);
+    document.querySelectorAll("#bbteam-body [data-bttab]").forEach(b => b.setAttribute("aria-pressed", String(b === tb)));
+    document.querySelectorAll("#bbteam-body [data-bt]").forEach(el => { el.hidden = el.dataset.bt !== teamTab.ncaab; });
+    return;
+  }
   const back = e.target.closest("#bt-back");
   if (back) { if (state.btFromApp) history.back(); else setView("stats"); return; }
   const bs = e.target.closest("#bbteam-body button[data-btsort], #bbteam-body button[data-btspan], #bbteam-body button[data-btmode], #bbteam-body button[data-btgroup]");
@@ -6066,7 +6096,7 @@ function render() {
   else if (state.view === "cfbteams") renderCfbTeams();
   else if (state.view === "cfbplayers") renderCfbPlayers();
   else if (state.view === "cfbqb") renderCfbQb();
-  else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); }
+  else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();
   else if (state.view === "cfblive") renderCfbLive();
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
