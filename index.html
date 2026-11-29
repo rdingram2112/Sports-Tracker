@@ -884,6 +884,11 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .ctable .season .tm { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .ctable .season .tm .logo { width: 16px; height: 16px; }
 .ctable tr.career td { background: var(--head-bg); font-weight: 700; border-bottom: 0; }
+.seg.ppmode button { font-size: 15px; font-weight: 700; }
+.ctable .glg { display: grid; gap: 2px; font-weight: 600; white-space: nowrap; }
+.ctable .glg .tm { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.ctable .glg .tm .logo { width: 16px; height: 16px; }
+.ctable .glg .w { color: var(--good-fg); } .ctable .glg .l { color: var(--bad-fg); }
 .seg.cgroup { display: none; }
 
 /* Shot chart */
@@ -1607,14 +1612,17 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
 
       <div class="pp-section">
         <div class="pp-section-head">
-          <h2>Career</h2>
+          <div class="seg ppmode" role="group" aria-label="Career or this season's games">
+            <button type="button" data-ppmode="career">Career</button>
+            <button type="button" data-ppmode="log">Game log</button>
+          </div>
           <div class="seg cgroup" role="group" aria-label="Stat group">
             <button type="button" data-cgroup="basic">Basics</button>
             <button type="button" data-cgroup="eff">Efficiency</button>
             <button type="button" data-cgroup="hustle">Hustle</button>
           </div>
         </div>
-        <p class="pp-note">Per game. Small numbers are percentiles among players at the same position that season (players need a quarter of the season's games to be compared).</p>
+        <p class="pp-note" id="c-note"></p>
         <div class="table-box" id="career-box">
           <table class="ptable ctable"><thead><tr id="c-head"></tr></thead><tbody id="c-rows"></tbody></table>
         </div>
@@ -1667,7 +1675,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
   </div>
 
   <div class="notes" id="notes-players" hidden>
-    <p>Time periods count back from the most recent game day: last week is the last 7 days, last 2 weeks the last 14, and last month the last 30. Per game lists only players who played in at least half of their team's games in the period, so players who have been out injured drop off; Totals lists everyone who played. Click a column to sort by it, and click again to reverse.</p>
+    <p>Time periods count back from the most recent game day: last week is the last 7 days, last 2 weeks the last 14, and last month the last 30. Per game lists only players who played in at least half of their team's games in the period, so players who have been out injured drop off; Totals lists everyone who played. Click a column to sort by it, and click again to reverse. Tap a player for his page, with his career and a game log of this season.</p>
     <p>The small number under each stat is the player's percentile among players at the same position (guards, forwards or centers) in the same period and mode: 90th means better than 90% of them. Green is 80th and up, red 20th and below. For turnovers, a high percentile means fewer turnovers. Players below the shooting minimums below get no percentile for that stat.</p>
     <p>Shooting stats are totaled across the period: eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA, FT rate = FTA ÷ FGA (how often a player gets to the line), and FT% = FTM ÷ FTA. When sorting by one of them, low-volume players go after everyone else: under 5 shots a game for eFG%, 3P rate and FT rate, and under 2 attempts a game for 3P% and FT%.</p>
     <p>Team is the player's team in his most recent game in the period. Photos and box scores come from ESPN, updated every morning.</p>
@@ -2236,9 +2244,9 @@ function renderPlayers() {
   const showStat = (s, v) => v == null ? "—" : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : per ? v.toFixed(1) : String(v);
   const cols = 2 + PSTATS.length;
   body.innerHTML = shown.length ? shown.map(r => {
-    const open = state.pexpanded === r.id;
+    const open = false;
     const row = `<tr class="prow${open ? " open" : ""}" data-pid="${r.id}">
-      <td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${r.name}: show game-by-game chart"><div class="player"><span class="prank">${r.rank}</span>${headshot(r.id, r.name)}<div class="pwho"><span class="pname">${r.name}</span><span class="pteam">${logo(r.team)}${r.team}${r.pos ? ` · ${r.pos}` : ""}</span></div></div></button></td>
+      <td><button type="button" class="pbtn" aria-label="${r.name}: open player page"><div class="player"><span class="prank">${r.rank}</span>${headshot(r.id, r.name)}<div class="pwho"><span class="pname">${r.name}</span><span class="pteam">${logo(r.team)}${r.team}${r.pos ? ` · ${r.pos}` : ""}</span></div></div></button></td>
       <td class="${state.psort === "gp" ? "on" : "dim"}">${r.gp}</td>
       ${PSTATS.map(s => {
         const pc = r.pctl?.[s.key];
@@ -2766,6 +2774,15 @@ function loadCollegePlayerData() {
     .finally(() => { P.loading = false; if (state.view === "player") render(); });
 }
 
+let ppMode = load("st.ppMode", "career") === "log" ? "log" : "career";
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-ppmode]");
+  if (!b) return;
+  ppMode = b.dataset.ppmode;
+  save("st.ppMode", ppMode);
+  if (pp.careers) renderCareer(pp.careers.players[state.playerId] || []);
+});
+
 function openPlayer(id) {
   if (location.hash !== "#" + bbHash("player-" + id)) location.hash = bbHash("player-" + id); // adds a history entry, so Back works
   else setView("player");
@@ -2842,10 +2859,51 @@ function renderPlayerPage() {
   renderShotChart(id);
 }
 
+// The player's box score in every game this season, most recent first
+const GLSTATS = [
+  { key: "min", label: "MIN", g: "basic" }, { key: "pts", label: "PTS", g: "basic" }, { key: "reb", label: "REB", g: "basic" }, { key: "ast", label: "AST", g: "basic" },
+  { key: "fg", label: "FG", g: "eff", m: "fgm", a: "fga" }, { key: "3pt", label: "3PT", g: "eff", m: "tpm", a: "tpa" }, { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" },
+  { key: "efg", label: "eFG%", g: "eff", pct: true },
+  { key: "oreb", label: "OREB", g: "hustle" }, { key: "stl", label: "STL", g: "hustle" }, { key: "blk", label: "BLK", g: "hustle" }, { key: "tov", label: "TOV", g: "hustle" },
+];
+function renderGameLog(id) {
+  document.getElementById("c-note").textContent = "Every game this season, most recent first. The bottom row is his average per game (eFG% from his season totals).";
+  document.getElementById("c-head").innerHTML = `<th><span class="th-plain">Game</span></th>` +
+    GLSTATS.map(s => `<th data-g="${s.g}"><span class="th-plain">${s.label}</span></th>`).join("");
+  const rowsEl = document.getElementById("c-rows");
+  if (!state.players) { loadPlayers(); rowsEl.innerHTML = `<tr><td colspan="${GLSTATS.length + 1}" class="ploading">Loading games…</td></tr>`; return; }
+  const { byPlayer, col } = state.players;
+  const lines = byPlayer[id] || [];
+  if (!lines.length) { rowsEl.innerHTML = `<tr><td colspan="${GLSTATS.length + 1}" class="ploading">No games this season yet.</td></tr>`; return; }
+  const byKey = {};
+  for (const g of state.data.games) byKey[g.gameId + "|" + g.team] = g;
+  const tot = Object.fromEntries(PSUM.map(k => [k, 0]));
+  const cell = (s, t, n = 1) => s.m ? `${fmtN(t[s.m] / n)}-${fmtN(t[s.a] / n)}` : s.pct ? (t.fga ? ((t.fgm + 0.5 * t.tpm) / t.fga * 100).toFixed(1) : "—") : fmtN(t[s.key] / n);
+  const fmtN = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+  const body = lines.slice().reverse().map(r => {
+    const t = Object.fromEntries(PSUM.map(k => [k, r[col[k]] || 0]));
+    for (const k of PSUM) tot[k] += t[k];
+    const team = r[col.team];
+    const me = byKey[r[col.gameId] + "|" + team] || {};
+    const opp = me.opp && byKey[r[col.gameId] + "|" + me.opp] || {};
+    const date = me.date ? new Date(me.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" }) : "";
+    const res = me.pts != null && opp.pts != null ? `<span class="${me.pts > opp.pts ? "w" : "l"}">${me.pts > opp.pts ? "W" : "L"} ${me.pts}–${opp.pts}</span>` : "";
+    const at = me.neutral ? "vs" : me.home ? "vs" : "@";
+    return `<tr><td><div class="glg"><span>${esc(date)} ${res}</span><span class="tm">${at} ${me.opp ? logo(me.opp) : ""}${esc(me.opp || "")}</span></div></td>${
+      GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
+  }).join("");
+  const n = lines.length;
+  const avg = s => s.m ? `${(tot[s.m] / n).toFixed(1)}-${(tot[s.a] / n).toFixed(1)}` : s.pct ? cell(s, tot) : (tot[s.key] / n).toFixed(1);
+  rowsEl.innerHTML = body + `<tr class="career"><td>Average (${n} GP)</td>${GLSTATS.map(s => `<td data-g="${s.g}">${avg(s)}</td>`).join("")}</tr>`;
+}
+
 function renderCareer(seasons) {
   const box = document.getElementById("career-box");
   box.dataset.group = state.pgroup;
   document.querySelectorAll(".cgroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cgroup === state.pgroup)));
+  document.querySelectorAll(".ppmode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ppmode === ppMode)));
+  if (ppMode === "log") { renderGameLog(state.playerId); return; }
+  document.getElementById("c-note").textContent = "Per game. Small numbers are percentiles among players at the same position that season (players need a quarter of the season's games to be compared).";
   const keys = pp.careers.tot;
   const fmtV = (s, v) => v == null ? "—" : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : v.toFixed(1);
   document.getElementById("c-head").innerHTML =
@@ -5897,15 +5955,8 @@ document.getElementById("p-more").addEventListener("click", () => { state.pall =
 document.getElementById("p-rows").addEventListener("click", e => {
   const prof = e.target.closest("button[data-profile]");
   if (prof) { openPlayer(prof.dataset.profile); return; }
-  const tab = e.target.closest("button[data-pstat]");
-  if (tab) { state.pchartStat = tab.dataset.pstat; renderPlayerChart(); return; }
-  if (e.target.closest(".pchart")) return; // clicks inside the chart panel don't close it
   const row = e.target.closest("tr.prow");
-  if (!row) return;
-  const pid = row.dataset.pid;
-  state.pexpanded = state.pexpanded === pid ? null : pid;
-  state.pchartStat = null; // open on the stat the table is sorted by
-  render();
+  if (row) openPlayer(row.dataset.pid);  // the row opens the player's page
 });
 document.getElementById("p-rows").addEventListener("error", e => {
   if (e.target.tagName !== "IMG") return;
