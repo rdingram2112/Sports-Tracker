@@ -1057,6 +1057,13 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .lp-meta b { color: var(--fg); font-size: 14px; }
 .lp-meta .logo { width: 20px; height: 20px; }
 .lp-text { font-size: 15px; line-height: 1.4; font-weight: 500; }
+.pl .pl-meta .logo { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: 3px; }
+.pl .pl-meta b { color: var(--fg); }
+.bb-recent { margin-top: 6px; padding: 0 2px; }
+.bb-pbp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
+.bb-pbp li:first-child { border-top: 0; }
+.bb-pf { display: flex; justify-content: flex-end; }
+.cfb-tstats td.bb-edge { font-weight: 700; }
 .sp-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
 .sp-q { padding: 6px 12px; font: 700 12px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--head-bg); border-top: 1px solid var(--line); }
 .sp-q:first-child { border-top: 0; }
@@ -2605,13 +2612,13 @@ function renderLive() {
       return `<div><span class="lt">${esc(t.abbr)} leaders</span>${item("PTS", "points")}${item("REB", "rebounds")}${item("AST", "assists")}</div>`;
     };
 
-    return `<article class="card live-card${g.state === "in" ? " is-live" : ""}" data-gid="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.away.abbr)} at ${esc(g.home.abbr)}: open box score">
+    return `<article class="card live-card${g.state === "in" ? " is-live" : ""}" data-gid="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.away.abbr)} at ${esc(g.home.abbr)}: open game details">
       <div class="card-time">${state}<span>${right}</span></div>
       <table class="score-table">
         ${started ? `<thead><tr><th></th>${Array.from({ length: nper }, (_, i) => `<th>${perLabel(i)}</th>`).join("")}<th>T</th></tr></thead>` : ""}
         <tbody>${row(g.away, awayScore < homeScore)}${row(g.home, homeScore < awayScore)}</tbody>
       </table>
-      ${started ? `<div class="leaders">${leaderCol(g.away)}${leaderCol(g.home)}</div><div class="open-hint">Box score ›</div>` : ""}
+      ${started ? `<div class="leaders">${leaderCol(g.away)}${leaderCol(g.home)}</div><div class="open-hint">Game, plays &amp; box score ›</div>` : ""}
     </article>`;
   }).join("");
 }
@@ -2651,7 +2658,35 @@ function parseBox(json) {
   const st = header.status?.type || {};
   const sides = Object.fromEntries((header.competitors || []).map(c => [c.homeAway, {
     abbr: c.team?.abbreviation, score: c.score, record: c.record?.[0]?.summary || c.records?.[0]?.summary || "",
+    id: String(c.team?.id || c.id || ""), color: c.team?.color || "", logo: c.team?.logos?.[0]?.href || c.team?.logo || "",
   }]));
+  // Team stats by team id: { stat name: value }
+  const teamStats = {};
+  for (const t of json.boxscore?.teams || []) {
+    const m = {};
+    for (const x of t.statistics || []) m[x.name || x.label] = x.displayValue;
+    teamStats[String(t.team?.id || "")] = m;
+  }
+  // Play-by-play and the win probability after each play
+  const plays = (json.plays || []).map(p => ({
+    id: String(p.id), per: p.period?.number || 1, perName: p.period?.displayValue || "", clock: p.clock?.displayValue || "",
+    text: p.text || p.shortDescription || "", type: p.type?.text || "", team: String(p.team?.id || ""),
+    away: p.awayScore, home: p.homeScore, scoring: !!p.scoringPlay,
+  }));
+  const clockSpec = BB === "ncaab" ? { n: 2, len: 1200, ot: 300, name: q => q === 1 ? "1st half" : "2nd half" } : { n: 4, len: 720, ot: 300, name: q => "Q" + q };
+  const byId = Object.fromEntries(plays.map(p => [p.id, p]));
+  const secs = c => { const m = /^(\d+):(\d+)/.exec(c || ""); if (m) return Number(m[1]) * 60 + Number(m[2]); const f = parseFloat(c); return Number.isFinite(f) ? f : null; };
+  const wpSeries = [];
+  for (const w of json.winprobability || []) {
+    const p = byId[String(w.playId)];
+    if (!p || w.homeWinPercentage == null) continue;
+    const left = secs(p.clock);
+    if (left == null) continue;
+    const C = clockSpec;
+    const t = p.per <= C.n ? (p.per - 1) * C.len + (C.len - left) : C.n * C.len + (p.per - C.n - 1) * C.ot + Math.max(0, C.ot - left);
+    wpSeries.push({ t, per: p.per, p: w.homeWinPercentage, scoring: false, team: p.team, text: p.text, clock: p.clock });
+  }
+  wpSeries.sort((a, b) => a.t - b.t);
   const teams = (json.boxscore?.players || []).map(block => {
     const table = block.statistics?.[0] || {};
     const idx = Object.fromEntries((table.labels || table.names || []).map((l, i) => [l, i]));
@@ -2669,7 +2704,63 @@ function parseBox(json) {
     }
     return { abbr: block.team?.abbreviation, played, dnp };
   });
-  return { state: st.state, detail: st.shortDetail || st.detail || "", start: header.date, sides, teams };
+  return { state: st.state, detail: st.shortDetail || st.detail || "", start: header.date, sides, teams, teamStats, plays, wpSeries, clockSpec,
+    winprob: wpSeries.length ? wpSeries[wpSeries.length - 1].p : null };
+}
+
+/* Basketball game popup: Game (chance to win, latest plays, team stats), Plays (play-by-play), Box score */
+const BB_TEAM_STATS = [
+  ["fieldGoalsMade-fieldGoalsAttempted", "FG"], ["fieldGoalPct", "FG%"], ["threePointFieldGoalsMade-threePointFieldGoalsAttempted", "3PT"],
+  ["threePointFieldGoalPct", "3P%"], ["freeThrowsMade-freeThrowsAttempted", "FT"], ["freeThrowPct", "FT%"],
+  ["totalRebounds", "Rebounds"], ["offensiveRebounds", "Offensive reb."], ["assists", "Assists"], ["steals", "Steals"], ["blocks", "Blocks"],
+  ["totalTurnovers", "Turnovers"], ["turnoverPoints", "Points off TO"], ["fastBreakPoints", "Fast break pts"], ["pointsInPaint", "Points in paint"],
+  ["fouls", "Fouls"], ["largestLead", "Largest lead"], ["leadChanges", "Lead changes"],
+];
+const bbMini = t => logo(t.abbr, "", t.logo).replace(/width="28" height="28"/g, 'width="20" height="20"');
+const bbPlayTeam = (data, p) => p.team === data.sides.home?.id ? data.sides.home : p.team === data.sides.away?.id ? data.sides.away : null;
+function bbPlayItem(data, p) {
+  const t = bbPlayTeam(data, p);
+  return `<li class="${p.scoring ? "scoring" : ""}"><div class="pl-meta">${t ? `${bbMini(t)}<b>${esc(t.abbr)}</b> · ` : ""}${esc(p.clock)}</div><div class="pl-text">${esc(p.text)}</div>${p.scoring ? `<div class="pl-score">${esc(data.sides.away.abbr)} ${p.away ?? ""} – ${esc(data.sides.home.abbr)} ${p.home ?? ""}</div>` : ""}</li>`;
+}
+function bbGameTab(data) {
+  const { away, home } = data.sides;
+  if (data.state === "pre") return `<div class="gd-msg">Tips off ${new Date(data.start).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Chance to win, plays and team stats start at tip-off.</div>`;
+  const col = t => "#" + String(t.color || "777").replace("#", "");
+  const wp = data.winprob;
+  const wpBar = wp != null && data.state === "in" ? `<section class="gd-team"><h3>Chance to win</h3><div class="fl-wp" aria-label="Chance to win">
+      <span>${esc(away.abbr)} ${100 - Math.round(wp * 100)}%</span>
+      <div class="fl-wpbar"><i style="width:${(1 - wp) * 100}%;background:${col(away)}"></i><i style="width:${wp * 100}%;background:${col(home)}"></i></div>
+      <span>${Math.round(wp * 100)}% ${esc(home.abbr)}</span></div></section>` : "";
+  // Latest plays, skipping clock-only entries such as "End of 1st Half"
+  const real = data.plays.filter(p => p.text && !/^(end|start) of |timeout/i.test(p.text));
+  const last = real[real.length - 1];
+  const lt = last ? bbPlayTeam(data, last) : null;
+  const latest = last ? `<section class="gd-team"><h3>${data.state === "post" ? "Final play" : "Latest play"}</h3>
+    <div class="lp-card${last.scoring ? " lp-score" : ""}"><div class="lp-meta">${lt ? `${bbMini(lt)}<b>${esc(lt.abbr)}</b>` : ""}<span>${esc(last.perName)} · ${esc(last.clock)}</span></div>
+    <div class="lp-text">${esc(last.text)}</div><div class="pl-score">${esc(away.abbr)} ${last.away ?? ""} – ${esc(home.abbr)} ${last.home ?? ""}</div></div>
+    ${real.length > 1 ? `<ol class="pl bb-recent">${real.slice(-6, -1).reverse().map(p => bbPlayItem(data, p)).join("")}</ol>` : ""}</section>` : "";
+  // Team stats side by side, the better side in bold
+  const ta = data.teamStats[away.id] || {}, th = data.teamStats[home.id] || {};
+  const pctFmt = (k, v) => v == null ? "—" : /Pct$/.test(k) && !String(v).includes("%") ? v + "%" : v;
+  const rows = BB_TEAM_STATS.filter(([k]) => ta[k] != null || th[k] != null).map(([k, label]) => {
+    const a = parseFloat(ta[k]), h = parseFloat(th[k]);
+    const better = /urnovers|ouls/.test(k) ? (a < h ? "a" : h < a ? "h" : "") : /leadChanges/.test(k) ? "" : (a > h ? "a" : h > a ? "h" : "");
+    return `<tr><td class="${better === "a" ? "bb-edge" : ""}">${esc(pctFmt(k, ta[k]))}</td><th scope="row">${label}</th><td class="${better === "h" ? "bb-edge" : ""}">${esc(pctFmt(k, th[k]))}</td></tr>`;
+  }).join("");
+  const stats = rows ? `<section class="gd-team"><h3>Team stats</h3><div class="box-wrap"><table class="box cfb-tstats">
+    <thead><tr><th>${bbMini(away)}${esc(away.abbr)}</th><th></th><th>${esc(home.abbr)}${bbMini(home)}</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : "";
+  return `${wpBar}${latest}${wpChart(data)}${stats}`;
+}
+function bbPlaysTab(data) {
+  if (!data.plays.length) return `<div class="gd-msg">No play-by-play yet.</div>`;
+  const list = data.plays.filter(p => p.text && (!box.scoringOnly || p.scoring));
+  const groups = [];
+  for (const p of [...list].reverse()) {
+    if (!groups.length || groups[groups.length - 1].per !== p.per) groups.push({ per: p.per, name: p.perName, plays: [] });
+    groups[groups.length - 1].plays.push(p);
+  }
+  return `<div class="bb-pf"><button type="button" class="gd-toggle" id="bb-scoring" aria-pressed="${!!box.scoringOnly}">${box.scoringOnly ? "Show all plays" : "Scoring plays only"}</button></div>` +
+    groups.map(g => `<section class="gd-team"><h3>${esc(g.name || "Period " + g.per)}</h3><ol class="pl bb-pbp">${g.plays.map(p => bbPlayItem(data, p)).join("")}</ol></section>`).join("");
 }
 
 function boxRow(p, cls = "") {
@@ -2719,6 +2810,18 @@ function renderBox(data) {
     ? `<div class="gd-score">${side(away, started && a < h)}<span class="dash">@</span>${side(home, started && h < a)}</div>${stateText}`
     : "Box score";
 
+  // Tabs: Game / Plays / Box score (the football popup's tab bar, relabeled)
+  const tabs = document.getElementById("gd-tabs");
+  tabs.hidden = false;
+  if (!["game", "drives", "box"].includes(box.tab) || (box.tab === "drives" && !started)) box.tab = "game";
+  tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gtab === box.tab)));
+  tabs.querySelector('[data-gtab="game"]').textContent = "Game";
+  tabs.querySelector('[data-gtab="drives"]').textContent = "Plays";
+  tabs.querySelector('[data-gtab="drives"]').hidden = !started;
+  document.getElementById("gd-toggle").hidden = box.tab !== "box";
+  if (box.tab === "game") { body.innerHTML = bbGameTab(data); return; }
+  if (box.tab === "drives") { body.innerHTML = bbPlaysTab(data); return; }
+
   if (!started || !data.teams.some(t => t.played.length)) {
     body.innerHTML = `<div class="gd-msg">The box score appears once the game tips off.</div>`;
     return;
@@ -2731,7 +2834,7 @@ function renderBox(data) {
 
 function loadBox(gameId, quiet) {
   if (!quiet) {
-    document.getElementById("gd-title").textContent = "Loading box score…";
+    document.getElementById("gd-title").textContent = "Loading game…";
     document.getElementById("gd-body").innerHTML = "";
   }
   return fetch(`${SUMMARY_URL()}?event=${encodeURIComponent(gameId)}`, { cache: "no-store" })
@@ -2754,9 +2857,10 @@ function loadBox(gameId, quiet) {
 const dialog = document.getElementById("game-dialog");
 function openBox(gameId) {
   document.getElementById("gd-tabs").hidden = true;
-  document.getElementById("gd-toggle").hidden = false;
+  document.getElementById("gd-toggle").hidden = true;
   box.gameId = gameId;
   box.data = null;
+  box.tab = "game";
   if (!dialog.open) dialog.showModal();
   loadBox(gameId);
 }
@@ -2789,6 +2893,11 @@ document.getElementById("gd-toggle").addEventListener("click", () => {
   if (box.data) (box.data.cfb ? renderCfbBox : renderBox)(box.data);
 });
 dialog.addEventListener("close", () => { box.gameId = null; clearInterval(box.timer); });
+document.getElementById("gd-body").addEventListener("click", e => {
+  if (!e.target.closest("#bb-scoring") || !box.data || box.data.cfb) return;
+  box.scoringOnly = !box.scoringOnly;
+  renderBox(box.data);
+});
 // Tapping a player's name opens his page.
 document.getElementById("gd-body").addEventListener("click", e => {
   const b = e.target.closest("button[data-profile]");
@@ -4619,7 +4728,7 @@ function renderCfbLive() {
       ? `<div class="cl-sit${g.situation.redZone ? " rz" : ""}">${esc(g.situation.text)}${g.situation.redZone ? " · Red zone" : ""}${g.situation.last ? `<small>${esc(g.situation.last)}</small>` : ""}</div>` : "";
     const lead = { passingYards: "PASS", rushingYards: "RUSH", receivingYards: "REC" };
     const leaders = started && g.leaders.length ? `<div class="cl-leaders">${g.leaders.filter(L => lead[L.name]).map(L => `<div class="ln"><span class="lt">${lead[L.name]}</span> <b>${esc(L.who)}</b> ${esc(L.value)}</div>`).join("")}</div>` : "";
-    return `<article class="card live-card cfb-live-card${g.state === "in" ? " is-live" : ""}" data-gid="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.away.abbr)} at ${esc(g.home.abbr)}: open box score">
+    return `<article class="card live-card cfb-live-card${g.state === "in" ? " is-live" : ""}" data-gid="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.away.abbr)} at ${esc(g.home.abbr)}: open game details">
       <div class="card-time">${stateHtml}<span>${right}</span></div>
       <table class="score-table">
         ${started ? `<thead><tr><th></th>${Array.from({ length: nper }, (_, i) => `<th>${perLabel(i)}</th>`).join("")}<th>T</th></tr></thead>` : ""}
@@ -4912,9 +5021,9 @@ function syncGdTabs(data) {
 }
 document.getElementById("gd-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-gtab]");
-  if (!b || !box.data?.cfb) return;
+  if (!b || !box.data) return;
   box.tab = b.dataset.gtab;
-  renderCfbBox(box.data);
+  (box.data.cfb ? renderCfbBox : renderBox)(box.data);
   document.getElementById("gd-body").scrollTop = 0;
 });
 // Remember which drives are open across the 30-second refreshes
@@ -4952,20 +5061,23 @@ function wpChart(data) {
   const { away, home } = data.sides;
   const col = t => "#" + String(t.color || "777").replace("#", "");
   const W = 420, H = 190, L = 40, R = 8, T = 10, B = 22;
-  const maxPer = Math.max(4, ...pts.map(p => p.per));
-  const tEnd = maxPer <= 4 ? 3600 : 3600 + (maxPer - 4) * 600;
+  // football by default: four 15-minute quarters, 10-minute overtimes; basketball passes its own clock
+  const C = data.clockSpec || { n: 4, len: 900, ot: 600, name: q => q <= 4 ? "Q" + q : "OT" };
+  const REG = C.n * C.len;
+  const maxPer = Math.max(C.n, ...pts.map(p => p.per));
+  const tEnd = REG + Math.max(0, maxPer - C.n) * C.ot;
   const X = t => L + (t / tEnd) * (W - L - R);
   const Y = p => T + (1 - p) * (H - T - B);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.p).toFixed(1)}`).join("");
   const grid = [];
   for (let q = 1; q <= maxPer; q++) {
-    const t0 = q <= 4 ? (q - 1) * 900 : 3600 + (q - 5) * 600, t1 = q <= 4 ? q * 900 : t0 + 600;
+    const t0 = q <= C.n ? (q - 1) * C.len : REG + (q - C.n - 1) * C.ot, t1 = q <= C.n ? q * C.len : t0 + C.ot;
     if (q > 1) grid.push(`<line x1="${X(t0)}" y1="${T}" x2="${X(t0)}" y2="${H - B}" class="wp-grid"/>`);
-    grid.push(`<text x="${(X(t0) + X(t1)) / 2}" y="${H - 6}" text-anchor="middle" class="wp-lbl">${q <= 4 ? "Q" + q : maxPer > 5 ? "OT" + (q - 4) : "OT"}</text>`);
+    grid.push(`<text x="${(X(t0) + X(t1)) / 2}" y="${H - 6}" text-anchor="middle" class="wp-lbl">${q <= C.n ? C.name(q) : maxPer > C.n + 1 ? "OT" + (q - C.n) : "OT"}</text>`);
   }
   const marks = pts.filter(p => p.scoring).map(p => {
     const t = p.team === home.id ? home : p.team === away.id ? away : null;
-    return `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.p).toFixed(1)}" r="4.5" fill="${t ? col(t) : "var(--fg)"}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(`Q${p.per > 4 ? "OT" : p.per} ${p.clock} · ${p.text}`)}</title></circle>`;
+    return `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.p).toFixed(1)}" r="4.5" fill="${t ? col(t) : "var(--fg)"}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(`${p.per > C.n ? "OT" : C.name(p.per)} ${p.clock} · ${p.text}`)}</title></circle>`;
   }).join("");
   const last = pts[pts.length - 1];
   const lead = last.p >= 0.5 ? home : away, leadPct = Math.round((last.p >= 0.5 ? last.p : 1 - last.p) * 100);
@@ -4984,7 +5096,7 @@ function wpChart(data) {
       <path d="${path}" class="wp-line"/>
       ${marks}
     </svg></div>
-    <p class="pp-note">${data.state === "in" ? "Now" : "Final"}: ${esc(lead.abbr)} ${leadPct}%. Dots are scoring plays (tap one for the play).${swing && swing.d >= 0.1 ? ` Biggest swing: ${Math.round(swing.d * 100)} points, Q${swing.p.per > 4 ? "OT" : swing.p.per} ${esc(swing.p.clock)}: ${esc(swing.p.text.slice(0, 90))}${swing.p.text.length > 90 ? "…" : ""}` : ""} Win probability from ESPN.</p></section>`;
+    <p class="pp-note">${data.state === "in" ? "Now" : "Final"}: ${esc(lead.abbr)} ${leadPct}%.${marks ? " Dots are scoring plays (tap one for the play)." : ""}${swing && swing.d >= 0.1 ? ` Biggest swing: ${Math.round(swing.d * 100)} points, ${swing.p.per > C.n ? "OT" : C.name(swing.p.per)} ${esc(swing.p.clock)}: ${esc(swing.p.text.slice(0, 90))}${swing.p.text.length > 90 ? "…" : ""}` : ""} Win probability from ESPN.</p></section>`;
 }
 
 // College red zone from the drives: trips inside the 20, touchdowns and scores (touchdown or field goal) per team
