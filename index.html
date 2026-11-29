@@ -638,6 +638,21 @@ tbody tr:hover td { background: var(--head-bg); }
 .rec-more { margin: 12px 0 0; }
 .rec-search { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); width: 11em; }
 .ct-rec-h { font-size: 17px; margin: 14px 0 4px; }
+.sport-tabs .fav-tab { color: #d4a017; font-size: 17px; }
+.fav-h { grid-column: 1 / -1; font: 700 15px var(--font-display); letter-spacing: .04em; text-transform: uppercase; color: #b8860b; margin: 4px 0 -2px; }
+.fav-h.rest { color: var(--muted); }
+.cfb-day h2.fav-sec { color: #b8860b; }
+.fav-mark { color: #d4a017; }
+.fav-lg { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.fav-btn { font: 600 13px var(--font-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 5px 12px; cursor: pointer; margin-left: 8px; }
+.fav-btn[aria-pressed="true"] { color: #b8860b; border-color: #d4a017; background: color-mix(in srgb, #d4a017 12%, var(--surface)); }
+.fav-table td, .fav-table th { text-align: center; }
+.fav-table input { width: 20px; height: 20px; accent-color: var(--accent); }
+.fav-x { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 8px; }
+.fav-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fav-add select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); max-width: 100%; }
+.fav-push { display: flex; flex-wrap: wrap; gap: 8px; }
+.push-on { font-weight: 700; }
 .seg.team-tabs { margin: 4px 0 2px; position: sticky; top: 8px; z-index: 5; box-shadow: var(--shadow); width: max-content; max-width: 100%; overflow-x: auto; }
 .seg.team-tabs button { white-space: nowrap; }
 @media (max-width: 760px) { .seg.team-tabs button { padding-inline: 11px; font-size: 14px; } }
@@ -1366,7 +1381,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
   <div class="appbar">
     <a class="brand" href="#" aria-label="Sports Tracker: open live scores"><img src="assets/icons/icon.svg" alt="" width="30" height="30"><span>Sports Tracker</span></a>
     <div class="sport-tabs" id="sport-tabs" role="group" aria-label="Sport">
-      <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button>
+      <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button><button type="button" data-sport="favs" class="fav-tab" aria-label="Favorites">★</button>
     </div>
   </div>
   <nav class="view-tabs" id="view-tabs" aria-label="Pages"></nav>
@@ -1387,6 +1402,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
         <option value="ncaab">College Basketball</option>
         <option value="cfb">College Football</option>
         <option value="nfl">NFL</option>
+        <option value="favs">Favorites</option>
       </select>
     </label>
   </div>
@@ -1540,10 +1556,11 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
   <section id="view-standings" hidden><div class="st-view" id="bbst-body"></div></section>
   <section id="view-cfbstandings" hidden><div class="st-view" id="fbst-body"></div></section>
   <section id="view-cfbrecruit" hidden><div class="st-view" id="rec-body"></div></section>
+  <section id="view-favs" hidden><div class="st-view" id="favs-body"></div></section>
 
   <section id="view-cfbteam" hidden>
     <div class="pp">
-      <div><button type="button" class="pp-back" id="ct-back">‹ Back</button></div>
+      <div><button type="button" class="pp-back" id="ct-back">‹ Back</button><span id="ct-fav"></span></div>
       <div class="pp-head" id="ct-head"></div>
       <div class="seg team-tabs" id="ct-tabs" role="tablist" aria-label="Team page sections"></div>
       <div class="pp-section" data-ct="overview">
@@ -1808,15 +1825,16 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit"];
+const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "favs"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
+  favs: [["favs", "Your teams"]],
 };
-const sportOf = view => view.startsWith("cfb") ? FB : BB;
+const sportOf = view => view === "favs" ? "favs" : view.startsWith("cfb") ? FB : BB;
 const efgOf = t => t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null;
 const pctOf = (num, den) => den ? num / den * 100 : null;
 // Percentage stats come from totals (made, attempted). `volume` is the per-game attempts a
@@ -2147,11 +2165,13 @@ function renderMatchups() {
   }
   const netRank = Object.fromEntries(rows.map(r => [r.team, r.netRank]));
   const ordered = mx.sort === "fun" ? day.games.slice().sort((a, b) => mxScore(a, netRank, total + 50) - mxScore(b, netRank, total + 50)) : day.games;
-  const dayGames = BB !== "ncaab" ? ordered : ordered.filter(g =>
+  const favSplitM = favFirst(BB, ordered, g => [{ abbr: g.away }, { abbr: g.home }]);
+  const dayGamesAll = BB !== "ncaab" ? ordered : ordered.filter(g =>
     state.bbFilter === "top25" ? g.awayRank || g.homeRank : bbTeamOk(g.away) || bbTeamOk(g.home));
-  if (!dayGames.length) { cardsEl.innerHTML = `<div class="empty">No ${state.bbFilter === "top25" ? "Top 25 " : ""}games this day${["all", "top25"].includes(state.bbFilter) ? "" : " for this conference"}.</div>`; return; }
+  const dayGames = dayGamesAll.filter(g => !favSplitM.yes.includes(g));
+  if (!dayGames.length && !favSplitM.yes.length) { cardsEl.innerHTML = `<div class="empty">No ${state.bbFilter === "top25" ? "Top 25 " : ""}games this day${["all", "top25"].includes(state.bbFilter) ? "" : " for this conference"}.</div>`; return; }
 
-  cardsEl.innerHTML = dayGames.map(g => {
+  const mCard = g => {
     const a = byTeam[g.away], h = byTeam[g.home];
     const ai = teamInfo(g.away), hi = teamInfo(g.home);
     let when;
@@ -2182,7 +2202,8 @@ function renderMatchups() {
       ${lineStrip(g)}
       ${statRows}${gpRow}
     </article>`;
-  }).join("");
+  };
+  cardsEl.innerHTML = (favSplitM.yes.length ? favHeading(favSplitM.yes.length) + favSplitM.yes.map(mCard).join("") + (dayGames.length ? `<h2 class="fav-h rest">All games</h2>` : "") : "") + dayGames.map(mCard).join("");
 }
 
 /* ---------- players view ---------- */
@@ -2526,7 +2547,7 @@ function parseLive(json) {
     const comp = ev.competitions[0];
     const st = ev.status || comp.status;
     const side = c => ({
-      abbr: c.team.abbreviation,
+      abbr: c.team.abbreviation, id: String(c.team.id || ""),
       logoUrl: c.team.logo || "",
       rank: c.curatedRank?.current && c.curatedRank.current <= 25 ? c.curatedRank.current : null,
       score: c.score,
@@ -2544,6 +2565,7 @@ function parseLive(json) {
       id: ev.id,
       start: ev.date,
       state: st.type.state, // pre, in, post
+      ids: [String(away.team?.id || ""), String(home.team?.id || "")],
       detail: st.type.shortDetail || st.type.detail || "",
       away: side(away),
       home: side(home),
@@ -2582,11 +2604,15 @@ function renderLive() {
   if (!games.length) { cards.innerHTML = `<div class="empty">No ${BBL().name} games ${live.day === 0 ? "today" : "yesterday"}.</div>`; return; }
   if (BB === "ncaab") {
     const shown = games.filter(g => state.bbFilter === "top25" ? g.away.rank || g.home.rank : bbTeamOk(g.away.abbr) || bbTeamOk(g.home.abbr));
-    if (!shown.length) { cards.innerHTML = `<div class="empty">No ${state.bbFilter === "top25" ? "Top 25 " : ""}games ${live.day === 0 ? "today" : "yesterday"}${["all", "top25"].includes(state.bbFilter) ? "" : " for this conference"}.</div>`; return; }
+    if (!shown.length && !games.some(g => isFav(BB, g.away) || isFav(BB, g.home))) { cards.innerHTML = `<div class="empty">No ${state.bbFilter === "top25" ? "Top 25 " : ""}games ${live.day === 0 ? "today" : "yesterday"}${["all", "top25"].includes(state.bbFilter) ? "" : " for this conference"}.</div>`; return; }
     games = shown;
   }
+  // Favorites first (even when the filter would leave them out)
+  const all = live.byDay[key];
+  const favSplit = favFirst(BB, all, g => [g.away, g.home]);
+  const restGames = games.filter(g => !favSplit.yes.includes(g));
 
-  cards.innerHTML = games.map(g => {
+  const cardOf = g => {
     const started = g.state !== "pre";
     const base = BB === "ncaab" ? 2 : 4;  // college plays two halves
     const nper = Math.max(base, g.away.periods.length, g.home.periods.length);
@@ -2620,7 +2646,8 @@ function renderLive() {
       </table>
       ${started ? `<div class="leaders">${leaderCol(g.away)}${leaderCol(g.home)}</div><div class="open-hint">Game, plays &amp; box score ›</div>` : ""}
     </article>`;
-  }).join("");
+  };
+  cards.innerHTML = (favSplit.yes.length ? favHeading(favSplit.yes.length) + favSplit.yes.map(cardOf).join("") + (restGames.length ? `<h2 class="fav-h rest">All games</h2>` : "") : "") + restGames.map(cardOf).join("");
 }
 
 document.getElementById("live-days").addEventListener("click", e => {
@@ -3570,8 +3597,9 @@ function renderCfb() {
     ? "Stats start after week 1."
     : `Team stats use ${scope} ${wi > d.current ? "played so far" : `before ${week.label}`}${cfb.adj ? "; EPA and rates are adjusted for each opponent's strength" : ""}. Ranks are among all ${ts.total} ${LG().league} teams.`;
 
-  const games = (week?.games || []).filter(cfbFilterMatches);
-  if (!games.length) {
+  const favWeek = (week?.games || []).filter(g => isFav(FB, g.away) || isFav(FB, g.home));
+  const games = (week?.games || []).filter(g => !favWeek.includes(g) && cfbFilterMatches(g));
+  if (!games.length && !favWeek.length) {
     box.innerHTML = `<div class="empty">No ${cfb.filter === "top25" ? "Top 25 " : ""}games in ${esc(week?.label || "this week")}${["all", "top25"].includes(cfb.filter) ? "" : " for this conference"}.</div>`;
     return;
   }
@@ -3581,7 +3609,7 @@ function renderCfb() {
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key).push(g);
   }
-  box.innerHTML = [...byDay.entries()].map(([key, list]) => {
+  box.innerHTML = (favWeek.length ? `<section class="cfb-day"><h2 class="fav-sec">★ Your team${favWeek.length === 1 ? "" : "s"}</h2><div class="cards">${favWeek.map(g => cfbCard(g, ts)).join("")}</div></section>` : "") + [...byDay.entries()].map(([key, list]) => {
     const title = key === "TBD" ? "Date and time TBD" : new Date(key).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     return `<section class="cfb-day"><h2>${title}<small>${list.length} game${list.length === 1 ? "" : "s"}</small></h2>
       <div class="cards">${list.map(g => cfbCard(g, ts)).join("")}</div></section>`;
@@ -4704,9 +4732,10 @@ function renderCfbLive() {
 
   if (!cfbLive.games) { cards.innerHTML = `<div class="empty">Loading scores…</div>`; return; }
   const f = cfbLive.filter;
-  const games = cfbLive.games.filter(g => f === "all" || (f === "top25" ? g.away.rank || g.home.rank : g.away.conf === f || g.home.conf === f));
+  const favLive = cfbLive.games.filter(g => isFav(FB, g.away) || isFav(FB, g.home));
+  const games = cfbLive.games.filter(g => !favLive.includes(g) && (f === "all" || (f === "top25" ? g.away.rank || g.home.rank : g.away.conf === f || g.home.conf === f)));
   const counts = { in: games.filter(g => g.state === "in").length };
-  if (!games.length) { cards.innerHTML = `<div class="empty">No ${f === "top25" ? "Top 25 " : ""}games ${cfbLive.label ? `in ${esc(cfbLive.label)}` : "this week"}${["all", "top25"].includes(f) ? "" : " for this conference"}.</div>`; return; }
+  if (!games.length && !favLive.length) { cards.innerHTML = `<div class="empty">No ${f === "top25" ? "Top 25 " : ""}games ${cfbLive.label ? `in ${esc(cfbLive.label)}` : "this week"}${["all", "top25"].includes(f) ? "" : " for this conference"}.</div>`; return; }
 
   const card = g => {
     const started = g.state !== "pre";
@@ -4748,7 +4777,8 @@ function renderCfbLive() {
   }
   if (counts.in) { const live = groups.get("Live now"); groups.delete("Live now"); groups.set("Live now", live); }
   const keys = [...groups.keys()].sort((x, y) => (x === "Live now" ? -1 : y === "Live now" ? 1 : 0));
-  cards.innerHTML = keys.map(k => `<section class="cfb-day"><h2>${esc(k)}<small>${groups.get(k).length} game${groups.get(k).length === 1 ? "" : "s"}</small></h2>
+  cards.innerHTML = (favLive.length ? `<section class="cfb-day"><h2 class="fav-sec">★ Your team${favLive.length === 1 ? "" : "s"}</h2><div class="cards live-cards">${favLive.map(card).join("")}</div></section>` : "") +
+    keys.map(k => `<section class="cfb-day"><h2>${esc(k)}<small>${groups.get(k).length} game${groups.get(k).length === 1 ? "" : "s"}</small></h2>
     <div class="cards live-cards">${groups.get(k).map(card).join("")}</div></section>`).join("");
 }
 
@@ -5277,6 +5307,209 @@ function renderStandings() {
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
 }
 
+/* ---------- favorite teams: first in Matchups and Live, the ★ page, and push alerts ---------- */
+const FAV_LG = {
+  nba: { name: "NBA", path: "basketball/nba", sb: "", teams: "", periods: "Each quarter" },
+  ncaab: { name: "College basketball", path: "basketball/mens-college-basketball", sb: "&groups=50&limit=400", teams: "&groups=50", periods: "Halftime" },
+  nfl: { name: "NFL", path: "football/nfl", sb: "", teams: "", periods: "Each quarter" },
+  cfb: { name: "College football", path: "football/college-football", sb: "&groups=80&limit=300", teams: "&groups=80", periods: "Each quarter" },
+};
+const FAV_DEFAULT = [
+  { lg: "nfl", id: "6", abbr: "DAL", name: "Dallas Cowboys", alerts: { start: true, period: false, final: true } },
+  { lg: "cfb", id: "197", abbr: "OKST", name: "Oklahoma State", alerts: { start: true, period: true, final: true } },
+  { lg: "ncaab", id: "197", abbr: "OKST", name: "Oklahoma State", alerts: { start: true, period: true, final: true } },
+  { lg: "nba", id: "25", abbr: "OKC", name: "Oklahoma City Thunder", alerts: { start: true, period: true, final: true } },
+];
+let favs = (v => Array.isArray(v) ? v : FAV_DEFAULT)(load("st.favs", null));
+const isFav = (lg, t) => !!t && favs.some(f => f.lg === lg && ((t.id && f.id === String(t.id)) || (t.abbr && f.abbr === t.abbr)));
+function saveFavs() { save("st.favs", favs); pushSync(); }
+function toggleFav(lg, t) {
+  if (isFav(lg, t)) favs = favs.filter(f => !(f.lg === lg && (f.id === String(t.id) || (t.abbr && f.abbr === t.abbr))));
+  else favs.push({ lg, id: String(t.id), abbr: t.abbr || "", name: t.name || t.abbr || "", alerts: { start: true, period: false, final: true } });
+  saveFavs();
+}
+const favBtn = (lg, t) => t && t.id ? `<button type="button" class="fav-btn" data-favlg="${lg}" data-favid="${esc(t.id)}" data-favabbr="${esc(t.abbr || "")}" data-favname="${esc(t.name || "")}" aria-pressed="${isFav(lg, t)}">${isFav(lg, t) ? "★ Favorite" : "☆ Add to favorites"}</button>` : "";
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-favlg]");
+  if (!b) return;
+  toggleFav(b.dataset.favlg, { id: b.dataset.favid, abbr: b.dataset.favabbr, name: b.dataset.favname });
+  render();
+});
+// Favorites first: the games involving a favorite, then the rest (each list keeps its order)
+const favFirst = (lg, games, sides) => { const yes = [], no = []; for (const g of games) (sides(g).some(t => isFav(lg, t)) ? yes : no).push(g); return { yes, no }; };
+const favHeading = n => `<h2 class="fav-h">★ Your team${n === 1 ? "" : "s"}</h2>`;
+
+// The ★ page: every favorite's game on a chosen day, straight from ESPN
+const fv = { day: 0, cache: {}, teamLists: {}, addLg: "nba", timer: null };
+const fvDate = off => { const d = new Date(easternToday() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + off); return d.toISOString().slice(0, 10); };
+function loadFavDay(lg, date, force) {
+  const key = lg + "|" + date;
+  const c = fv.cache[key];
+  if (c && (c.loading || (!force && c.games))) return;
+  fv.cache[key] = { ...(c || {}), loading: true };
+  fetch(`https://site.api.espn.com/apis/site/v2/sports/${FAV_LG[lg].path}/scoreboard?dates=${date.replace(/-/g, "")}${FAV_LG[lg].sb}`, { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => {
+      fv.cache[key] = { games: (j.events || []).map(ev => {
+        const c2 = ev.competitions?.[0] || {}, st = ev.status || c2.status || {};
+        const side = x => ({ id: String(x.team?.id || ""), abbr: x.team?.abbreviation || "", name: x.team?.shortDisplayName || x.team?.displayName || "",
+          logo: x.team?.logo || x.team?.logos?.[0]?.href || "", score: x.score, record: (x.records || [])[0]?.summary || "",
+          rank: x.curatedRank?.current && x.curatedRank.current <= 25 ? x.curatedRank.current : null });
+        const comps = c2.competitors || [];
+        return { id: ev.id, lg, start: ev.date, state: st.type?.state || "pre", detail: st.type?.shortDetail || "",
+          away: side(comps.find(x => x.homeAway === "away") || comps[0] || {}), home: side(comps.find(x => x.homeAway === "home") || comps[1] || {}),
+          tv: (c2.broadcasts || []).flatMap(b => b.names || []).join(", "), line: c2.odds?.[0]?.details || "" };
+      }), at: Date.now() };
+    })
+    .catch(() => { fv.cache[key] = { error: true }; })
+    .finally(() => { if (state.view === "favs") renderFavs(); });
+}
+function loadTeamList(lg) {
+  if (fv.teamLists[lg]) return;
+  fv.teamLists[lg] = { loading: true };
+  fetch(`https://site.api.espn.com/apis/site/v2/sports/${FAV_LG[lg].path}/teams?limit=1000${FAV_LG[lg].teams}`, { cache: "no-cache" })
+    .then(r => r.json())
+    .then(j => { fv.teamLists[lg] = { teams: (j.sports?.[0]?.leagues?.[0]?.teams || []).map(x => ({ id: String(x.team.id), abbr: x.team.abbreviation, name: x.team.displayName })).sort((a, b) => a.name.localeCompare(b.name)) }; })
+    .catch(() => { fv.teamLists[lg] = { teams: [] }; })
+    .finally(() => { if (state.view === "favs") renderFavs(); });
+}
+function renderFavs() {
+  const box = document.getElementById("favs-body");
+  document.getElementById("season").textContent = "Favorites";
+  document.getElementById("updated").textContent = "Your teams' games from ESPN, refreshed every 30 seconds while one is on.";
+  const date = fvDate(fv.day);
+  const lgs = [...new Set(favs.map(f => f.lg))];
+  for (const lg of lgs) loadFavDay(lg, date);
+  const dayOpts = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(o => {
+    const l = dayLabel(fvDate(o));
+    return `<option value="${o}"${o === fv.day ? " selected" : ""}>${o === -1 ? "Yesterday · " + l.main : l.sub ? `${l.main} · ${l.sub}` : l.main}</option>`;
+  }).join("");
+  let cards = "", none = [];
+  const order = ["nfl", "cfb", "ncaab", "nba"];
+  for (const lg of order.filter(x => lgs.includes(x))) {
+    const c = fv.cache[lg + "|" + date];
+    const mine = favs.filter(f => f.lg === lg);
+    if (!c?.games) { if (c?.error) none.push(...mine.map(f => ({ ...f, note: "couldn't reach ESPN" }))); else cards += `<div class="gd-msg">Loading ${FAV_LG[lg].name}…</div>`; continue; }
+    const games = c.games.filter(g => isFav(lg, g.home) || isFav(lg, g.away));
+    for (const f of mine) if (!games.some(g => g.home.id === f.id || g.away.id === f.id)) none.push(f);
+    cards += games.map(g => {
+      const started = g.state !== "pre";
+      const a = Number(g.away.score), h = Number(g.home.score);
+      const stateHtml = g.state === "in" ? `<span class="state" style="color:var(--live)"><span class="dot" aria-hidden="true"></span>${esc(g.detail)}</span>`
+        : g.state === "pre" ? `<span class="state">${new Date(g.start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>` : `<span class="state">${esc(g.detail || "Final")}</span>`;
+      const row = (t, trailing) => `<tr class="${started && trailing ? "trailing" : ""}"><td><div class="score-team">${stLogo(t.logo, t.id, lg === "cfb" || lg === "ncaab")}<div><div class="abbr">${t.rank ? `<span class="rk">${t.rank}</span>` : ""}${esc(t.abbr)}${isFav(lg, t) ? ' <span class="fav-mark">★</span>' : ""}</div><div class="rec">${esc(t.record)}</div></div></div></td>${started ? `<td class="total">${esc(t.score ?? "")}</td>` : ""}</tr>`;
+      return `<article class="card live-card fav-card${g.state === "in" ? " is-live" : ""}" data-favgame="${esc(g.id)}" data-lg="${lg}" tabindex="0" role="button">
+        <div class="card-time">${stateHtml}<span class="fav-lg">${FAV_LG[lg].name}</span></div>
+        <table class="score-table"><tbody>${row(g.away, a < h)}${row(g.home, h < a)}</tbody></table>
+        <div class="open-hint">${g.state === "pre" ? [g.tv, g.line].filter(Boolean).map(esc).join(" · ") || "Preview" : "Game, plays & box score"} ›</div></article>`;
+    }).join("");
+  }
+  const noneHtml = none.length ? `<p class="pp-note">No game ${fv.day === 0 ? "today" : "this day"}: ${none.map(f => `${esc(f.name)} (${FAV_LG[f.lg].name}${f.note ? `, ${f.note}` : ""})`).join(", ")}.</p>` : "";
+  // Manage favorites and their alerts
+  const tl = fv.teamLists[fv.addLg];
+  if (!tl) loadTeamList(fv.addLg);
+  const manage = `<section class="pp-section fav-manage"><h2>Favorites & alerts</h2>
+    <div class="qblog-wrap st-wrap"><table class="box st-table fav-table"><thead><tr><th class="tl">Team</th><th>Start</th><th>Periods</th><th>Final</th><th></th></tr></thead><tbody>
+    ${favs.map((f, i) => `<tr><td class="tl"><b>${esc(f.name)}</b><small class="dim" style="display:block">${FAV_LG[f.lg].name} · ${FAV_LG[f.lg].periods}</small></td>
+      ${["start", "period", "final"].map(k => `<td><input type="checkbox" data-favalert="${i}" data-k="${k}"${f.alerts?.[k] ? " checked" : ""} aria-label="${k} alerts for ${esc(f.name)}"></td>`).join("")}
+      <td><button type="button" class="fav-x" data-favdel="${i}" aria-label="Remove ${esc(f.name)}">✕</button></td></tr>`).join("") || `<tr><td colspan="5" class="tl dim">No favorites yet.</td></tr>`}
+    </tbody></table></div>
+    <div class="fav-add"><select id="fav-add-lg">${Object.entries(FAV_LG).map(([k, v]) => `<option value="${k}"${k === fv.addLg ? " selected" : ""}>${v.name}</option>`).join("")}</select>
+      <select id="fav-add-team">${tl?.teams ? `<option value="">Add a team…</option>` + tl.teams.filter(t => !isFav(fv.addLg, t)).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("") : `<option>Loading teams…</option>`}</select></div>
+    <p class="pp-note">Favorites show first in Matchups and Live scores (even when a filter would hide them) and on this page. "Periods" alerts the end of each quarter (halftime in college basketball). You can also star a team on its team page.</p>
+    ${pushPanel()}</section>`;
+  box.innerHTML = `<div class="st-controls"><label class="cfb-filter"><span>Day</span><select id="fav-day">${dayOpts}</select></label></div>
+    <div class="cards live-cards">${cards || ""}</div>${!cards && !none.length ? `<div class="empty">No favorites yet. Add teams below.</div>` : ""}${noneHtml}${manage}`;
+  clearTimeout(fv.timer);
+  const anyLive = lgs.some(lg => fv.cache[lg + "|" + date]?.games?.some(g => (isFav(lg, g.home) || isFav(lg, g.away)) && (g.state === "in" || (g.state === "pre" && new Date(g.start) - Date.now() < 15 * 60e3))));
+  if (anyLive) fv.timer = setTimeout(() => { if (state.view === "favs" && !document.hidden) for (const lg of lgs) loadFavDay(lg, date, true); }, 30000);
+}
+document.addEventListener("change", e => {
+  if (e.target.id === "fav-day") { fv.day = Number(e.target.value); renderFavs(); }
+  if (e.target.id === "fav-add-lg") { fv.addLg = e.target.value; renderFavs(); }
+  if (e.target.id === "fav-add-team" && e.target.value) {
+    const t = fv.teamLists[fv.addLg]?.teams?.find(x => x.id === e.target.value);
+    if (t) { favs.push({ lg: fv.addLg, id: t.id, abbr: t.abbr, name: t.name, alerts: { start: true, period: false, final: true } }); saveFavs(); renderFavs(); }
+  }
+  if (e.target.dataset?.favalert != null) { const f = favs[Number(e.target.dataset.favalert)]; if (f) { f.alerts = { ...f.alerts, [e.target.dataset.k]: e.target.checked }; saveFavs(); } }
+});
+document.addEventListener("click", e => {
+  const del = e.target.closest("button[data-favdel]");
+  if (del) { favs.splice(Number(del.dataset.favdel), 1); saveFavs(); renderFavs(); return; }
+  const card = e.target.closest("#favs-body [data-favgame]");
+  if (card) {
+    const lg = card.dataset.lg;
+    if (lg === "nba" || lg === "ncaab") { switchBb(lg); if (!state.data) loadBbData(); openBox(card.dataset.favgame); }
+    else { switchLeague(lg); openCfbBox(card.dataset.favgame); }
+  }
+});
+
+/* Push alerts through the Cloudflare Worker (see worker/push-worker.js). Works in the Home Screen app on iPhone (iOS 16.4+). */
+const PUSH_API = "";  // the Worker's address, e.g. "https://sports-alerts.<you>.workers.dev"
+const push = { status: "", busy: false };
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const b64uToBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function currentSub() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function pushSync() {
+  if (!PUSH_API || load("st.pushOn", false) !== true) return;
+  try {
+    const sub = await currentSub();
+    if (sub) await fetch(PUSH_API + "/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), favs }) });
+  } catch (e) { /* tried again on the next change */ }
+}
+async function pushEnable() {
+  push.busy = true; push.status = "Turning on…"; renderFavs();
+  try {
+    if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications aren't allowed. Turn them on in Settings → Notifications → Sports Tracker.");
+    const { publicKey } = await (await fetch(PUSH_API + "/vapid")).json();
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+    const r = await fetch(PUSH_API + "/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), favs }) });
+    if (!r.ok) throw new Error("The alerts server didn't accept this device.");
+    save("st.pushOn", true);
+    push.status = "Alerts are on for this device.";
+  } catch (e) { push.status = e.message || "Couldn't turn alerts on."; }
+  push.busy = false; renderFavs();
+}
+async function pushDisable() {
+  try {
+    const sub = await currentSub();
+    if (sub) { await fetch(PUSH_API + "/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+  } catch (e) { /* ignore */ }
+  save("st.pushOn", false); push.status = "Alerts are off for this device."; renderFavs();
+}
+async function pushTest() {
+  push.status = "Sending a test…"; renderFavs();
+  try {
+    const sub = await currentSub();
+    const r = await fetch(PUSH_API + "/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub?.endpoint }) });
+    const j = await r.json();
+    push.status = j.ok ? "Test sent. It should arrive in a few seconds." : `The test didn't go through (${j.error || j.status}).`;
+  } catch (e) { push.status = "Couldn't reach the alerts server."; }
+  renderFavs();
+}
+function pushPanel() {
+  const on = load("st.pushOn", false) === true;
+  let body;
+  if (!PUSH_API) body = `<p class="pp-note">Alerts aren't connected yet: the alerts server (a free Cloudflare Worker) hasn't been set up.</p>`;
+  else if (!pushSupported()) body = `<p class="pp-note">${/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? "On iPhone, alerts work from the Home Screen app: in Safari tap Share → Add to Home Screen, then open Sports Tracker from your Home Screen and come back here." : "This browser doesn't support web notifications."}</p>`;
+  else body = `<div class="fav-push">${on ? `<button type="button" class="pp-back" id="push-test">Send a test</button><button type="button" class="pp-back" id="push-off">Turn off on this device</button>`
+      : `<button type="button" class="pp-back push-on" id="push-on"${push.busy ? " disabled" : ""}>🔔 Turn on alerts</button>`}</div>${push.status ? `<p class="pp-note">${esc(push.status)}</p>` : ""}
+      <p class="pp-note">Alerts follow the checkboxes above and update when you change them. They come from a server that checks ESPN every minute, so they can lag the broadcast by a minute or so.</p>`;
+  return `<h3 class="ct-rec-h">Notifications</h3>${body}`;
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("#push-on")) pushEnable();
+  if (e.target.closest("#push-off")) pushDisable();
+  if (e.target.closest("#push-test")) pushTest();
+});
+
 /* ---------- college football recruiting (247Sports Composite via CollegeFootballData) ---------- */
 const rec = Object.assign({ data: null, loading: false, error: false, year: null, tab: "teams", pos: "all", st: "all", q: "", all: false, conf: load("st.recConf", "all") },
   (v => v && typeof v === "object" ? { year: v.year ?? null, tab: ["players", "moves"].includes(v.tab) ? v.tab : "teams" } : {})(load("st.rec", null)));
@@ -5374,6 +5607,8 @@ function syncCtTabs() {
   if (!tabs.some(([k]) => k === teamTab[FB])) teamTab[FB] = "overview";
   document.getElementById("ct-tabs").innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" data-cttab="${k}" aria-pressed="${teamTab[FB] === k}">${l}</button>`).join("");
   document.querySelectorAll("#view-cfbteam [data-ct]").forEach(el => { el.hidden = el.dataset.ct !== teamTab[FB]; });
+  const tm = cfb.data?.teams[state.cfbTeamId];
+  document.getElementById("ct-fav").innerHTML = tm ? favBtn(FB, { id: state.cfbTeamId, abbr: tm.abbr, name: tm.name }) : "";
 }
 document.getElementById("ct-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-cttab]");
@@ -5785,7 +6020,7 @@ function renderBbTeam() {
   const bTabs = [["schedule", "Schedule"], ["stats", "Team stats"], ["players", "Players"]];
   if (!bTabs.some(([k]) => k === teamTab.ncaab)) teamTab.ncaab = "schedule";
   const sec = (k, title, html) => `<div class="pp-section"${teamTab.ncaab === k ? "" : " hidden"} data-bt="${k}"><h2>${title}</h2>${html}</div>`;
-  root.innerHTML = `<div><button type="button" class="pp-back" id="bt-back">‹ Back</button></div>${headHtml}
+  root.innerHTML = `<div><button type="button" class="pp-back" id="bt-back">‹ Back</button>${favBtn("ncaab", { id: t.id, abbr, name: t.name })}</div>${headHtml}
     <div class="seg team-tabs" role="tablist" aria-label="Team page sections">${bTabs.map(([k, l]) => `<button type="button" role="tab" data-bttab="${k}" aria-pressed="${teamTab.ncaab === k}">${l}</button>`).join("")}</div>
     ${sec("schedule", "Schedule", schedHtml)}${sec("stats", "Team stats", statsHtml)}${sec("players", "Players", playersHtml)}`;
 }
@@ -6143,7 +6378,7 @@ document.getElementById("cfb-conf").addEventListener("change", e => {
 
 /* ---------- shell ---------- */
 function render() {
-  if (!isFbView(state.view) && !state.data) {
+  if (!isFbView(state.view) && state.view !== "favs" && !state.data) {
     loadBbData();
     document.getElementById("season").textContent = BBL().name;
     document.getElementById("updated").innerHTML = state.bbError
@@ -6166,8 +6401,9 @@ function render() {
   headlines.cfblive = `${LG().name} live scores`;
   headlines.standings = headlines.cfbstandings = "Standings";
   headlines.cfbrecruit = "College football recruiting";
+  headlines.favs = "Your teams";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit"].includes(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "favs"].includes(state.view);
   document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
@@ -6230,6 +6466,7 @@ function render() {
   else if (state.view === "cfbqb") renderCfbQb();
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();
+  else if (state.view === "favs") renderFavs();
   else if (state.view === "cfblive") renderCfbLive();
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
   else if (state.view === "team") renderBbTeam();
@@ -6253,6 +6490,7 @@ document.fonts?.ready.then(() => { if (state.data) updateFit(); });
 
 const viewFromHash = () => {
   let h = location.hash.slice(1);
+  if (h === "favs") return "favs";
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
   else if (h.startsWith("cfb")) switchLeague("cfb");
   else if (h.startsWith("cbb")) { switchBb("ncaab"); h = h.slice(3); }
@@ -6271,6 +6509,7 @@ const viewFromHash = () => {
 // Opening the app (no page in the address) lands on live scores for the sport used last.
 function startView() {
   const sport = load("st.lastSport", "nba");
+  if (sport === "favs") return "favs";
   if (sport === "cfb" || sport === "nfl") { switchLeague(sport); return "cfblive"; }
   switchBb(sport === "ncaab" ? "ncaab" : "nba");
   return "live";
@@ -6278,6 +6517,7 @@ function startView() {
 // Picking a sport opens its live scores.
 document.getElementById("sport").addEventListener("change", e => {
   const v = e.target.value;
+  if (v === "favs") { setView("favs"); return; }
   if (v === "nba" || v === "ncaab") { switchBb(v); setView("live"); return; }
   switchLeague(v);
   setView("cfblive");
@@ -6298,7 +6538,7 @@ function setView(v) {
     : state.view === "cfbteam" ? "#cfbteam-" + state.cfbTeamId
     : state.view === "team" ? "#team-" + encodeURIComponent(state.bbTeam) : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
-  if (!isFbView(state.view) && BB === "ncaab" && hash) hash = "#cbb" + hash.slice(1);
+  if (!isFbView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }

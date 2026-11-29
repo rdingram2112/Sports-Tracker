@@ -1,0 +1,13 @@
+# Optional: deploy with Wrangler instead of pasting into the Cloudflare dashboard.
+#   npx wrangler kv namespace create ALERTS   (put the id it prints below)
+#   npx wrangler deploy
+name = "sports-alerts"
+main = "push-worker.js"
+compatibility_date = "2024-09-23"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "PUT-YOUR-KV-NAMESPACE-ID-HERE"
+
+[triggers]
+crons = ["* * * * *"]

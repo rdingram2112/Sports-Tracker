@@ -164,3 +164,20 @@ EPA can be shown raw or **opponent-adjusted** (the default): `scripts/fetch_cfb.
 Cards also show EPA (expected points added) per play, per dropback and per rush for offense and defense, from [CollegeFootballData.com](https://collegefootballdata.com) with garbage time excluded. It needs a free API key stored as the repository secret `CFBD_API_KEY` (Settings → Secrets and variables → Actions); without it the last saved EPA (`data/cfb/epa.json`) is kept.
 
 `scripts/fetch_cfb.py` writes `data/cfb/season.json` (every week's games plus a row per team per completed game). Box scores are downloaded once per game (`data/cfb/boxscores.json`), and the last betting line seen before kickoff is kept (`data/cfb/lines.json`) because ESPN removes lines once games start. The daily GitHub Action runs it each morning and mid-afternoon Eastern.
+
+## Favorites and push alerts
+
+**Favorites** (the ★ tab, `#favs`): your teams in any league (preset: Dallas Cowboys, Oklahoma State football and basketball, Oklahoma City Thunder). Their games show first in Matchups and Live scores for that sport, under "★ Your teams", even when a filter (Top 25, a conference) would leave them out. The ★ page lists every favorite's game on a chosen day (3 days back to a week ahead) with live scores refreshed every 30 seconds; tap one for the game popup. Add teams there (any NBA, NFL, FBS or Division I team) or with the ☆ button on a team page, and pick each team's alerts: game start, end of each period (each quarter; halftime in college basketball) and final score. Favorites are saved in this browser.
+
+**Push alerts** come from a free Cloudflare Worker (`worker/push-worker.js`). Every minute it checks each followed team's current game on ESPN (one small request per team, plus the game itself while it's on) and sends web push notifications: "OU at OKST is under way", "End of Q1: OU 3 – OKST 7", "Halftime: …", "Final: …". Period scores come from the line score, so an alert sent a minute late still shows the score at that moment. It writes to storage only when a game's state changes (about 8 times a game), well inside the free plan. The signing keys are created by the Worker on first use and kept in its storage, so there are no secrets to copy around. On iPhone, alerts need iOS 16.4+ and the site opened from the Home Screen.
+
+Setting up the Worker (once):
+1. Sign up at dash.cloudflare.com (free).
+2. **Storage & Databases → KV → Create**: name it `ALERTS`.
+3. **Workers & Pages → Create → Create Worker**: name it `sports-alerts`, **Deploy**, then **Edit code**, replace everything with `worker/push-worker.js`, and **Deploy**.
+4. In the Worker's **Settings → Bindings → Add → KV namespace**: variable name `KV`, namespace `ALERTS`.
+5. **Settings → Trigger events → Add → Cron triggers**: every minute (`* * * * *`).
+6. Put the Worker's address (`https://sports-alerts.<account>.workers.dev`) in `PUSH_API` in `index.html`.
+7. On the iPhone, open Sports Tracker from the Home Screen → ★ → **Turn on alerts** → **Send a test**.
+
+(`worker/wrangler.toml` is there to deploy with Wrangler instead.)
