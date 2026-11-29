@@ -640,6 +640,26 @@ tbody tr:hover td { background: var(--head-bg); }
 .pp-team[data-bbteam] { cursor: pointer; }
 @media (max-width: 760px) { .bt-players .dk { display: none; } .bt-q b { font-size: 22px; } }
 .st-team .logo { width: 20px; height: 20px; flex: none; }
+.t25 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.t25-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+.t25-head { display: flex; align-items: center; gap: 8px; }
+.t25-head .st-team { flex: 1; min-width: 0; cursor: pointer; }
+.t25-head .st-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t25-rec { font-weight: 700; font-variant-numeric: tabular-nums; }
+.t25-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 8px; }
+.t25-stats > div { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; }
+.t25-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.t25-v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.t25-v small { font-weight: 500; font-size: 11px; color: var(--muted); margin-left: 5px; }
+.t25-row { display: flex; gap: 8px; font-size: 13px; padding-top: 6px; border-top: 1px solid var(--line); margin-top: 6px; }
+.t25-lbl { flex: none; width: 66px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.t25-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.t25-g { font-variant-numeric: tabular-nums; }
+.t25-g b { display: inline-block; width: 1.1em; }
+.t25-g.w b { color: var(--good-fg); }
+.t25-g.l b { color: var(--bad-fg); }
+.t25-g .rk { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 3px; }
+.t25-opp { cursor: pointer; }
 .st-team .rk { font-size: 11px; color: var(--muted); font-weight: 600; }
 .st-nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .st-rk { color: var(--muted); font-weight: 600; width: 1.5em; }
@@ -4846,7 +4866,7 @@ function renderStandings() {
   if (!c?.standings) { box.innerHTML = `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
 
   const college = sport === "ncaab" || sport === "cfb";
-  const tabList = [["standings", "Standings"], ...(src.rankings ? [["rankings", "Rankings"]] : []), ...(src.bracket ? [["playoffs", "Playoffs"]] : [])];
+  const tabList = [["standings", "Standings"], ...(src.rankings ? [["rankings", "Rankings"]] : []), ...(sport === "cfb" ? [["top25", "Top 25"]] : []), ...(src.bracket ? [["playoffs", "Playoffs"]] : [])];
   const tab = tabList.some(([k]) => k === stView.tab[sport]) ? stView.tab[sport] : "standings";
   const apRank = {};
   const ap = c.rankings?.find(p => /^AP/i.test(p.name));
@@ -4863,6 +4883,10 @@ function renderStandings() {
   if (tab === "playoffs") {
     const b = sport === "nba" ? bracketNba(c.standings) : sport === "nfl" ? bracketNfl(c.standings) : bracketCfp(c.standings, c.rankings);
     box.innerHTML = `<div class="st-controls">${controls}</div>` + (!b ? `<div class="empty">No rankings posted yet, so there's no projected field.</div>` : b.cfp ? renderCfpTree(b) : (b.before || "") + renderTree(b.tree) + `<p class="pp-note">${b.note}</p>`);
+    return;
+  }
+  if (tab === "top25") {
+    box.innerHTML = renderTop25(c, controls);
     return;
   }
   if (tab === "rankings") {
@@ -4902,6 +4926,68 @@ function renderStandings() {
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
 }
 
+/* ---------- college football Top 25: results against other ranked teams, losses, net EPA rank ---------- */
+// Season-long opponent-adjusted net EPA per play (offense minus defense, garbage time excluded), ranked among FBS teams.
+function cfbNetEpa() {
+  const d = cfb.data, acc = {};
+  for (const r of d.rows) {
+    if (r.offPlays == null || r.defPlays == null) continue;
+    const a = (acc[r.team] ||= { o: 0, op: 0, d: 0, dp: 0 });
+    a.o += r.adjOffEpa ?? r.offEpa; a.op += r.offPlays; a.d += r.adjDefEpa ?? r.defEpa; a.dp += r.defPlays;
+  }
+  const net = {};
+  for (const [id, a] of Object.entries(acc)) if (d.conferences[d.teams[id]?.conf] && a.op && a.dp) net[id] = a.o / a.op - a.d / a.dp;
+  const vals = Object.values(net), out = {};
+  for (const [id, v] of Object.entries(net)) out[id] = { v, rank: 1 + vals.filter(o => o > v).length };
+  return { teams: out, total: vals.length };
+}
+
+function renderTop25(c, controls) {
+  if (FB !== "cfb") return controls;
+  if (!cfb.data) { loadCfb(); return `<div class="st-controls">${controls}</div><div class="empty">${cfb.error ? "Couldn't load this season's games." : "Loading results…"}</div>`; }
+  const polls = c.rankings || [];
+  if (!polls.length) return `<div class="st-controls">${controls}</div><div class="empty">No rankings posted.</div>`;
+  const def = polls.find(p => /playoff|cfp/i.test(p.full + p.name)) || polls.find(p => /^AP/i.test(p.name)) || polls[0];
+  const pick = polls.find(p => p.name === stView.poll.cfbTop) || def;
+  controls += `<label class="cfb-filter"><span>Poll</span><select id="st-poll-top">${polls.map(p => `<option value="${esc(p.name)}"${p === pick ? " selected" : ""}>${esc(p.full)}</option>`).join("")}</select></label>`;
+  const d = cfb.data, rank = {};
+  for (const r of pick.ranks) rank[r.id] = r.rank;
+  const games = {};  // team id -> finished games, oldest first
+  for (const w of d.weeks) for (const g of w.games) {
+    if (g.state !== "post" || !g.away || !g.home) continue;
+    for (const [me, op, home] of [[g.away, g.home, false], [g.home, g.away, true]]) {
+      const pf = +me.score, pa = +op.score;
+      if (!Number.isFinite(pf) || !Number.isFinite(pa)) continue;
+      (games[me.id] ||= []).push({ opp: op.id, pf, pa, won: pf > pa, site: g.neutral ? "vs" : home ? "vs" : "@", when: g.start });
+    }
+  }
+  const net = cfbNetEpa();
+  const tm = id => d.teams[id] || {};
+  const oppName = id => tm(id).name || "TBD";
+  const gameLine = g => `<span class="t25-g ${g.won ? "w" : "l"}"><b>${g.won ? "W" : "L"}</b> ${g.pf}–${g.pa} ${g.site} ${rank[g.opp] ? `<span class="rk">${rank[g.opp]}</span>` : ""}<span class="t25-opp"${d.conferences[tm(g.opp).conf] ? ` data-tid="${esc(g.opp)}"` : ""}>${esc(oppName(g.opp))}</span></span>`;
+  const cards = pick.ranks.map(r => {
+    const list = (games[r.id] || []).sort((a, b) => a.when < b.when ? -1 : 1);
+    const vs = list.filter(g => rank[g.opp] && g.opp !== r.id);
+    const w = vs.filter(g => g.won).length;
+    const losses = list.filter(g => !g.won);
+    const n = net.teams[r.id];
+    const t = tm(r.id);
+    return `<div class="t25-card">
+      <div class="t25-head"><span class="st-rk">${r.rank}</span><span class="st-team" data-tid="${esc(r.id)}">${stLogo(r.logo || t.logo, r.id, true)}<span class="st-nm">${esc(r.name || t.name)}</span></span>
+        <span class="t25-rec">${esc(r.record)}</span></div>
+      <div class="t25-stats">
+        <div><span class="t25-k">vs Top 25</span><span class="t25-v">${vs.length ? `${w}-${vs.length - w}` : "0-0"}</span></div>
+        <div><span class="t25-k">Losses</span><span class="t25-v">${losses.length}</span></div>
+        <div><span class="t25-k">Net EPA</span><span class="t25-v">${n ? `#${n.rank}` : "—"}${n ? `<small>${n.v >= 0 ? "+" : ""}${n.v.toFixed(2)}</small>` : ""}</span></div>
+      </div>
+      <div class="t25-row"><span class="t25-lbl">vs Top 25</span><span class="t25-list">${vs.length ? vs.map(gameLine).join("") : `<span class="dim">No games against ranked teams</span>`}</span></div>
+      <div class="t25-row"><span class="t25-lbl">Losses</span><span class="t25-list">${losses.length ? losses.map(gameLine).join("") : `<span class="dim">Unbeaten</span>`}</span></div>
+    </div>`;
+  }).join("");
+  return `<div class="st-controls">${controls}</div><div class="t25">${cards}</div>
+    <p class="pp-note">Every team in the ${esc(pick.full)}, with its results against teams ranked in that poll now (numbers beside opponents are their current ranks) and every loss. Net EPA is offensive EPA per play minus defensive EPA per play allowed, adjusted for opponent strength with garbage time excluded, ranked among all ${net.total} FBS teams. Scores come from the site's data, which updates twice a day.</p>`;
+}
+
 document.addEventListener("click", e => {
   const b = e.target.closest("button[data-sttab]");
   if (!b) return;
@@ -4911,6 +4997,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.id === "st-conf") { stView.conf[stSport()] = e.target.value; save("st.stConf", stView.conf); renderStandings(); }
+  if (e.target.id === "st-poll-top") { stView.poll.cfbTop = e.target.value; save("st.stPoll", stView.poll); renderStandings(); }
   if (e.target.id === "st-poll") { stView.poll[stSport()] = e.target.value; save("st.stPoll", stView.poll); renderStandings(); }
 });
 

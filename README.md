@@ -72,6 +72,8 @@ Pick **NFL** in the sport menu. It has the same views as college football (the s
 - **NFL** (`#nflstandings`): by division, with W-L-T, division record, point differential and streak (plus PCT, points for/against, home and road on wider screens).
 - **College football and college basketball** (`#cfbstandings`, `#cbbstandings`): a **Standings** tab by conference (pick one or show all), with conference and overall records, AP ranks next to names, home/away and differential on wider screens; and a **Rankings** tab with each poll ESPN publishes (College Football Playoff, AP, Coaches), showing record, poll points with first-place votes, movement from the previous poll and others receiving votes. College football team names open their team pages.
 
+**Top 25** (college football Standings): a card for every team in the chosen poll (Playoff Committee by default) with its record, record against teams ranked now, every loss, and its net EPA rank — offensive minus defensive EPA per play, opponent-adjusted with garbage time excluded, ranked among all FBS teams. Results come from `data/cfb/season.json`.
+
 **Projected playoffs**: the NBA, NFL and college football Standings pages have a **Playoffs** tab with a bracket of the field as if the season ended today. Each is drawn as a real bracket (rounds side by side, joined by bracket lines; on phones it swipes sideways) and no results are projected: later rounds are "winner of" slots.
 
 - **NBA**: East first round on top, West below: 1 vs the play-in 8 seed, 4 vs 5, 3 vs 6, 2 vs the play-in 7 seed, then conference semifinals, conference finals and the Finals. The play-in games (7 vs 8, 9 vs 10, then the loser of 7/8 vs the winner of 9/10) are shown above the bracket.
