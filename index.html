@@ -930,6 +930,16 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .ctable .season .tm { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .ctable .season .tm .logo { width: 16px; height: 16px; }
 .ctable tr.career td { background: var(--head-bg); font-weight: 700; border-bottom: 0; }
+.ctable tr.gl-month td { background: none; font: 700 13px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); padding-top: 14px; text-align: left; }
+.ctable tr.gl-avg td { background: var(--surface-2); font-weight: 700; font-size: 13px; }
+.ctable tr.gl-avg td small, .ctable tr.career td small { font-weight: 500; color: var(--muted); }
+.ctable .gl-opp { font-weight: 500; color: var(--muted); }
+@media (max-width: 760px) {
+  #career-box.gl th, #career-box.gl td { padding-inline: 3px; font-size: 13px; }
+  #career-box.gl th:first-child, #career-box.gl td:first-child { padding-left: 6px; }
+  #career-box.gl .glg { font-size: 12px; }
+  #career-box.gl th .th-plain { font-size: 11px; letter-spacing: 0.01em; }
+}
 .seg.ppmode button { font-size: 15px; font-weight: 700; }
 .ctable .glg { display: grid; gap: 2px; font-weight: 600; white-space: nowrap; }
 .ctable .glg .tm { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -3084,45 +3094,69 @@ function renderPlayerPage() {
 // The player's box score in every game this season, most recent first
 const GLSTATS = [
   { key: "min", label: "MIN", g: "basic" }, { key: "pts", label: "PTS", g: "basic" }, { key: "reb", label: "REB", g: "basic" }, { key: "ast", label: "AST", g: "basic" },
+  { key: "oreb", label: "OREB", g: "basic" }, { key: "stl", label: "STL", g: "basic" }, { key: "blk", label: "BLK", g: "basic" }, { key: "tov", label: "TOV", g: "basic" },
   { key: "fg", label: "FG", g: "eff", m: "fgm", a: "fga" }, { key: "3pt", label: "3PT", g: "eff", m: "tpm", a: "tpa" }, { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" },
   { key: "efg", label: "eFG%", g: "eff", pct: true },
-  { key: "oreb", label: "OREB", g: "hustle" }, { key: "stl", label: "STL", g: "hustle" }, { key: "blk", label: "BLK", g: "hustle" }, { key: "tov", label: "TOV", g: "hustle" },
 ];
+// Game log groups on phones: the box score (basics and hustle together) or shooting
 function renderGameLog(id) {
-  document.getElementById("c-note").textContent = "Every game this season, most recent first. The bottom row is his average per game (eFG% from his season totals).";
+  document.getElementById("c-note").textContent = "Every game this season by month, most recent first, with his average for each month and the season (shooting percentages from total makes and attempts).";
   document.getElementById("c-head").innerHTML = `<th><span class="th-plain">Game</span></th>` +
     GLSTATS.map(s => `<th data-g="${s.g}"><span class="th-plain">${s.label}</span></th>`).join("");
   const rowsEl = document.getElementById("c-rows");
-  if (!state.players) { loadPlayers(); rowsEl.innerHTML = `<tr><td colspan="${GLSTATS.length + 1}" class="ploading">Loading games…</td></tr>`; return; }
+  const span = GLSTATS.length + 1;
+  if (!state.players) { loadPlayers(); rowsEl.innerHTML = `<tr><td colspan="${span}" class="ploading">Loading games…</td></tr>`; return; }
   const { byPlayer, col } = state.players;
   const lines = byPlayer[id] || [];
-  if (!lines.length) { rowsEl.innerHTML = `<tr><td colspan="${GLSTATS.length + 1}" class="ploading">No games this season yet.</td></tr>`; return; }
+  if (!lines.length) { rowsEl.innerHTML = `<tr><td colspan="${span}" class="ploading">No games this season yet.</td></tr>`; return; }
   const byKey = {};
   for (const g of state.data.games) byKey[g.gameId + "|" + g.team] = g;
-  const tot = Object.fromEntries(PSUM.map(k => [k, 0]));
-  const cell = (s, t, n = 1) => s.m ? `${fmtN(t[s.m] / n)}-${fmtN(t[s.a] / n)}` : s.pct ? (t.fga ? ((t.fgm + 0.5 * t.tpm) / t.fga * 100).toFixed(1) : "—") : fmtN(t[s.key] / n);
   const fmtN = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
-  const body = lines.slice().reverse().map(r => {
-    const t = Object.fromEntries(PSUM.map(k => [k, r[col[k]] || 0]));
-    for (const k of PSUM) tot[k] += t[k];
-    const team = r[col.team];
-    const me = byKey[r[col.gameId] + "|" + team] || {};
-    const opp = me.opp && byKey[r[col.gameId] + "|" + me.opp] || {};
-    const date = me.date ? new Date(me.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" }) : "";
-    const res = me.pts != null && opp.pts != null ? `<span class="${me.pts > opp.pts ? "w" : "l"}">${me.pts > opp.pts ? "W" : "L"} ${me.pts}–${opp.pts}</span>` : "";
-    const at = me.neutral ? "vs" : me.home ? "vs" : "@";
-    return `<tr><td><div class="glg"><span>${esc(date)} ${res}</span><span class="tm">${at} ${me.opp ? logo(me.opp) : ""}${esc(me.opp || "")}</span></div></td>${
-      GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
-  }).join("");
-  const n = lines.length;
-  const avg = s => s.m ? `${(tot[s.m] / n).toFixed(1)}-${(tot[s.a] / n).toFixed(1)}` : s.pct ? cell(s, tot) : (tot[s.key] / n).toFixed(1);
-  rowsEl.innerHTML = body + `<tr class="career"><td>Average (${n} GP)</td>${GLSTATS.map(s => `<td data-g="${s.g}">${avg(s)}</td>`).join("")}</tr>`;
+  const efg = t => t.fga ? ((t.fgm + 0.5 * t.tpm) / t.fga * 100).toFixed(1) : "—";
+  const cell = (s, t) => s.m ? `${t[s.m]}-${t[s.a]}` : s.pct ? efg(t) : fmtN(t[s.key]);
+  const avgCell = (s, t, n) => s.m ? `${(t[s.m] / n).toFixed(1)}-${(t[s.a] / n).toFixed(1)}` : s.pct ? efg(t) : (t[s.key] / n).toFixed(1);
+  const avgRow = (label, t, n, cls) => `<tr class="${cls}"><td>${label} <small>(${n} GP)</small></td>${GLSTATS.map(s => `<td data-g="${s.g}">${avgCell(s, t, n)}</td>`).join("")}</tr>`;
+  // Months, newest first; games newest first within each
+  const months = [];
+  for (const r of lines.slice().reverse()) {
+    const me = byKey[r[col.gameId] + "|" + r[col.team]] || {};
+    const mKey = me.date ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit" }).format(new Date(me.date)) : "";
+    if (!months.length || months[months.length - 1].key !== mKey) months.push({ key: mKey, date: me.date, rows: [] });
+    months[months.length - 1].rows.push({ r, me });
+  }
+  const season = Object.fromEntries(PSUM.map(k => [k, 0]));
+  let html = "";
+  for (const m of months) {
+    const mt = Object.fromEntries(PSUM.map(k => [k, 0]));
+    const name = m.date ? new Date(m.date).toLocaleDateString(undefined, { month: "long", timeZone: "America/New_York" }) : "Other";
+    html += `<tr class="gl-month"><td colspan="${span}">${esc(name)}</td></tr>`;
+    for (const { r, me } of m.rows) {
+      const t = Object.fromEntries(PSUM.map(k => [k, r[col[k]] || 0]));
+      for (const k of PSUM) { mt[k] += t[k]; season[k] += t[k]; }
+      const opp = me.opp && byKey[r[col.gameId] + "|" + me.opp] || {};
+      const date = me.date ? new Date(me.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" }) : "";
+      const res = me.pts != null && opp.pts != null ? `<span class="${me.pts > opp.pts ? "w" : "l"}">${me.pts > opp.pts ? "W" : "L"} ${me.pts}–${opp.pts}</span>` : "";
+      const at = me.neutral ? "vs" : me.home ? "vs" : "@";
+      html += `<tr><td><div class="glg"><span>${esc(date)} <span class="gl-opp">${at} ${esc(me.opp || "")}</span></span><span class="tm">${me.opp ? logo(me.opp) : ""}${res}</span></div></td>${
+        GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
+    }
+    html += avgRow(`${esc(name)} avg`, mt, m.rows.length, "gl-avg");
+  }
+  rowsEl.innerHTML = html + avgRow("Season avg", season, lines.length, "career");
 }
 
 function renderCareer(seasons) {
   const box = document.getElementById("career-box");
-  box.dataset.group = state.pgroup;
-  document.querySelectorAll(".cgroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cgroup === state.pgroup)));
+  // The game log has two groups (box score, shooting); the career table three
+  const logMode = ppMode === "log";
+  const grp = logMode && state.pgroup === "hustle" ? "basic" : state.pgroup;
+  box.dataset.group = grp;
+  box.classList.toggle("gl", logMode);
+  document.querySelectorAll(".cgroup button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.cgroup === grp));
+    b.textContent = { basic: logMode ? "Box score" : "Basics", eff: logMode ? "Shooting" : "Efficiency", hustle: "Hustle" }[b.dataset.cgroup];
+    b.hidden = logMode && b.dataset.cgroup === "hustle";
+  });
   document.querySelectorAll(".ppmode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ppmode === ppMode)));
   if (ppMode === "log") { renderGameLog(state.playerId); return; }
   document.getElementById("c-note").textContent = "Per game. Small numbers are percentiles among players at the same position that season (players need a quarter of the season's games to be compared).";
