@@ -5445,7 +5445,7 @@ document.addEventListener("click", e => {
 });
 
 /* Push alerts through the Cloudflare Worker (see worker/push-worker.js). Works in the Home Screen app on iPhone (iOS 16.4+). */
-const PUSH_API = "";  // the Worker's address, e.g. "https://sports-alerts.<you>.workers.dev"
+const PUSH_API = "https://sports-alerts.rdingram2112.workers.dev";  // the alerts Worker (worker/push-worker.js)
 const push = { status: "", busy: false };
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
