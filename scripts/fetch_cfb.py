@@ -641,6 +641,14 @@ def main():
         import traceback
         traceback.print_exc()
         print(f"  defensive stats failed: {exc}", file=sys.stderr)
+
+    # Recruiting: class rankings and recruits for this cycle and next, plus the transfer portal
+    import cfb_recruiting
+    try:
+        cfb_recruiting.build(int(first.get("season", {}).get("year")), os.environ.get("CFBD_API_KEY"), teams,
+                             DIR / "recruiting.json", cfbd_get, norm_name)
+    except Exception as exc:
+        print(f"  recruiting failed: {exc}", file=sys.stderr)
     for r in results:
         gid, me, opp = r[0], r[3], r[4]
         t3 = third_cache.get(gid) or {}

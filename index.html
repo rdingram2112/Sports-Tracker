@@ -618,6 +618,27 @@ tbody tr:hover td { background: var(--head-bg); }
 .st-group { display: grid; gap: 6px; }
 .st-group h3 { margin: 6px 0 0; font: 700 18px var(--font-display); }
 .st-wrap { background: var(--surface); }
+.rec-table td, .rec-table th { white-space: nowrap; }
+.rec-table .rec-pl { white-space: normal; min-width: 0; }
+.rec-pl b { display: block; font-weight: 600; }
+.rec-pl small { display: block; color: var(--muted); font-size: 12px; }
+.rec-stars { color: #d4a017; letter-spacing: -1px; }
+.rec-commit { display: inline-flex; align-items: center; gap: 5px; }
+.rec-commit .logo { width: 18px; height: 18px; flex: none; }
+.rec-commit[data-tid] { cursor: pointer; }
+.rec-commit[data-tid]:hover span { text-decoration: underline; }
+.rec-unc { color: var(--muted); font-style: italic; }
+.rec-rt { display: none; }
+@media (max-width: 760px) { .rec-rt { display: block; } }
+.rec-more { margin: 12px 0 0; }
+.rec-search { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); width: 11em; }
+.ct-rec-h { font-size: 17px; margin: 14px 0 4px; }
+.ct-rec-sub { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 6px; }
+.ct-rec-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.ct-rec-sum > div { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; }
+.ct-rec-sum span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ct-rec-sum b { font-size: 16px; }
+@media (max-width: 760px) { .rec-table th, .rec-table td { padding-inline: 5px; } .rec-table td { font-size: 14px; } }
 .st-table { min-width: 100%; }
 .st-table th, .st-table td { text-align: right; white-space: nowrap; }
 .st-table .tl { text-align: left; }
@@ -1503,6 +1524,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
   <section id="view-team" hidden><div class="pp" id="bbteam-body"></div></section>
   <section id="view-standings" hidden><div class="st-view" id="bbst-body"></div></section>
   <section id="view-cfbstandings" hidden><div class="st-view" id="fbst-body"></div></section>
+  <section id="view-cfbrecruit" hidden><div class="st-view" id="rec-body"></div></section>
 
   <section id="view-cfbteam" hidden>
     <div class="pp">
@@ -1519,6 +1541,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
         <p class="pp-note">Lines are the last ones posted before kickoff. Tap an opponent for their page.</p>
       </div>
       <div class="pp-section ct-players" id="ct-players"></div>
+      <div class="pp-section" id="ct-recruit"></div>
     </div>
   </section>
 
@@ -1769,11 +1792,11 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive"];
+const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
-  cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"]],
+  cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
 };
@@ -4476,8 +4499,8 @@ function renderCfbTeamPage() {
 // Team pages open from team names around the college football views
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-tid]");
-  if (!el || !isFbView(state.view) || !el.closest("#view-cfb, #view-cfbteams, #view-cfbqb, #view-cfbteam, #view-cfbstandings")) return;
-  if (el.closest("#view-cfbteam") && !el.classList.contains("ct-opp")) return;
+  if (!el || !isFbView(state.view) || !el.closest("#view-cfb, #view-cfbteams, #view-cfbqb, #view-cfbteam, #view-cfbstandings, #view-cfbrecruit")) return;
+  if (el.closest("#view-cfbteam") && !el.classList.contains("ct-opp") && !el.classList.contains("rec-commit")) return;
   location.hash = fbHash("team-" + el.dataset.tid);
 });
 document.getElementById("ct-players").addEventListener("click", e => {
@@ -5115,6 +5138,125 @@ function renderStandings() {
   }
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
 }
+
+/* ---------- college football recruiting (247Sports Composite via CollegeFootballData) ---------- */
+const rec = Object.assign({ data: null, loading: false, error: false, year: null, tab: "teams", pos: "all", st: "all", q: "", all: false },
+  (v => v && typeof v === "object" ? { year: v.year ?? null, tab: v.tab === "players" ? "players" : "teams" } : {})(load("st.rec", null)));
+function loadRecruiting() {
+  if (rec.data || rec.loading) return;
+  rec.loading = true;
+  fetch("data/cfb/recruiting.json", { cache: "no-cache" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => {
+      const pc = Object.fromEntries(d.playerCols.map((k, i) => [k, i]));
+      const qc = Object.fromEntries(d.portalCols.map((k, i) => [k, i]));
+      for (const c of d.cycles) c.players = c.players.map(r => Object.fromEntries(Object.entries(pc).map(([k, i]) => [k, r[i]])));
+      d.portal.rows = d.portal.rows.map(r => Object.fromEntries(Object.entries(qc).map(([k, i]) => [k, r[i]])));
+      rec.data = d;
+    })
+    .catch(() => { rec.error = true; })
+    .finally(() => { rec.loading = false; if (["cfbrecruit", "cfbteam"].includes(state.view)) render(); });
+}
+const recStars = n => n ? `<span class="rec-stars" aria-label="${n} stars">${"★".repeat(n)}</span>` : `<span class="dim">—</span>`;
+const recHt = h => { if (!h) return ""; const i = h % 12; return `${Math.floor(h / 12)}-${Math.floor(i)}${i % 1 >= 0.5 ? "½" : ""}`; };
+const recLogo = id => id ? stLogo(cfb.data?.teams[id]?.logo || "", id, true) : "";
+const recSchool = (name, id) => name
+  ? `<span class="rec-commit"${id ? ` data-tid="${esc(id)}"` : ""}>${recLogo(id)}<span>${esc(cfb.data?.teams[id]?.name || name)}</span></span>`
+  : `<span class="rec-unc">Uncommitted</span>`;
+const recSave = () => save("st.rec", { year: rec.year, tab: rec.tab });
+
+function renderRecruiting() {
+  const box = document.getElementById("rec-body");
+  document.getElementById("season").textContent = "College football";
+  document.getElementById("updated").textContent = "247Sports Composite ratings via CollegeFootballData, updated twice a day.";
+  if (!cfb.data) loadCfb();
+  loadRecruiting();
+  if (!rec.data) { box.innerHTML = `<div class="empty">${rec.error ? "Couldn't load the recruiting data." : "Loading recruiting…"}</div>`; return; }
+  const cycles = rec.data.cycles;
+  const cy = cycles.find(c => c.year === rec.year) || cycles[0];
+  rec.year = cy.year;
+  const seg = (attr, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
+  let controls = seg("recyear", cycles.map(c => [c.year, `${c.year} class`]), cy.year) + seg("rectab", [["teams", "Teams"], ["players", "Players"]], rec.tab);
+  let body = "";
+  if (rec.tab === "teams") {
+    body = cy.teams.length ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
+      <thead><tr><th class="tl">RK</th><th class="tl">Team</th><th>#</th><th>5★-4★-3★</th><th class="dk">Avg</th><th>Points</th></tr></thead>
+      <tbody>${cy.teams.map(t => `<tr><td class="st-rk tl">${t.rank}</td><td class="tl">${recSchool(t.team, t.id)}</td><td>${t.commits}</td><td>${t.five}-${t.four}-${t.three}</td><td class="dk">${(t.avg * 100).toFixed(2)}</td><td><b>${t.points.toFixed(2)}</b></td></tr>`).join("")}</tbody></table></div>
+      <p class="pp-note">${cy.official ? "247Sports team rankings." : "247 hasn't finalized this class, so points are worked out here from each school's commits with 247's formula (each commit's rating minus 70, the best counting most). Checked against last year's final 247 points, it lands within a place or two near the top."} # is the number of commits (high school signees and commits); 5★-4★-3★ counts them by stars; Avg is the average rating (100 scale). Tap a school for its page.</p>`
+      : `<div class="empty">No ${cy.year} commitments yet. ${cy.year > cycles[0].year ? "Next year's class fills in as the recruiting services rate it and players commit." : ""}</div>`;
+  } else {
+    const positions = [...new Set(cy.players.map(p => p.pos).filter(Boolean))].sort();
+    const states = [...new Set(cy.players.map(p => p.st).filter(Boolean))].sort();
+    controls += `<label class="cfb-filter"><span>Position</span><select id="rec-pos"><option value="all">All</option>${positions.map(p => `<option${p === rec.pos ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <label class="cfb-filter"><span>State</span><select id="rec-st"><option value="all">All</option>${states.map(p => `<option${p === rec.st ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <input type="search" class="rec-search" id="rec-q" placeholder="Player or school" value="${esc(rec.q)}">`;
+    const q = rec.q.trim().toLowerCase();
+    let list = cy.players.filter(p => (rec.pos === "all" || p.pos === rec.pos) && (rec.st === "all" || p.st === rec.st)
+      && (!q || p.name.toLowerCase().includes(q) || (p.school || "").toLowerCase().includes(q) || (p.hs || "").toLowerCase().includes(q)));
+    const total = list.length;
+    if (!rec.all) list = list.slice(0, 100);
+    body = total ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table">
+      <thead><tr><th class="tl">RK</th><th class="tl">Player</th><th>Stars</th><th class="dk">Rating</th><th class="tl">Commit</th></tr></thead>
+      <tbody>${list.map(p => `<tr><td class="st-rk tl">${p.rank ?? ""}</td>
+        <td class="tl rec-pl"><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small></td>
+        <td>${recStars(p.stars)}<small class="dim rec-rt">${(p.rating * 100).toFixed(2)}</small></td><td class="dk">${(p.rating * 100).toFixed(2)}</td>
+        <td class="tl">${recSchool(p.school, p.id)}</td></tr>`).join("")}</tbody></table></div>
+      ${total > 100 ? `<button type="button" class="pp-back rec-more" id="rec-more">${rec.all ? "Show top 100" : `Show all ${total}`}</button>` : ""}
+      <p class="pp-note">National rank, stars and rating (100 scale) from the 247Sports Composite. Filter by position or home state, or search a player, high school or college.</p>`
+      : `<div class="empty">${cy.players.length ? "No recruits match." : `No ${cy.year} recruits rated yet. Next year's class fills in as the recruiting services rate it.`}</div>`;
+  }
+  box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
+}
+
+// Team page: this school's classes and its transfer portal moves
+function renderCtRecruiting() {
+  const el = document.getElementById("ct-recruit");
+  if (FB !== "cfb") { el.innerHTML = ""; return; }
+  loadRecruiting();
+  if (!rec.data) { el.innerHTML = `<h2>Recruiting</h2><div class="gd-msg">${rec.error ? "Couldn't load recruiting." : "Loading recruiting…"}</div>`; return; }
+  const tid = state.cfbTeamId;
+  const classes = rec.data.cycles.map(cy => {
+    const t = cy.teams.find(x => x.id === tid);
+    const commits = cy.players.filter(p => p.id === tid);
+    if (!commits.length) return `<h3 class="ct-rec-h">${cy.year} class</h3><div class="gd-msg">No ${cy.year} commits yet.</div>`;
+    return `<h3 class="ct-rec-h">${cy.year} class</h3>
+      <div class="ct-rec-sum"><div><span>Rank</span><b>#${t?.rank ?? "—"}</b></div><div><span>Points</span><b>${t ? t.points.toFixed(2) : "—"}</b></div>
+        <div><span>Commits</span><b>${commits.length}</b></div><div><span>5★-4★-3★</span><b>${t ? `${t.five}-${t.four}-${t.three}` : "—"}</b></div></div>
+      <div class="qblog-wrap st-wrap"><table class="box st-table rec-table"><thead><tr><th class="tl">Player</th><th>Stars</th><th>Natl</th></tr></thead>
+      <tbody>${commits.map(p => `<tr><td class="tl rec-pl"><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.ht ? ` · ${recHt(p.ht)}, ${p.wt || "?"}` : ""} · ${esc(p.city || p.hs)}${p.st ? `, ${esc(p.st)}` : ""}</small></td><td>${recStars(p.stars)}<small class="dim" style="display:block">${(p.rating * 100).toFixed(2)}</small></td><td>${p.rank ? `#${p.rank}` : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  }).join("");
+  const P = rec.data.portal;
+  const ins = P.rows.filter(r => r.toId === tid), outs = P.rows.filter(r => r.fromId === tid);
+  const portalTable = (list, other) => list.length ? `<div class="qblog-wrap st-wrap"><table class="box st-table rec-table"><thead><tr><th class="tl">Player</th><th>Stars</th><th class="tl">${other === "from" ? "From" : "To"}</th></tr></thead>
+    <tbody>${list.sort((a, b) => (b.stars - a.stars) || ((b.rating || 0) - (a.rating || 0))).map(r => `<tr><td class="tl rec-pl"><b>${esc(r.name)}</b><small>${esc(r.pos)}${r.elig ? ` · ${esc(r.elig)}` : ""}</small></td><td>${recStars(r.stars)}</td><td class="tl">${other === "from" ? recSchool(r.from, r.fromId) : r.to ? recSchool(r.to, r.toId) : `<span class="rec-unc">Not yet</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<div class="gd-msg">None.</div>`;
+  const portal = P.year ? `<h3 class="ct-rec-h">Transfer portal (${P.year - 1}-${String(P.year).slice(2)} offseason)</h3>
+      <div class="ct-rec-sum"><div><span>In</span><b>${ins.length}</b></div><div><span>Out</span><b>${outs.length}</b></div></div>
+      <h4 class="ct-rec-sub">Incoming</h4>${portalTable(ins, "from")}<h4 class="ct-rec-sub">Outgoing</h4>${portalTable(outs, "to")}
+      <p class="pp-note">${P.year > rec.data.cycles[0].year - 1 ? "" : "The next portal window opens in January; until then this is last offseason's moves. "}Stars are each player's high school rating.</p>` : "";
+  el.innerHTML = `<h2>Recruiting</h2>${classes}${portal}`;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("#rec-body button[data-recyear], #rec-body button[data-rectab], #rec-more");
+  if (!b) return;
+  if (b.dataset.recyear) { rec.year = Number(b.dataset.recyear); rec.all = false; }
+  if (b.dataset.rectab) rec.tab = b.dataset.rectab;
+  if (b.id === "rec-more") rec.all = !rec.all;
+  recSave();
+  renderRecruiting();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "rec-pos") { rec.pos = e.target.value; rec.all = false; renderRecruiting(); }
+  if (e.target.id === "rec-st") { rec.st = e.target.value; rec.all = false; renderRecruiting(); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id !== "rec-q") return;
+  rec.q = e.target.value;
+  const pos = e.target.selectionStart;
+  renderRecruiting();
+  const inp = document.getElementById("rec-q");
+  inp.focus(); inp.setSelectionRange(pos, pos);
+});
 
 /* ---------- college football Top 25: results against other ranked teams, losses, net EPA rank ---------- */
 // Season-long opponent-adjusted net EPA per play (offense minus defense, garbage time excluded), ranked among FBS teams.
@@ -5834,9 +5976,10 @@ function render() {
   headlines.cfbteam = "Team";
   headlines.cfblive = `${LG().name} live scores`;
   headlines.standings = headlines.cfbstandings = "Standings";
+  headlines.cfbrecruit = "College football recruiting";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team"].includes(state.view);
-  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings"].includes(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit"].includes(state.view);
+  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
   const sport = sportOf(state.view);
@@ -5881,7 +6024,7 @@ function render() {
   document.getElementById("notes-players").hidden = state.view !== "players";
   document.getElementById("notes-live").hidden = state.view !== "live";
   document.getElementById("notes-team").hidden = noGameWindow;
-  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive", "cfbstandings"].includes(state.view);
+  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive", "cfbstandings", "cfbrecruit"].includes(state.view);
 
   document.querySelectorAll(".seg button[data-n]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === state.n)));
   const custom = document.getElementById("custom-n");
@@ -5896,7 +6039,8 @@ function render() {
   else if (state.view === "cfbteams") renderCfbTeams();
   else if (state.view === "cfbplayers") renderCfbPlayers();
   else if (state.view === "cfbqb") renderCfbQb();
-  else if (state.view === "cfbteam") renderCfbTeamPage();
+  else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); }
+  else if (state.view === "cfbrecruit") renderRecruiting();
   else if (state.view === "cfblive") renderCfbLive();
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
   else if (state.view === "team") renderBbTeam();
@@ -5958,6 +6102,7 @@ function setView(v) {
   if (state.view === "cfbqb" && !state.cfbqbId) state.view = "cfbplayers";
   if (state.view === "cfbteam" && !state.cfbTeamId) state.view = "cfbteams";
   if (state.view === "team" && !state.bbTeam) state.view = "stats";
+  if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   save("st.lastSport", sportOf(state.view));
   let hash = state.view === "stats" ? "#stats" : state.view === "player" ? "#player-" + state.playerId
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
