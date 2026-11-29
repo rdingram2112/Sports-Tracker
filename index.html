@@ -659,7 +659,8 @@ tbody tr:hover td { background: var(--head-bg); }
 .t25-g.w b { color: var(--good-fg); }
 .t25-g.l b { color: var(--bad-fg); }
 .t25-g .rk { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 3px; }
-.t25-opp { cursor: pointer; }
+.t25-opp[data-tid] { cursor: pointer; }
+.t25-epa { margin-left: 6px; font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .st-team .rk { font-size: 11px; color: var(--muted); font-weight: 600; }
 .st-nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .st-rk { color: var(--muted); font-weight: 600; width: 1.5em; }
@@ -4931,9 +4932,10 @@ function renderStandings() {
 function cfbNetEpa() {
   const d = cfb.data, acc = {};
   for (const r of d.rows) {
-    if (r.offPlays == null || r.defPlays == null) continue;
+    // opponent-adjusted only: a game without adjusted numbers is left out rather than counted raw
+    if (r.offPlays == null || r.defPlays == null || r.adjOffEpa == null || r.adjDefEpa == null) continue;
     const a = (acc[r.team] ||= { o: 0, op: 0, d: 0, dp: 0 });
-    a.o += r.adjOffEpa ?? r.offEpa; a.op += r.offPlays; a.d += r.adjDefEpa ?? r.defEpa; a.dp += r.defPlays;
+    a.o += r.adjOffEpa; a.op += r.offPlays; a.d += r.adjDefEpa; a.dp += r.defPlays;
   }
   const net = {};
   for (const [id, a] of Object.entries(acc)) if (d.conferences[d.teams[id]?.conf] && a.op && a.dp) net[id] = a.o / a.op - a.d / a.dp;
@@ -4964,7 +4966,7 @@ function renderTop25(c, controls) {
   const net = cfbNetEpa();
   const tm = id => d.teams[id] || {};
   const oppName = id => tm(id).name || "TBD";
-  const gameLine = g => `<span class="t25-g ${g.won ? "w" : "l"}"><b>${g.won ? "W" : "L"}</b> ${g.pf}–${g.pa} ${g.site} ${rank[g.opp] ? `<span class="rk">${rank[g.opp]}</span>` : ""}<span class="t25-opp"${d.conferences[tm(g.opp).conf] ? ` data-tid="${esc(g.opp)}"` : ""}>${esc(oppName(g.opp))}</span></span>`;
+  const gameLine = g => `<span class="t25-g ${g.won ? "w" : "l"}"><b>${g.won ? "W" : "L"}</b> ${g.pf}–${g.pa} ${g.site} ${rank[g.opp] ? `<span class="rk">${rank[g.opp]}</span>` : ""}<span class="t25-opp"${d.conferences[tm(g.opp).conf] ? ` data-tid="${esc(g.opp)}"` : ""}>${esc(oppName(g.opp))}</span><span class="t25-epa">${net.teams[g.opp] ? `EPA #${net.teams[g.opp].rank}` : "FCS"}</span></span>`;
   const cards = pick.ranks.map(r => {
     const list = (games[r.id] || []).sort((a, b) => a.when < b.when ? -1 : 1);
     const vs = list.filter(g => rank[g.opp] && g.opp !== r.id);
@@ -4985,7 +4987,7 @@ function renderTop25(c, controls) {
     </div>`;
   }).join("");
   return `<div class="st-controls">${controls}</div><div class="t25">${cards}</div>
-    <p class="pp-note">Every team in the ${esc(pick.full)}, with its results against teams ranked in that poll now (numbers beside opponents are their current ranks) and every loss. Net EPA is offensive EPA per play minus defensive EPA per play allowed, adjusted for opponent strength with garbage time excluded, ranked among all ${net.total} FBS teams. Scores come from the site's data, which updates twice a day.</p>`;
+    <p class="pp-note">Every team in the ${esc(pick.full)}, with its results against teams ranked in that poll now (the small number before an opponent is its current poll rank; EPA # after it is its net EPA rank) and every loss. Net EPA is offensive EPA per play minus defensive EPA per play allowed, adjusted for opponent strength with garbage time excluded, ranked among all ${net.total} FBS teams. Scores come from the site's data, which updates twice a day.</p>`;
 }
 
 document.addEventListener("click", e => {
