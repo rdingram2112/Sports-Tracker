@@ -939,7 +939,10 @@ button.ct-opp:hover .full { text-decoration: underline; }
   #career-box.gl th:first-child, #career-box.gl td:first-child { padding-left: 6px; }
   #career-box.gl .glg { font-size: 12px; }
   #career-box.gl th .th-plain { font-size: 11px; letter-spacing: 0.01em; }
+  #career-box.gl .gl-rate { display: none !important; }
+  #career-box.gl .gl-pct { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
 }
+.gl-pct { display: none; }
 .seg.ppmode button { font-size: 15px; font-weight: 700; }
 .ctable .glg { display: grid; gap: 2px; font-weight: 600; white-space: nowrap; }
 .ctable .glg .tm { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -3095,14 +3098,16 @@ function renderPlayerPage() {
 const GLSTATS = [
   { key: "min", label: "MIN", g: "basic" }, { key: "pts", label: "PTS", g: "basic" }, { key: "reb", label: "REB", g: "basic" }, { key: "ast", label: "AST", g: "basic" },
   { key: "oreb", label: "OREB", g: "basic" }, { key: "stl", label: "STL", g: "basic" }, { key: "blk", label: "BLK", g: "basic" }, { key: "tov", label: "TOV", g: "basic" },
-  { key: "fg", label: "FG", g: "eff", m: "fgm", a: "fga" }, { key: "3pt", label: "3PT", g: "eff", m: "tpm", a: "tpa" }, { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" },
+  { key: "fg", label: "FG", g: "eff", m: "fgm", a: "fga" }, { key: "fgp", label: "FG%", g: "eff", rate: ["fgm", "fga"] },
+  { key: "3pt", label: "3PT", g: "eff", m: "tpm", a: "tpa" }, { key: "tpp", label: "3P%", g: "eff", rate: ["tpm", "tpa"] },
+  { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" }, { key: "ftp", label: "FT%", g: "eff", rate: ["ftm", "fta"] },
   { key: "efg", label: "eFG%", g: "eff", pct: true },
 ];
 // Game log groups on phones: the box score (basics and hustle together) or shooting
 function renderGameLog(id) {
   document.getElementById("c-note").textContent = "Every game this season by month, most recent first, with his average for each month and the season (shooting percentages from total makes and attempts).";
   document.getElementById("c-head").innerHTML = `<th><span class="th-plain">Game</span></th>` +
-    GLSTATS.map(s => `<th data-g="${s.g}"><span class="th-plain">${s.label}</span></th>`).join("");
+    GLSTATS.map(s => `<th data-g="${s.g}"${s.rate ? ' class="gl-rate"' : ""}><span class="th-plain">${s.label}${s.m ? '<small class="gl-pct">%</small>' : ""}</span></th>`).join("");
   const rowsEl = document.getElementById("c-rows");
   const span = GLSTATS.length + 1;
   if (!state.players) { loadPlayers(); rowsEl.innerHTML = `<tr><td colspan="${span}" class="ploading">Loading games…</td></tr>`; return; }
@@ -3113,9 +3118,12 @@ function renderGameLog(id) {
   for (const g of state.data.games) byKey[g.gameId + "|" + g.team] = g;
   const fmtN = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
   const efg = t => t.fga ? ((t.fgm + 0.5 * t.tpm) / t.fga * 100).toFixed(1) : "—";
-  const cell = (s, t) => s.m ? `${t[s.m]}-${t[s.a]}` : s.pct ? efg(t) : fmtN(t[s.key]);
-  const avgCell = (s, t, n) => s.m ? `${(t[s.m] / n).toFixed(1)}-${(t[s.a] / n).toFixed(1)}` : s.pct ? efg(t) : (t[s.key] / n).toFixed(1);
-  const avgRow = (label, t, n, cls) => `<tr class="${cls}"><td>${label} <small>(${n} GP)</small></td>${GLSTATS.map(s => `<td data-g="${s.g}">${avgCell(s, t, n)}</td>`).join("")}</tr>`;
+  // percentages come from the made and attempted totals (a game, a month or the season)
+  const rate = (s, t) => t[s.rate[1]] ? (t[s.rate[0]] / t[s.rate[1]] * 100).toFixed(1) : "—";
+  const under = (s, t) => { const r = t[s.a] ? (t[s.m] / t[s.a] * 100).toFixed(1) : "—"; return `<small class="gl-pct">${r}${r === "—" ? "" : "%"}</small>`; };
+  const cell = (s, t) => s.m ? `${t[s.m]}-${t[s.a]}${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : fmtN(t[s.key]);
+  const avgCell = (s, t, n) => s.m ? `${(t[s.m] / n).toFixed(1)}-${(t[s.a] / n).toFixed(1)}${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : (t[s.key] / n).toFixed(1);
+  const avgRow = (label, t, n, cls) => `<tr class="${cls}"><td>${label} <small>(${n} GP)</small></td>${GLSTATS.map(s => `<td data-g="${s.g}"${s.rate ? ' class="gl-rate"' : ""}>${avgCell(s, t, n)}</td>`).join("")}</tr>`;
   // Months, newest first; games newest first within each
   const months = [];
   for (const r of lines.slice().reverse()) {
@@ -3138,7 +3146,7 @@ function renderGameLog(id) {
       const res = me.pts != null && opp.pts != null ? `<span class="${me.pts > opp.pts ? "w" : "l"}">${me.pts > opp.pts ? "W" : "L"} ${me.pts}–${opp.pts}</span>` : "";
       const at = me.neutral ? "vs" : me.home ? "vs" : "@";
       html += `<tr><td><div class="glg"><span>${esc(date)} <span class="gl-opp">${at} ${esc(me.opp || "")}</span></span><span class="tm">${me.opp ? logo(me.opp) : ""}${res}</span></div></td>${
-        GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
+        GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : s.rate ? ' class="gl-rate"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
     }
     html += avgRow(`${esc(name)} avg`, mt, m.rows.length, "gl-avg");
   }
