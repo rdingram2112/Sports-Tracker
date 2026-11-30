@@ -355,6 +355,9 @@ tbody tr:hover td { background: var(--head-bg); }
   #cq-career .cp-under { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
 }
 .seg.wr-cview { margin-bottom: 8px; }
+.sched-game { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: inherit; }
+.sched-game:hover, .sched-game:focus-visible { background: var(--row-hover); }
+.sched-game::after { content: " ›"; color: var(--muted); font-weight: 400; }
 .card-tv.none { color: var(--muted); font-weight: 500; }
 .card-tv span { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .card-time .mx-rk { font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -2174,6 +2177,41 @@ function lineStrip(g) {
   </div>`;
 }
 
+// A basketball matchup card: both teams with records, the line, TV and their stats side by side
+function bbMatchupCard(g, byTeam, total, netRank) {
+  const a = byTeam[g.away], h = byTeam[g.home];
+  const ai = teamInfo(g.away), hi = teamInfo(g.home);
+  let when;
+  if (g.state === "pre") when = new Date(g.start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  else if (g.state === "in") when = `<span class="live">Live · ${g.detail}${g.awayScore != null ? ` · ${g.away} ${g.awayScore}–${g.homeScore} ${g.home}` : ""}</span>`;
+  else when = (g.detail || "Final") + (g.awayScore != null ? ` · ${g.away} ${g.awayScore}–${g.homeScore} ${g.home}` : "");
+
+  const statRows = STATS.filter(s => s.matchup).map(s => {
+    if (!a || !h) return "";
+    const ar = a[s.key + "Rank"], hr = h[s.key + "Rank"];
+    const aEdge = ar < hr, hEdge = hr < ar;
+    return `<div class="mrow">
+      <div class="val away${aEdge ? " edge" : ""}">${statCell(s, a, total)}</div>
+      <div class="stat">${s.label}</div>
+      <div class="val home${hEdge ? " edge" : ""}">${statCell(s, h, total)}</div>
+    </div>`;
+  }).join("");
+  const gpRow = a && h ? `<div class="mrow gp"><div class="val away">${a.gp} games</div><div class="stat">GP</div><div class="val home">${h.gp} games</div></div>` : "";
+
+  const rec = r => r ? `<span class="rec">${r}</span>` : "";
+  return `<article class="card">
+    <div class="card-time"><span>${when}</span>${mx.sort === "fun" && netRank[g.away] && netRank[g.home] ? `<span class="mx-rk">NET #${netRank[g.away]} vs #${netRank[g.home]}</span>` : `<span>${ai.short} at ${hi.short}</span>`}</div>
+    <div class="card-teams">
+      <div class="side away"${bbTeamLink(g.away) ? ` data-bbteam="${esc(g.away)}"` : ""}>${logo(g.away, ai.name)}<div class="who"><span class="abbr">${g.awayRank ? `<span class="bbrk">${g.awayRank}</span>` : ""}${g.away}</span><span class="nm">${ai.short || ai.name}</span>${rec(g.awayRecord)}</div></div>
+      <span class="at">@</span>
+      <div class="side home"${bbTeamLink(g.home) ? ` data-bbteam="${esc(g.home)}"` : ""}>${logo(g.home, hi.name)}<div class="who"><span class="abbr">${g.homeRank ? `<span class="bbrk">${g.homeRank}</span>` : ""}${g.home}</span><span class="nm">${hi.short || hi.name}</span>${rec(g.homeRecord)}</div></div>
+    </div>
+    ${g.state !== "post" ? tvLine(g.tv) : ""}
+    ${lineStrip(g)}
+    ${statRows}${gpRow}
+  </article>`;
+}
+
 function renderMatchups() {
   const daysEl = document.getElementById("days");
   const cardsEl = document.getElementById("cards");
@@ -2214,39 +2252,7 @@ function renderMatchups() {
   const dayGames = dayGamesAll.filter(g => !favSplitM.yes.includes(g));
   if (!dayGames.length && !favSplitM.yes.length) { cardsEl.innerHTML = `<div class="empty">No ${state.bbFilter === "top25" ? "Top 25 " : ""}games this day${["all", "top25"].includes(state.bbFilter) ? "" : " for this conference"}.</div>`; return; }
 
-  const mCard = g => {
-    const a = byTeam[g.away], h = byTeam[g.home];
-    const ai = teamInfo(g.away), hi = teamInfo(g.home);
-    let when;
-    if (g.state === "pre") when = new Date(g.start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    else if (g.state === "in") when = `<span class="live">Live · ${g.detail}${g.awayScore != null ? ` · ${g.away} ${g.awayScore}–${g.homeScore} ${g.home}` : ""}</span>`;
-    else when = (g.detail || "Final") + (g.awayScore != null ? ` · ${g.away} ${g.awayScore}–${g.homeScore} ${g.home}` : "");
-
-    const statRows = STATS.filter(s => s.matchup).map(s => {
-      if (!a || !h) return "";
-      const ar = a[s.key + "Rank"], hr = h[s.key + "Rank"];
-      const aEdge = ar < hr, hEdge = hr < ar;
-      return `<div class="mrow">
-        <div class="val away${aEdge ? " edge" : ""}">${statCell(s, a, total)}</div>
-        <div class="stat">${s.label}</div>
-        <div class="val home${hEdge ? " edge" : ""}">${statCell(s, h, total)}</div>
-      </div>`;
-    }).join("");
-    const gpRow = a && h ? `<div class="mrow gp"><div class="val away">${a.gp} games</div><div class="stat">GP</div><div class="val home">${h.gp} games</div></div>` : "";
-
-    const rec = r => r ? `<span class="rec">${r}</span>` : "";
-    return `<article class="card">
-      <div class="card-time"><span>${when}</span>${mx.sort === "fun" && netRank[g.away] && netRank[g.home] ? `<span class="mx-rk">NET #${netRank[g.away]} vs #${netRank[g.home]}</span>` : `<span>${ai.short} at ${hi.short}</span>`}</div>
-      <div class="card-teams">
-        <div class="side away"${bbTeamLink(g.away) ? ` data-bbteam="${esc(g.away)}"` : ""}>${logo(g.away, ai.name)}<div class="who"><span class="abbr">${g.awayRank ? `<span class="bbrk">${g.awayRank}</span>` : ""}${g.away}</span><span class="nm">${ai.short || ai.name}</span>${rec(g.awayRecord)}</div></div>
-        <span class="at">@</span>
-        <div class="side home"${bbTeamLink(g.home) ? ` data-bbteam="${esc(g.home)}"` : ""}>${logo(g.home, hi.name)}<div class="who"><span class="abbr">${g.homeRank ? `<span class="bbrk">${g.homeRank}</span>` : ""}${g.home}</span><span class="nm">${hi.short || hi.name}</span>${rec(g.homeRecord)}</div></div>
-      </div>
-      ${g.state !== "post" ? tvLine(g.tv) : ""}
-      ${lineStrip(g)}
-      ${statRows}${gpRow}
-    </article>`;
-  };
+  const mCard = g => bbMatchupCard(g, byTeam, total, netRank);
   cardsEl.innerHTML = (favSplitM.yes.length ? favHeading(favSplitM.yes.length) + favSplitM.yes.map(mCard).join("") + (dayGames.length ? `<h2 class="fav-h rest">All games</h2>` : "") : "") + dayGames.map(mCard).join("");
 }
 
@@ -2843,7 +2849,19 @@ function bbPlayItem(data, p) {
 }
 function bbGameTab(data) {
   const { away, home } = data.sides;
-  if (data.state === "pre") return `<div class="gd-msg">Tips off ${new Date(data.start).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Chance to win, plays and team stats start at tip-off.</div>`;
+  if (data.state === "pre") {
+    // The matchup card: the saved schedule's entry when there is one (it has the line), else built from the game
+    let g = null;
+    for (const day of state.schedule?.days || []) g ||= day.games.find(x => x.gameId === box.gameId);
+    g ||= { gameId: box.gameId, start: data.start, state: "pre", away: away.abbr, home: home.abbr, awayRecord: away.record, homeRecord: home.record, line: null };
+    g = { ...g, tv: g.tv || tvMemo[box.gameId]?.tv || "" };
+    let card = "";
+    if (state.data) {
+      const rows = currentRows();
+      card = bbMatchupCard(g, Object.fromEntries(rows.map(r => [r.team, r])), rows.length, Object.fromEntries(rows.map(r => [r.team, r.netRank])));
+    }
+    return `<div class="gd-msg">Tips off ${new Date(data.start).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Chance to win, plays and team stats start at tip-off.</div>${card ? `<div class="gd-preview">${card}</div>` : ""}`;
+  }
   const col = t => "#" + String(t.color || "777").replace("#", "");
   const wp = data.winprob;
   const wpBar = wp != null && data.state === "in" ? `<section class="gd-team"><h3>Chance to win</h3><div class="fl-wp" aria-label="Chance to win">
@@ -2934,7 +2952,7 @@ function renderBox(data) {
   tabs.hidden = false;
   if (!["game", "drives", "box"].includes(box.tab) || (box.tab === "drives" && !started)) box.tab = "game";
   tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gtab === box.tab)));
-  tabs.querySelector('[data-gtab="game"]').textContent = "Game";
+  tabs.querySelector('[data-gtab="game"]').textContent = started ? "Game" : "Preview";
   tabs.querySelector('[data-gtab="drives"]').textContent = "Plays";
   tabs.querySelector('[data-gtab="drives"]').hidden = !started;
   document.getElementById("gd-toggle").hidden = box.tab !== "box";
@@ -4659,6 +4677,14 @@ document.addEventListener("click", e => {
   render();
 });
 
+// Team schedules: the result (or the time) opens the game: box score once it's under way, the matchup card before
+document.addEventListener("click", e => {
+  const f = e.target.closest("button[data-cfbgid]");
+  if (f) { openCfbBox(f.dataset.cfbgid); return; }
+  const b = e.target.closest("button[data-bbgid]");
+  if (b) openBox(b.dataset.bbgid);
+});
+
 // ---- College football team pages (#cfbteam-<id>) ----
 const ctShowAll = new Set();
 const CT_ROWS = [
@@ -4771,7 +4797,7 @@ function renderCfbTeamPage() {
       return `<tr class="${g.confGame ? "ct-conf" : ""}">
         <td><div class="qgame"><span class="wk">${esc(w.label.replace(/^Week /, "Wk "))}</span><span>${esc(date)}</span></div></td>
         <td><${isTeam ? `button type="button" class="ct-opp" data-tid="${esc(op.id)}"` : 'span class="ct-opp"'}><span class="ct-at">${g.neutral ? "vs" : home ? "vs" : "@"}</span>${cfbLogo(ot).replace(/width="34" height="34"/g, 'width="18" height="18"')}<span class="ct-on">${op.rank ? `<span class="rk">#${op.rank}</span>` : ""}<span class="full">${esc(ot.name)}</span><span class="short">${esc(ot.abbr || ot.name)}</span></span></${isTeam ? "button" : "span"}></td>
-        <td>${result}</td><td class="ct-line">${line}</td></tr>`;
+        <td><button type="button" class="sched-game" data-cfbgid="${esc(g.id)}" aria-label="${g.state === "pre" ? "Matchup" : "Box score"}">${result}</button></td><td class="ct-line">${line}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="gd-msg">No games found.</div>`;
 
   // Player stats, over the same games as the overview
@@ -6182,7 +6208,7 @@ function renderBbTeam() {
     const oppLink = bbTeamLink(g.opp) ? ` data-bbteam="${esc(g.opp)}"` : "";
     return `<tr class="${g.conf ? "ct-conf" : ""}"><td>${esc(date)}</td>
       <td><span class="ct-opp${oppLink ? " bt-link" : ""}"${oppLink}><span class="ct-at">${siteMark(g)}</span>${logo(g.opp, "", g.oppLogo).replace(/width="28" height="28"/g, 'width="18" height="18"')}<span class="ct-on">${g.oppRank ? `<span class="rk">${g.oppRank}</span>` : ""}${esc(g.oppName)}</span></span></td>
-      ${college ? `<td>${g.quad ? `<span class="bt-qb q${g.quad}">Q${g.quad}</span>` : `<span class="bt-qb">—</span>`}</td>` : ""}<td>${res}</td></tr>`;
+      ${college ? `<td>${g.quad ? `<span class="bt-qb q${g.quad}">Q${g.quad}</span>` : `<span class="bt-qb">—</span>`}</td>` : ""}<td><button type="button" class="sched-game" data-bbgid="${esc(g.id)}" aria-label="${g.st === "pre" ? "Matchup" : "Box score"}">${res}</button></td></tr>`;
   }).join("")}</tbody></table></div><p class="pp-note">${college ? "vs* is a neutral site. Conference games are in bold. Q is the game's quadrant (see above)." : "Times are in your time zone. Tap an opponent for their page."}</p>` : `<div class="gd-msg">No games on the schedule.</div>`) : `<div class="gd-msg">Loading schedule…</div>`;
 
   // Player stats from this season's box scores, with the Players page's filters
