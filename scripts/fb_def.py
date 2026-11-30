@@ -61,6 +61,7 @@ def _rows(stats, meta, players, position_of, with_lb=False):
         if (gid, team) not in meta:
             continue
         week, opp, conf = meta[(gid, team)]
+        v = {k: v.get(k, 0) for k in STAT_KEYS}  # weeks cached before a column was added count it as 0
         vals = [round(v[k], 1) if isinstance(v[k], float) and not float(v[k]).is_integer() else int(v[k]) for k in STAT_KEYS]
         rows.append([gid, week, pid, team, opp, conf] + vals)
         used[pid] = {"name": players.get(pid, pid), "team": team, "pos": label}

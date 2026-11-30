@@ -6416,8 +6416,10 @@ function renderCfbDls() {
   const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
-  const stats = isLb ? LB_STATS.filter(st => st.g === grp) : DL_STATS.filter(st => st.g === grp).map(dlLabel);
-  if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl", lbrun: "runStop", cov: "cvRtg", range: "missPct" }[grp]; cfbd.dir = "best"; }
+  // College has no charting: no missed tackles or blitzes
+  const stats = isLb ? LB_STATS.filter(st => st.g === grp && (FB === "nfl" || !["missPct", "blitz"].includes(st.key))).map(dlLabel)
+    : DL_STATS.filter(st => st.g === grp).map(dlLabel);
+  if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl", lbrun: "runStop", cov: "cvRtg", range: FB === "nfl" ? "missPct" : "press" }[grp]; cfbd.dir = "best"; }
   let list = (cfbq.conf === "all" ? dls : dls.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbd.sort;
   list.sort((a, b) => ((cfbd.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
