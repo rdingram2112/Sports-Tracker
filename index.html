@@ -927,6 +927,17 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .pp-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
 .pp-photo.noimg::before { content: attr(data-init); font: 700 44px var(--font-display); color: var(--muted); }
 .pp-id { display: grid; gap: 6px; min-width: 0; }
+.pp-head.has-awards { grid-template-columns: auto 1fr minmax(200px, 300px); grid-template-areas: "photo id awards"; align-items: start; }
+.pp-head.has-awards .pp-photo { grid-area: photo; }
+.pp-head.has-awards .pp-id { grid-area: id; align-self: center; }
+.pp-awards { grid-area: awards; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); min-width: 0; max-height: 260px; overflow-y: auto; }
+.pp-awards h3 { margin: 0 0 6px; font: 700 12px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: #b8860b; }
+.pp-awards ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pp-awards li { display: grid; gap: 1px; font-size: 13px; line-height: 1.25; }
+.pp-awards li b { font-weight: 700; }
+.pp-awards li span { font-size: 11px; color: var(--muted); }
+.pp-awards li.aw-col b { font-weight: 600; color: var(--muted); }
+.aw-none { font-size: 13px; color: var(--muted); }
 .pp-team { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); }
 .pp-team .logo { width: 26px; height: 26px; }
 .pp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 20px; margin: 6px 0 0; }
@@ -992,6 +1003,11 @@ button.ct-opp:hover .full { text-decoration: underline; }
 }
 @media (max-width: 760px) {
   .pp-head { grid-template-columns: 1fr; justify-items: start; }
+  /* phones: accolades beside the photo, the bio below both */
+  .pp-head.has-awards { grid-template-columns: auto 1fr; grid-template-areas: "photo awards" "id id"; justify-items: stretch; gap: 14px 14px; }
+  .pp-head.has-awards .pp-photo { justify-self: start; }
+  .pp-awards { max-height: 128px; align-self: stretch; padding: 8px 10px; }
+  .pp-awards li { font-size: 12px; }
   .pp-photo { width: 128px; height: 128px; }
   .pp-facts { grid-template-columns: 1fr 1fr; }
   .seg.cgroup { display: inline-flex; }
@@ -6637,7 +6653,71 @@ function render() {
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
   else if (state.view === "team") renderBbTeam();
   else renderStats();
+  addAccolades();
   updateFit();
+}
+
+/* ---------- accolades on player pages (ESPN's awards, straight from its data service) ---------- */
+const AWARD_LG = { nba: "basketball/leagues/nba", ncaab: "basketball/leagues/mens-college-basketball", nfl: "football/leagues/nfl", cfb: "football/leagues/college-football" };
+const awards = {};  // "lg|id" -> { loading } | { list: [{ name, year, college }] }
+const coreGet = u => fetch(u.replace(/^http:/, "https:"), { cache: "force-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+async function awardList(base) {
+  const j = await coreGet(base + "/awards?limit=100");
+  const items = await Promise.all((j.items || []).map(it => coreGet(it.$ref).catch(() => null)));
+  return items.filter(Boolean).map(a => ({ name: a.name || "", year: (/seasons\/(\d{4})/.exec(a.season?.$ref || a.$ref || "") || [])[1] || "" }));
+}
+function loadAwards(lg, id) {
+  const key = lg + "|" + id;
+  if (awards[key]) return;
+  awards[key] = { loading: true };
+  const base = `https://sports.core.api.espn.com/v2/sports/${AWARD_LG[lg]}/athletes/${encodeURIComponent(id)}`;
+  (async () => {
+    const list = await awardList(base).catch(() => []);
+    // Pros: their college awards too (Heisman, Wooden…)
+    if (lg === "nfl" || lg === "nba") {
+      try {
+        const a = await coreGet(base);
+        if (a.collegeAthlete?.$ref) (await awardList(a.collegeAthlete.$ref.split("?")[0]).catch(() => [])).forEach(x => list.push({ ...x, college: true }));
+      } catch (e) { /* no college record */ }
+    }
+    awards[key] = { list };
+  })().finally(() => { if (["player", "cfbqb"].includes(state.view)) render(); });
+}
+// Biggest awards first: MVPs, Heisman, player of the year, first teams…
+const awardWeight = n => /^(NFL )?MVP$|^Finals MVP|Super Bowl MVP|Heisman|Naismith|Wooden/i.test(n) ? 0
+  : /Player of the Year|Rookie of the Year|Defensive Player|Most Improved|Sixth Man|Comeback|Clutch/i.test(n) ? 1
+  : /1st Team|First Team|All-American/i.test(n) ? 2 : /2nd Team|Second Team|Award|Trophy/i.test(n) ? 3 : 4;
+function accoladesHtml(st) {
+  if (!st || st.loading) return `<div class="pp-awards"><h3>Accolades</h3><div class="aw-none">Loading…</div></div>`;
+  const groups = new Map();
+  for (const a of st.list) {
+    const k = (a.college ? "College: " : "") + a.name;
+    if (!groups.has(k)) groups.set(k, { name: a.name, college: a.college, years: [] });
+    if (a.year) groups.get(k).years.push(a.year);
+  }
+  const list = [...groups.values()].sort((x, y) => (!!x.college - !!y.college) || awardWeight(x.name) - awardWeight(y.name) || y.years.length - x.years.length || Math.max(...y.years, 0) - Math.max(...x.years, 0));
+  // award seasons are the year the season ends (2026 = 2025-26)
+  const yr = y => String(y);
+  const items = list.map(g => `<li${g.college ? ' class="aw-col"' : ""}><b>${g.years.length > 1 ? `${g.years.length}× ` : ""}${esc(g.name)}</b><span>${g.college ? "College · " : ""}${g.years.sort().map(yr).join(", ")}</span></li>`).join("");
+  return `<div class="pp-awards"><h3>Accolades</h3>${list.length ? `<ul>${items}</ul>` : `<div class="aw-none">No major awards yet.</div>`}</div>`;
+}
+function addAccolades() {
+  const page = state.view === "player" ? { el: "pp-head", lg: BB, id: state.playerId } : state.view === "cfbqb" ? { el: "cq-head", lg: FB, id: state.cfbqbId } : null;
+  if (!page || !page.id || !/^\d+$/.test(page.id)) return;
+  const head = document.getElementById(page.el);
+  if (!head || !head.querySelector(".pp-photo")) return;  // still loading
+  loadAwards(page.lg, page.id);
+  const html = accoladesHtml(awards[page.lg + "|" + page.id]);
+  const cur = head.querySelector(".pp-awards");
+  if (cur && cur.outerHTML === html) return;
+  cur?.remove();
+  head.insertAdjacentHTML("beforeend", html);
+  head.classList.add("has-awards");
+}
+// Some player pages redraw their header on their own when data arrives: put the box back each time
+for (const id of ["pp-head", "cq-head"]) {
+  const el = document.getElementById(id);
+  if (el) new MutationObserver(() => { if (!el.querySelector(".pp-awards") && el.querySelector(".pp-photo")) addAccolades(); }).observe(el, { childList: true });
 }
 
 // If a whole table fits on screen, let its header stick to the window; otherwise scroll inside the box.

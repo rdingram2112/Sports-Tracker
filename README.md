@@ -166,6 +166,10 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 `scripts/fetch_cfb.py` writes `data/cfb/season.json` (every week's games plus a row per team per completed game). Box scores are downloaded once per game (`data/cfb/boxscores.json`), and the last betting line seen before kickoff is kept (`data/cfb/lines.json`) because ESPN removes lines once games start. The daily GitHub Action runs it each morning and mid-afternoon Eastern.
 
+## Accolades
+
+Every player page (NBA, college basketball, NFL and college football) has an **Accolades** box next to the photo (beside it on phones, a third column on wider screens), loaded from ESPN's awards data in the browser: each award with how many times and which seasons, biggest first (MVPs, Finals/Super Bowl MVP and the Heisman, then player/rookie of the year awards, first teams, the rest). NFL and NBA players also list their college awards (Heisman, Davey O'Brien and so on). ESPN's NBA list is thorough (MVP, All-NBA, All-Defensive, All-Rookie, Finals and NBA Cup honors); its NFL list covers the league's major awards (MVP, Super Bowl MVP, Offensive/Defensive Player and Rookie of the Year, Comeback Player) but not Pro Bowls or All-Pro teams; college lists the national awards.
+
 ## TV channels
 
 Live scores, Matchups and the ★ page show where each game is on, from ESPN's broadcast listings: a national network alone when there is one (ESPN, TNT, NBC, ABC, FOX, Big Ten Network, or a national stream like ESPN+, Peacock or Prime Video), otherwise each team's local channel ("OKC: KSBI · BKN: DAZN (YES)"). Team apps are left out. A game ESPN lists no channel for says "Not listed by ESPN"; ESPN also drops some listings mid-game, so each game's channel is remembered once seen (with the saved schedule as a backup). The rule lives in `scripts/tv.py` (for the saved schedules) and `tvOf` in `index.html` (for live data).
