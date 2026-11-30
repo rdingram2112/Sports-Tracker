@@ -4005,6 +4005,24 @@ function loadQbCareers() {
 const signed = (v, digits) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(digits); };
 const titleSlug = slug => (slug || "").split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
+// This season's career row(s) from our box scores (updated after every game) rather than ESPN's career lines
+// (refreshed weekly): one row per team he played for, added if ESPN doesn't have it yet.
+function liveSeasons(seasons, games, thisYear, fields) {
+  const out = (seasons || []).filter(s => s.season !== thisYear);
+  const byTeam = new Map();
+  for (const g of games) { if (!byTeam.has(g.team)) byTeam.set(g.team, []); byTeam.get(g.team).push(g); }
+  const espn = (seasons || []).filter(s => s.season === thisYear);
+  if (!byTeam.size) return [...out, ...espn];
+  for (const [team, list] of byTeam) {
+    const old = espn.find(s => String(s.teamId) === String(team)) || espn.find(s => !s.teamId) || {};
+    const sum = k => list.reduce((a, g) => a + (g[k] || 0), 0);
+    const row = { ...old, season: thisYear, teamId: team, teamSlug: old.teamSlug || "", gp: list.length };
+    for (const [to, from] of Object.entries(fields)) row[to] = typeof from === "function" ? from(sum) : sum(from);
+    out.push(row);
+  }
+  return out.sort((a, b) => String(a.season).localeCompare(String(b.season)));
+}
+
 function renderCfbQb() {
   if (state.cqKind === "rb") return renderCfbRb();
   if (state.cqKind === "wr") return renderCfbWr();
@@ -4083,7 +4101,8 @@ function renderCfbQb() {
     </tbody></table>` : `<div class="gd-msg">No games this season.</div>`;
 
   // Career by season (one row per school per season)
-  const seasons = (bio.seasons || []).filter(s => s.att || s.car);
+  const seasons = liveSeasons(bio.seasons, games, String(d.season), { cmp: "comp", att: "att", yds: "yds", td: "td", int: "int", car: "car", ryds: "ryds", rtd: "rtd" })
+    .filter(s => s.att || s.car);
   const thisYear = String(d.season);
   // Games played: ours for this season (box scores above), ESPN's for past seasons
   const gpOf = s => s.season === thisYear ? (games.filter(g => !s.teamId || g.team === s.teamId).length || s.gp) : s.gp;
@@ -4358,7 +4377,8 @@ function renderCfbRb() {
   const thisYear = String(d.season);
   // Games played: ours for this season (box scores above), ESPN's for past seasons
   const gpOf = s => s.season === thisYear ? (games.filter(g => !s.teamId || g.team === s.teamId).length || s.gp) : s.gp;
-  const rows = (bio.seasons || []).filter(s => s.car || s.rec).map(s => {
+  const rows = liveSeasons(bio.seasons, games, String(d.season), { car: "car", ryds: "ryds", rtd: "rtd", rec: "rec", recYds: "recYds", recTd: "recTd", tgt: "tgt" })
+    .filter(s => s.car || s.rec).map(s => {
     const known = d.teams[s.teamId];
     return { ...s, tname: known ? known.name : titleSlug(s.teamSlug), epa: s.season === thisYear ? epa : s.epa };
   });
@@ -4593,7 +4613,8 @@ function renderCfbWr() {
   const thisYear = String(d.season);
   // Games played: ours for this season (box scores above), ESPN's for past seasons
   const gpOf = s => s.season === thisYear ? (games.filter(g => !s.teamId || g.team === s.teamId).length || s.gp) : s.gp;
-  const rows = (bio.seasons || []).filter(s => s.rec || s.car).map(s => {
+  const rows = liveSeasons(bio.seasons, games, String(d.season), { rec: "rec", recYds: "recYds", recTd: "recTd", tgt: "tgt", car: "car", ryds: "ryds", rtd: "rtd" })
+    .filter(s => s.rec || s.car).map(s => {
     const known = d.teams[s.teamId];
     const cur = s.season === thisYear;
     // Usage: this season's from the games above; past NFL seasons from nflverse play-by-play
@@ -6590,7 +6611,8 @@ function renderCfbDl() {
   const thisYear = String(d.season);
   // Games played: ours for this season (box scores above), ESPN's for past seasons
   const gpOf = s => s.season === thisYear ? (games.filter(g => !s.teamId || g.team === s.teamId).length || s.gp) : s.gp;
-  const rows = (bio.seasons || []).filter(s => s.tkl || s.sacks || s.pd).map(s => {
+  const rows = liveSeasons(bio.seasons, games, String(d.season), { tkl: "tkl", solo: "solo", sacks: sum => Math.round(sum("sacks") * 10) / 10, ff: "ff", pd: "pd", int: "int" })
+    .filter(s => s.tkl || s.sacks || s.pd).map(s => {
     const known = d.teams[s.teamId];
     return { ...s, tname: known ? known.name : titleSlug(s.teamSlug) };
   });
