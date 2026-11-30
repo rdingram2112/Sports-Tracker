@@ -166,6 +166,10 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 `scripts/fetch_cfb.py` writes `data/cfb/season.json` (every week's games plus a row per team per completed game). Box scores are downloaded once per game (`data/cfb/boxscores.json`), and the last betting line seen before kickoff is kept (`data/cfb/lines.json`) because ESPN removes lines once games start. The daily GitHub Action runs it each morning and mid-afternoon Eastern.
 
+## NFL percentiles
+
+On the NFL Players tables, the small number under each stat is a **percentile** among qualified players at that position (100th is the best; 90th beats 90% of them; ties count half), so higher is always better whichever way the stat runs — fewer interceptions, a lower passer rating allowed. Green is 80th and up, red 20th and below. College tables still show ranks.
+
 ## Linebackers
 
 **Defense → Linebackers** on the Players page (off-ball linebackers; edge rushers stay with the DL), in three groups:

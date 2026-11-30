@@ -3956,7 +3956,7 @@ function renderCfbPlayers() {
   // Ranks among qualified quarterbacks; ties share the better rank.
   for (const st of QB_STATS) {
     const vals = qbs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of qbs) if (x[st.key] != null) x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length;
+    for (const x of qbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   const n = qbs.length;
 
@@ -3979,8 +3979,7 @@ function renderCfbPlayers() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = QB_STATS.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      const cls = rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : "";
-      return `<td class="${cfbq.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span><span class="pp ${cls}">${rr ? ordinal(rr) : "&nbsp;"}</span></td>`;
+      return `<td class="${cfbq.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
     }).join("");
     const open = cfbq.open === x.id;
     const row = `<tr data-kind="qb" class="qrow prow${open ? " open" : ""}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${(x.comp / x.att * 100).toFixed(1)}%</span></div></div></button></td>
@@ -4242,7 +4241,7 @@ function renderCfbRbs() {
     }));
   for (const st of RB_STATS) {
     const vals = rbs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of rbs) if (x[st.key] != null) x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length;
+    for (const x of rbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   const n = rbs.length;
   const sel = document.getElementById("cfbp-conf");
@@ -4267,8 +4266,7 @@ function renderCfbRbs() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      const cls = rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : "";
-      return `<td class="${cfbr.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span><span class="pp ${cls}">${rr ? ordinal(rr) : "&nbsp;"}</span></td>`;
+      return `<td class="${cfbr.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
     }).join("");
     return `<tr data-kind="rb" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.car} car</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -4474,7 +4472,7 @@ function renderCfbWrs() {
     }));
   for (const st of WR_STATS) {
     const vals = wrs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of wrs) if (x[st.key] != null) x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length;
+    for (const x of wrs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   const n = wrs.length;
   const sel = document.getElementById("cfbp-conf");
@@ -4499,8 +4497,7 @@ function renderCfbWrs() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      const cls = rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : "";
-      return `<td class="${cfbw.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span><span class="pp ${cls}">${rr ? ordinal(rr) : "&nbsp;"}</span></td>`;
+      return `<td class="${cfbw.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
     }).join("");
     return `<tr data-kind="wr" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.recYds.toLocaleString()} yds</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -6345,6 +6342,25 @@ const DB_STATS = [
   { key: "penYds", g: "dbtack", label: "PEN YDS", short: "P YDS", hint: "given up", higher: false, fmt: v => String(v) },
 ];
 
+// Percentile of a value among a stat's values: the share of players it beats (ties count half), so 100th is the
+// best and higher is always better, whichever way the stat runs.
+function pctOf2(vals, v, higher) {
+  if (vals.length < 2) return null;
+  let below = 0, eq = -1;
+  for (const o of vals) { if (Math.abs(o - v) < 1e-9) eq++; else if (higher ? o < v : o > v) below++; }
+  return Math.round((below + eq / 2) / (vals.length - 1) * 100);
+}
+// The small number under a stat: NFL shows its percentile at the position, college its rank
+function rankBadge(x, key, band, n) {
+  const rr = x[key + "Rank"];
+  if (FB === "nfl") {
+    const pc = x[key + "Pct"];
+    return `<span class="pp ${pc == null ? "" : pc >= 80 ? "rk-good" : pc <= 20 ? "rk-bad" : ""}">${pc == null ? "&nbsp;" : ordinal(pc)}</span>`;
+  }
+  return `<span class="pp ${rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : ""}">${rr ? ordinal(rr) : "&nbsp;"}</span>`;
+}
+const PCT_NOTE = "Small numbers are percentiles among qualified players at the position: 90th means better than 90% of them, whichever way the stat runs (green 80th and up, red 20th and below). ";
+
 // NFL passer rating from totals (each part capped at 0 and 2.375)
 function passerRating(cmp, att, yds, td, int) {
   if (!att) return null;
@@ -6440,7 +6456,7 @@ function renderCfbDls() {
   const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
   for (const st of STATS_FOR) {
     const vals = dls.map(x => x[st.key]).filter(v => v != null);
-    for (const x of dls) if (x[st.key] != null) x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length;
+    for (const x of dls) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   const n = dls.length;
   const sel = document.getElementById("cfbp-conf");
@@ -6468,8 +6484,7 @@ function renderCfbDls() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      const cls = rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : "";
-      return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span><span class="pp ${cls}">${rr ? ordinal(rr) : "&nbsp;"}</span></td>`;
+      return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
     }).join("");
     return `<tr data-kind="dl" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(isLb || isDb ? (x.snaps ? `${x.snaps} snaps` : cfbpos.pos) : p.pos || "DL")}</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -6796,7 +6811,11 @@ function render() {
   else if (state.view === "player") renderPlayerPage();
   else if (state.view === "cfb") renderCfb();
   else if (state.view === "cfbteams") renderCfbTeams();
-  else if (state.view === "cfbplayers") { syncRookBar(); renderCfbPlayers(); }
+  else if (state.view === "cfbplayers") {
+    syncRookBar(); renderCfbPlayers();
+    const note = document.getElementById("cfb-statnote");
+    if (FB === "nfl" && !note.textContent.startsWith(PCT_NOTE)) note.textContent = PCT_NOTE + note.textContent;
+  }
   else if (state.view === "cfbqb") renderCfbQb();
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();
