@@ -108,14 +108,14 @@ def season_honors(year, fetch=None):
     return {"probowl": pro_bowlers(pb), "ap1": ap1, "ap2": ap2, "complete": bool(ap and pb)}
 
 
-def build(DIR, current_year):
+def build(DIR, current_year, fetch=None):
     cache_path = DIR / "honors_seasons.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     for year in range(FIRST, int(current_year) + 1):
         if cache.get(str(year), {}).get("complete"):
             continue
         try:
-            h = season_honors(year)
+            h = season_honors(year, fetch)
         except Exception as exc:
             print(f"  honors {year}: {exc}", file=sys.stderr)
             continue
