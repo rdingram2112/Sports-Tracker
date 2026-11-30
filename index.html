@@ -349,6 +349,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .days { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .days .cfb-filter select { max-width: 70vw; }
 .card-tv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; padding: 2px 0; }
+.card-tv.none { color: var(--muted); font-weight: 500; }
 .card-tv span { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .card-time .mx-rk { font-weight: 600; color: var(--muted); white-space: nowrap; }
 .days button {
@@ -2578,7 +2579,31 @@ function tvOf(comp) {
   if (nat.length) return [...new Set(nat)].join(", ");
   return ["away", "home"].filter(k => local[k].length).map(k => `${abbr[k] || k}: ${local[k].sort((a, b) => a[0] - b[0])[0][1]}`).join(" · ");
 }
-const tvLine = tv => tv ? `<div class="card-tv"><span>TV</span>${esc(tv)}</div>` : "";
+// ESPN's live scoreboard drops the broadcast listing for some games at halftime, so each game's channel is
+// remembered once seen (kept for a few days on this device), with the saved schedule as a backup.
+const tvMemo = (v => v && typeof v === "object" ? v : {})(load("st.tvMemo", null));
+function gameTv(id, comp) {
+  const tv = tvOf(comp);
+  if (tv) {
+    if (tvMemo[id]?.tv !== tv) { tvMemo[id] = { tv, at: Date.now() }; tvSave(); }
+    return tv;
+  }
+  if (tvMemo[id]) return tvMemo[id].tv;
+  // the update's saved schedule (basketball) or season file (football)
+  for (const st of [state, ...Object.values(bbStore)]) for (const d of st?.schedule?.days || []) { const g = d.games.find(x => x.gameId === id); if (g?.tv) return g.tv; }
+  for (const c of [cfb, ...Object.values(fbStore).map(x => x.cfb)]) for (const w of c?.data?.weeks || []) { const g = w.games.find(x => x.id === id); if (g?.tv) return g.tv; }
+  return "";
+}
+let tvSaveTimer = null;
+function tvSave() {
+  clearTimeout(tvSaveTimer);
+  tvSaveTimer = setTimeout(() => {
+    const cut = Date.now() - 4 * 86400e3;
+    for (const [k, v] of Object.entries(tvMemo)) if (!v?.at || v.at < cut) delete tvMemo[k];
+    save("st.tvMemo", tvMemo);
+  }, 1000);
+}
+const tvLine = tv => `<div class="card-tv${tv ? "" : " none"}"><span>TV</span>${tv ? esc(tv) : "Not listed by ESPN"}</div>`;
 
 function parseLive(json) {
   return (json.events || []).map(ev => {
@@ -2608,7 +2633,7 @@ function parseLive(json) {
       away: side(away),
       home: side(home),
       line: odds ? { spread: odds.details, total: odds.overUnder } : null,
-      tv: tvOf(comp),
+      tv: gameTv(ev.id, comp),
     };
   }).sort((a, b) => {
     const order = { in: 0, pre: 1, post: 2 };
@@ -4753,7 +4778,7 @@ function parseCfbLive(json) {
     return {
       id: ev.id, start: ev.date, state: st.type.state, detail: st.type.shortDetail || st.type.detail || "",
       away: side(away), home: side(home), neutral: !!comp.neutralSite,
-      tv: tvOf(comp),
+      tv: gameTv(ev.id, comp),
       leaders: (comp.leaders || []).map(L => ({ name: L.name, value: L.leaders?.[0]?.displayValue || "",
         who: L.leaders?.[0]?.athlete?.shortName || "", team: String(L.leaders?.[0]?.team?.id || "") })).filter(L => L.value),
       situation: sit && st.type.state === "in" ? { text: sit.downDistanceText || sit.shortDownDistanceText || "", poss: String(sit.possession || ""),
@@ -5427,7 +5452,7 @@ function loadFavDay(lg, date, force) {
         const comps = c2.competitors || [];
         return { id: ev.id, lg, start: ev.date, state: st.type?.state || "pre", detail: st.type?.shortDetail || "",
           away: side(comps.find(x => x.homeAway === "away") || comps[0] || {}), home: side(comps.find(x => x.homeAway === "home") || comps[1] || {}),
-          tv: tvOf(c2), line: c2.odds?.[0]?.details || "" };
+          tv: gameTv(ev.id, c2), line: c2.odds?.[0]?.details || "" };
       }), at: Date.now() };
     })
     .catch(() => { fv.cache[key] = { error: true }; })

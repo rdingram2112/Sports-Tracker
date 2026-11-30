@@ -168,7 +168,7 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 ## TV channels
 
-Live scores, Matchups and the ★ page show where each game is on, from ESPN's broadcast listings: a national network alone when there is one (ESPN, TNT, NBC, ABC, FOX, Big Ten Network, or a national stream like ESPN+, Peacock or Prime Video), otherwise each team's local channel ("OKC: KSBI · BKN: DAZN (YES)"). Team apps are left out. The rule lives in `scripts/tv.py` (for the saved schedules) and `tvOf` in `index.html` (for live data).
+Live scores, Matchups and the ★ page show where each game is on, from ESPN's broadcast listings: a national network alone when there is one (ESPN, TNT, NBC, ABC, FOX, Big Ten Network, or a national stream like ESPN+, Peacock or Prime Video), otherwise each team's local channel ("OKC: KSBI · BKN: DAZN (YES)"). Team apps are left out. A game ESPN lists no channel for says "Not listed by ESPN"; ESPN also drops some listings mid-game, so each game's channel is remembered once seen (with the saved schedule as a backup). The rule lives in `scripts/tv.py` (for the saved schedules) and `tvOf` in `index.html` (for live data).
 
 ## Favorites and push alerts
 
