@@ -855,6 +855,10 @@ button.ct-opp:hover .full { text-decoration: underline; }
   #cfbp-box th { white-space: normal; vertical-align: bottom; }
   #cfbp-box .lf { display: none; } #cfbp-box .ls { display: inline; }
 }
+/* WR/TE Role and Efficiency have seven columns: on the narrowest phones the headshot makes way */
+@media (max-width: 400px) {
+  #cfbp-box[data-group="wr-role"] .tteam .shot, #cfbp-box[data-group="wr-eff"] .tteam .shot { display: none; }
+}
 .cfbt th.on button { color: var(--accent); }
 .cfbt td.on { background: var(--edge-bg); font-weight: 600; }
 .cfbt .rk-good { color: var(--good-fg); font-weight: 600; }
@@ -4365,11 +4369,13 @@ const WR_STATS = [
   { key: "recTd", g: "recv", label: "TD", hint: "receiving", higher: true, fmt: v => String(v) },
   { key: "tgtShare", g: "role", label: "TGT %", hint: "of team", higher: true, fmt: pctFmt },
   { key: "airShare", g: "role", label: "AIR %", hint: "of team", higher: true, fmt: pctFmt },
+  { key: "wopr", g: "role", label: "WOPR", hint: "opportunity", higher: true, fmt: v => v.toFixed(2) },
   { key: "adot", g: "role", label: "aDOT", hint: "depth", higher: true, fmt: v => v.toFixed(1) },
   { key: "rz", g: "role", label: "RZ TGT", hint: "inside 20", higher: true, fmt: v => String(v) },
   { key: "expl", g: "role", label: "20+", hint: "catches", higher: true, fmt: v => String(v) },
   { key: "catchPct", g: "eff", label: "CATCH %", short: "CATCH", hint: "of targets", higher: true, fmt: pctFmt },
   { key: "ypt", g: "eff", label: "YDS/TGT", short: "Y/TGT", hint: "per target", higher: true, fmt: v => v.toFixed(1) },
+  { key: "racr", g: "eff", label: "RACR", hint: "yds ÷ air yds", higher: true, fmt: v => v.toFixed(2) },
   { key: "yacPer", g: "eff", label: "YAC", hint: "per catch", higher: true, fmt: v => v.toFixed(1) },
   { key: "epa", g: "eff", label: "EPA/TGT", short: "EPA", hint: "per target", higher: true, fmt: v => signed(v, 2) },
   { key: "succ", g: "eff", label: "SUCCESS", short: "SUCC", hint: "per target", higher: true, fmt: pctFmt },
@@ -4412,7 +4418,7 @@ function renderCfbWrs() {
   syncCfbStatBar();
   const win = cfbTeamWindows();
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
-  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown, from the play-by-play spots (aDOT is the average per target; AIR % is his share of the team's). YAC is yards after the catch. EPA, success and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
+  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown${FB === "nfl" ? "" : ", from the play-by-play spots"} (aDOT is the average per target; AIR % is his share of the team's). WOPR (weighted opportunity rating) = 1.5 × target share + 0.7 × air-yards share: volume and depth together, about 0.7+ for a true No. 1, under 0.35 for a secondary role. RACR = receiving yards ÷ air yards: above 1 means he adds yards after the catch, below 1 that downfield targets often fall incomplete. YAC is yards after the catch. EPA, success and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
 
   const agg = {};
   for (const g of q.list) {
@@ -4436,6 +4442,12 @@ function renderCfbWrs() {
         : { adot: null, airShare: null }),
       yacPer: a.yacN >= 5 ? a.yac / a.yacN : null,
       catchPct: a.cat / a.tgt * 100, ypt: a.tyds / a.tgt,
+      // WOPR: 1.5 × target share + 0.7 × air-yards share. RACR: receiving yards per air yard (targets with no spot
+      // get his average depth). Both need air yards on most of his targets.
+      ...(a.airN >= a.tgt * 0.6 && a.teamTgt && a.teamAir > 0 ? {
+        wopr: 1.5 * a.tgt / a.teamTgt + 0.7 * Math.max(0, a.air) / a.teamAir,
+        racr: a.air > 0 ? a.tyds / (a.air / a.airN * a.tgt) : null,
+      } : { wopr: null, racr: null }),
       ...(a.n >= Math.max(10, a.tgt * 0.5) ? { epa: a.epa / a.n, succ: a.succ / a.n * 100 } : { epa: null, succ: null }),
     }));
   for (const st of WR_STATS) {
@@ -4521,6 +4533,9 @@ function renderCfbWr() {
   const epa = sum("n") ? sum("epa") / sum("n") : null;
   const share = sum("teamTgt") ? sum("tgt") / sum("teamTgt") * 100 : null;
   const adot = sum("airN") ? sum("air") / sum("airN") : null;
+  const okAir = sum("airN") >= sum("tgt") * 0.6 && sum("teamTgt") && sum("teamAir") > 0;
+  const wopr = okAir ? 1.5 * sum("tgt") / sum("teamTgt") + 0.7 * Math.max(0, sum("air")) / sum("teamAir") : null;
+  const racr = okAir && sum("air") > 0 ? sum("tyds") / (sum("air") / sum("airN") * sum("tgt")) : null;
 
   const photo = `https://a.espncdn.com/i/headshots/${LG().espn}/players/full/${encodeURIComponent(id)}.png`;
   const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : "";
@@ -4533,6 +4548,7 @@ function renderCfbWr() {
         ${fact("Hometown", esc(bio.birthPlace || ""))}${fact("College", esc(bio.college || ""))}${fact("Draft", esc(bio.draft || ""))}
         ${games.length ? fact("This season", `${sum("rec")} rec · ${(sum("recYds") / games.length).toFixed(1)} YDS/G · ${sum("recTd")} TD`) : ""}
         ${share != null ? fact("Target share · aDOT", `${share.toFixed(1)}%${adot != null ? ` · ${adot.toFixed(1)}` : ""}`) : ""}
+        ${wopr != null ? fact("WOPR · RACR", `${wopr.toFixed(2)}${racr != null ? ` · ${racr.toFixed(2)}` : ""}`) : ""}
         ${epa != null ? fact("EPA/target", signed(epa, 2)) : ""}
       </dl>
     </div>`;
