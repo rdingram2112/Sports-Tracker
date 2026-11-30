@@ -2827,7 +2827,7 @@ function bbGameTab(data) {
   const real = data.plays.filter(p => p.text && !/^(end|start) of |timeout/i.test(p.text));
   const last = real[real.length - 1];
   const lt = last ? bbPlayTeam(data, last) : null;
-  const latest = last ? `<section class="gd-team"><h3>${data.state === "post" ? "Final play" : "Latest play"}</h3>
+  const latest = last && data.state !== "post" ? `<section class="gd-team"><h3>Latest play</h3>
     <div class="lp-card${last.scoring ? " lp-score" : ""}"><div class="lp-meta">${lt ? `${bbMini(lt)}<b>${esc(lt.abbr)}</b>` : ""}<span>${esc(last.perName)} · ${esc(last.clock)}</span></div>
     <div class="lp-text">${esc(last.text)}</div><div class="pl-score">${esc(away.abbr)} ${last.away ?? ""} – ${esc(home.abbr)} ${last.home ?? ""}</div></div>
     ${real.length > 1 ? `<ol class="pl bb-recent">${real.slice(-6, -1).reverse().map(p => bbPlayItem(data, p)).join("")}</ol>` : ""}</section>` : "";
@@ -5104,7 +5104,7 @@ function renderGameTab(data) {
     : between ? `<div class="fl-sit"><b>${esc(between)}</b><span>Waiting for the next snap.</span></div>` : "";
   // The latest play, on its own card
   const lpTeam = lastPlay ? sideOf(lastPlay.start.team || lastDrive.teamId) : null;
-  const latest = lastPlay ? `<section class="gd-team"><h3>${data.state === "post" ? "Final play" : "Latest play"}</h3>
+  const latest = lastPlay && data.state !== "post" ? `<section class="gd-team"><h3>Latest play</h3>
     <div class="lp-card${lastPlay.scoring ? " lp-score" : ""}"><div class="lp-meta">${mini(lpTeam)}<b>${esc(lpTeam.abbr)}</b><span>${lastPlay.period ? `${lastPlay.period > 4 ? "OT" : "Q" + lastPlay.period} ` : ""}${esc(lastPlay.clock)}${lastPlay.dd ? ` · ${esc(lastPlay.dd)}` : ""}</span></div>
     <div class="lp-text">${esc(lastPlay.text)}</div>${lastPlay.scoring ? `<div class="pl-score">${esc(away.abbr)} ${lastPlay.away ?? ""} – ${esc(home.abbr)} ${lastPlay.home ?? ""}</div>` : ""}</div></section>` : "";
   // Scoring plays, by quarter
