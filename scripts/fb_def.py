@@ -24,7 +24,10 @@ import sys
 import time
 
 DEF_COLS = ["gameId", "week", "player", "team", "opp", "confGame", "tkl", "solo", "sacks", "hits", "press",
-            "tfl", "ff", "pd", "int", "runTkl", "runStop", "runYds", "passTkl", "passStop"]
+            "tfl", "ff", "pd", "int", "runTkl", "runStop", "runYds", "passTkl", "passStop",
+            # NFL only, from Pro Football Reference's charting (nflverse): defensive snaps, coverage when he was the
+            # target defender (targets, completions, yards, TDs, interceptions), blitzes, missed and charted tackles
+            "snaps", "cvTgt", "cvCmp", "cvYds", "cvTd", "cvInt", "blitz", "mTkl", "pfrTkl"]
 STAT_KEYS = DEF_COLS[6:]
 DL_POSITIONS = {"DE", "DT", "NT", "DL"}
 LB_POSITIONS = {"LB", "OLB", "ILB", "MLB", "EDGE"}
@@ -36,7 +39,7 @@ def _blank():
     return dict.fromkeys(STAT_KEYS, 0)
 
 
-def _rows(stats, meta, players, position_of):
+def _rows(stats, meta, players, position_of, with_lb=False):
     """stats {(gid, pid, team): {...}} -> {"cols", "players", "rows"} for DL and EDGE players."""
     games, press, tkl = {}, {}, {}
     for (gid, pid, team), v in stats.items():
@@ -51,6 +54,8 @@ def _rows(stats, meta, players, position_of):
         elif (pos in LB_POSITIONS and games[pid] and press[pid] / games[pid] >= EDGE_PRESS_PER_GAME
               and press[pid] >= EDGE_PRESS_PER_TACKLE * tkl[pid]):
             label = "EDGE"
+        elif pos in LB_POSITIONS and with_lb:
+            label = "LB"  # off-ball linebackers
         else:
             continue
         if (gid, team) not in meta:
@@ -65,7 +70,8 @@ def _rows(stats, meta, players, position_of):
 
 # ---------- NFL ----------
 
-def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num):
+def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, extra=None):
+    """extra: {(gid, player id): {snaps, cvTgt, ...}} from Pro Football Reference's charting, merged into each game."""
     def pid_list(p, cols):
         return [p[c] for c in cols if p.get(c) not in ("", "NA", None)]
 
@@ -121,7 +127,52 @@ def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num):
             elif flag(p.get("qb_dropback")):
                 for g in involved:
                     r = rec(g); r["passTkl"] += 1; r["passStop"] += stop
-    return _rows(stats, meta, names, lambda pid: pos.get(pid, ""))
+    for (gid, pid, team), v in stats.items():
+        for k, x in (extra or {}).get((gid, pid), {}).items():
+            v[k] = x
+    return _rows(stats, meta, names, lambda pid: pos.get(pid, ""), with_lb=True)
+
+
+def nfl_charting(year, read_csv, base, gid_map, id_of_pfr):
+    """{(gid, player id): {...}} from nflverse's copies of Pro Football Reference's weekly defense charting and snap counts."""
+    out = {}
+    try:
+        for r in read_csv(f"{base}/snap_counts/snap_counts_{year}.csv"):
+            gid, pid = gid_map.get(r.get("game_id")), id_of_pfr.get(r.get("pfr_player_id"))
+            if gid and pid and r.get("game_type") == "REG":
+                out.setdefault((gid, pid), {})["snaps"] = int(float(r.get("defense_snaps") or 0))
+    except Exception as exc:
+        print(f"  snap counts: {exc}", file=sys.stderr)
+    cols = {"cvTgt": "def_targets", "cvCmp": "def_completions_allowed", "cvYds": "def_yards_allowed", "cvTd": "def_receiving_td_allowed",
+            "cvInt": "def_ints", "blitz": "def_times_blitzed", "mTkl": "def_missed_tackles", "pfrTkl": "def_tackles_combined"}
+    try:
+        for r in read_csv(f"{base}/pfr_advstats/advstats_week_def_{year}.csv"):
+            gid, pid = gid_map.get(r.get("game_id")), id_of_pfr.get(r.get("pfr_player_id"))
+            if not gid or not pid or r.get("game_type") != "REG":
+                continue
+            d = out.setdefault((gid, pid), {})
+            for k, c in cols.items():
+                try:
+                    d[k] = int(float(r.get(c) or 0))
+                except ValueError:
+                    d[k] = 0
+    except Exception as exc:
+        print(f"  defense charting: {exc}", file=sys.stderr)
+    return out
+
+
+def nfl_season_charting(read_csv, base, id_of_pfr):
+    """{player id: {season: {cvTgt, cvCmp, cvYds, cvTd, cvInt, mTkl, pfrTkl, blitz, press}}} for every season PFR has (2018+)."""
+    out = {}
+    num = lambda v: int(float(v)) if v not in ("", "NA", None) else 0
+    for r in read_csv(f"{base}/pfr_advstats/advstats_season_def.csv"):
+        pid = id_of_pfr.get(r.get("pfr_id"))
+        if not pid:
+            continue
+        out.setdefault(pid, {})[str(r.get("season"))] = {
+            "cvTgt": num(r.get("tgt")), "cvCmp": num(r.get("cmp")), "cvYds": num(r.get("yds")), "cvTd": num(r.get("td")),
+            "cvInt": num(r.get("int")), "mTkl": num(r.get("m_tkl")), "pfrTkl": num(r.get("comb")), "blitz": num(r.get("bltz"))}
+    return out
 
 
 # ---------- college ----------
@@ -256,7 +307,7 @@ def cfb_build(year, weeks, games_by_id, teams, results_meta, key, rb_cache_path,
             "runTkl": pb[0], "runStop": pb[1], "runYds": pb[2], "passTkl": pb[3], "passStop": pb[4]}
         names[pid] = b.get("name") or pid
     pos = {pid: (r.get("pos") or "").upper() for pid, r in roster_data.items()}
-    out = _rows(stats, results_meta, names, lambda pid: pos.get(pid, ""))
+    out = _rows(stats, results_meta, names, lambda pid: pos.get(pid, ""), with_lb=True)
     out_path.write_text(json.dumps(out, separators=(",", ":")))
     print(f"Saved {len(out['rows'])} defensive line games for {len(out['players'])} DL and edge rushers")
     return out

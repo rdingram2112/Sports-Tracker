@@ -428,7 +428,7 @@ CAREER_KINDS = {
 }
 
 
-def build_careers(kind, past, extra_bio, year):
+def build_careers(kind, past, extra_bio, year, season_charting=None):
     """ESPN bio and career lines (refreshed weekly) plus our past-season EPA, like data/cfb/*careers.json."""
     cfg = CAREER_KINDS[kind]
     q = json.loads((DIR / cfg["file"]).read_text())
@@ -505,6 +505,8 @@ def build_careers(kind, past, extra_bio, year):
                 row.update(cpoe=v[3], cpAtt=v[4])  # completion % over expected, and the throws it covers
             if kind == "wr" and len(v) >= 9:
                 row.update(tgtShare=v[5], airShare=v[6], wopr=v[7], racr=v[8])
+            if kind == "dl" and season_charting:
+                row.update(season_charting.get(pid, {}).get(s["season"], {}))  # coverage and missed tackles (2018+)
             return row
         out[pid]["seasons"] = [past_row(s) for s in p["seasons"] if s["season"] != str(year)] + \
                               [dict(s, epa=None) for s in p["seasons"] if s["season"] == str(year)]
@@ -628,11 +630,11 @@ def main():
     players_path = DIR / "nflverse_players.json"
     plist = load(players_path, {})
     stale = not plist.get("fetched") or (date.today() - date.fromisoformat(plist["fetched"])).days > 6
-    if stale or any("rookie_season" not in p for p in plist.get("players", [])[:5]):
+    if stale or any("pfr_id" not in p for p in plist.get("players", [])[:5]):
         try:
             rows = read_csv(f"{NFLVERSE}/players/players.csv")
             plist = {"fetched": date.today().isoformat(),
-                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position", "rookie_season")}
+                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position", "rookie_season", "pfr_id")}
                                  for p in rows if p.get("gsis_id") and (p.get("last_season") or "0") >= str(FIRST_PAST_SEASON)]}
             players_path.write_text(json.dumps(plist, separators=(",", ":")))
         except Exception as exc:
@@ -648,13 +650,21 @@ def main():
         (DIR / f"{name}.json").write_text(json.dumps(d, separators=(",", ":")))
         print(f"Saved {len(d['rows'])} {name[:-1].upper()}-games for {len(d['players'])} players")
     import fb_def
-    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num)
+    # Pro Football Reference ids -> ours, for its charting (coverage, missed tackles) and snap counts
+    id_of_pfr = {p["pfr_id"]: (p.get("espn_id") or p["gsis_id"]) for p in plist.get("players", []) if p.get("pfr_id")}
+    charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr)
+    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting)
     (DIR / "dls.json").write_text(json.dumps(dls, separators=(",", ":")))
-    print(f"Saved {len(dls['rows'])} DL-games for {len(dls['players'])} DL and edge rushers")
+    print(f"Saved {len(dls['rows'])} defender-games for {len(dls['players'])} DL, edge rushers and linebackers")
     past = past_epa(ids, DIR / "pastepa.json", year)
+    try:
+        season_charting = fb_def.nfl_season_charting(read_csv, NFLVERSE, id_of_pfr)
+    except Exception as exc:
+        print(f"  season charting: {exc}", file=sys.stderr)
+        season_charting = {}
     for kind in ("qb", "rb", "wr", "dl"):
         try:
-            build_careers(kind, past, None, year)
+            build_careers(kind, past, None, year, season_charting if kind == "dl" else None)
         except Exception as exc:
             print(f"  {kind} careers failed: {exc}", file=sys.stderr)
     # Pro Bowl and AP All-Pro selections for player-page accolades (Wikipedia; past seasons read once)

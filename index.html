@@ -3882,9 +3882,9 @@ function loadCfbQbs() {
 }
 
 const POS_SIDES = { off: [["QB", "Quarterbacks"], ["RB", "Running backs"], ["WR", "Wide receivers"], ["TE", "Tight ends"]],
-  def: [["DL", "DL & edge rushers"]] };
+  def: [["DL", "DL & edge rushers"], ["LB", "Linebackers"]] };
 const sideOf = pos => POS_SIDES.def.some(([v]) => v === pos) ? "def" : "off";
-const cfbpos = { pos: ["QB", "RB", "WR", "TE", "DL"].includes(load("st.cfbPos", "QB")) ? load("st.cfbPos", "QB") : "QB",
+const cfbpos = { pos: ["QB", "RB", "WR", "TE", "DL", "LB"].includes(load("st.cfbPos", "QB")) ? load("st.cfbPos", "QB") : "QB",
   lastOff: ["QB", "RB", "WR", "TE"].includes(load("st.cfbPosOff", "QB")) ? load("st.cfbPosOff", "QB") : "QB" };
 function renderCfbPlayers() {
   const side = sideOf(cfbpos.pos);
@@ -3897,12 +3897,13 @@ function renderCfbPlayers() {
   const groupSel = document.getElementById("cfbp-group");
   const groups = cfbpos.pos === "RB" ? [["rush", "Rushing"], ["scrim", "Scrimmage"], ["role", "Role"], ["eff", "Efficiency"], ["recv", "Receiving"]]
     : cfbpos.pos === "DL" ? [["rush", "Pass rush"], ["run", "Run defense"], ["all", "Overall"]]
+    : cfbpos.pos === "LB" ? [["lbrun", "Run defense"], ...(FB === "nfl" ? [["cov", "Coverage"]] : []), ["range", "Range & reliability"]]
     : [["recv", "Receiving"], ["role", "Role"], ["eff", "Efficiency"]];
   if ([...groupSel.options].map(o => o.value).join() !== groups.map(g => g[0]).join())
     groupSel.innerHTML = groups.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   if (cfbpos.pos === "RB") return renderCfbRbs();
   if (cfbpos.pos === "WR" || cfbpos.pos === "TE") return renderCfbWrs();
-  if (cfbpos.pos === "DL") return renderCfbDls();
+  if (cfbpos.pos === "DL" || cfbpos.pos === "LB") return renderCfbDls();
   document.getElementById("headline").textContent = `${LG().name} quarterbacks`;
   const rowsEl = document.getElementById("cfbp-rows");
   if (!cfb.data) loadCfb();
@@ -6283,6 +6284,7 @@ document.addEventListener("visibilitychange", () => {
 // ---- Defense: defensive linemen and edge rushers ----
 const newCfbd = () => ({ data: null, loading: false, error: false, sort: "press", dir: "best",
   group: ["rush", "run", "all"].includes(load("st.cfbDlGroup", "rush")) ? load("st.cfbDlGroup", "rush") : "rush",
+  lbGroup: ["lbrun", "cov", "range"].includes(load("st.cfbLbGroup", "lbrun")) ? load("st.cfbLbGroup", "lbrun") : "lbrun",
   careers: null, careersLoading: false });
 let cfbd = newCfbd();
 const hitsLabel = () => FB === "nfl" ? ["QB HITS", "HITS", "not sacks"] : ["HURRIES", "HURRY", "QB hurries"];
@@ -6302,7 +6304,33 @@ const DL_STATS = [
   { key: "pd", g: "all", label: "PD", hint: "passes def.", higher: true, fmt: v => String(v) },
   { key: "ff", g: "all", label: "FF", hint: "forced fum.", higher: true, fmt: v => String(v) },
 ];
-const DL_SUM = ["tkl", "solo", "sacks", "hits", "press", "tfl", "ff", "pd", "int", "runTkl", "runStop", "runYds", "passTkl", "passStop"];
+// Off-ball linebackers. Coverage, missed tackles, blitzes and snaps come from Pro Football Reference's charting (NFL only).
+const LB_STATS = [
+  { key: "tkl", g: "lbrun", label: "TKL", hint: "total", higher: true, fmt: v => String(v) },
+  { key: "runStop", g: "lbrun", label: "STOPS", hint: "failed runs", higher: true, fmt: v => String(v) },
+  { key: "stopPct", g: "lbrun", label: "STOP %", hint: "of run tackles", higher: true, fmt: pctFmt },
+  { key: "depth", g: "lbrun", label: "DEPTH", hint: "yds at tackle", higher: false, fmt: v => v.toFixed(1) },
+  { key: "tfl", g: "lbrun", label: "TFL", hint: "for loss", higher: true, fmt: v => String(v) },
+  { key: "cvTgt", g: "cov", label: "TGT", hint: "targeted", higher: true, fmt: v => String(v) },
+  { key: "cvCmpPct", g: "cov", label: "CMP %", short: "CMP", hint: "allowed", higher: false, fmt: pctFmt },
+  { key: "cvYpt", g: "cov", label: "YDS/TGT", short: "Y/T", hint: "allowed", higher: false, fmt: v => v.toFixed(1) },
+  { key: "cvRtg", g: "cov", label: "RTG", hint: "passer rtg allowed", higher: false, fmt: v => v.toFixed(1) },
+  { key: "pd", g: "cov", label: "PD", hint: "passes def.", higher: true, fmt: v => String(v) },
+  { key: "int", g: "cov", label: "INT", hint: "picks", higher: true, fmt: v => String(v) },
+  { key: "missPct", g: "range", label: "MISS %", short: "MISS", hint: "missed tackles", higher: false, fmt: pctFmt },
+  { key: "ff", g: "range", label: "FF", hint: "forced fum.", higher: true, fmt: v => String(v) },
+  { key: "press", g: "range", label: "PRESS", hint: "sacks + hits", higher: true, fmt: v => String(v) },
+  { key: "sacks", g: "range", label: "SACKS", hint: "half = 0.5", higher: true, fmt: v => String(v) },
+  { key: "blitz", g: "range", label: "BLITZ", hint: "times", higher: true, fmt: v => String(v) },
+];
+// NFL passer rating from totals (each part capped at 0 and 2.375)
+function passerRating(cmp, att, yds, td, int) {
+  if (!att) return null;
+  const c = x => Math.max(0, Math.min(2.375, x));
+  return (c((cmp / att - 0.3) * 5) + c((yds / att - 3) * 0.25) + c(td / att * 20) + c(2.375 - int / att * 25)) / 6 * 100;
+}
+const DL_SUM = ["tkl", "solo", "sacks", "hits", "press", "tfl", "ff", "pd", "int", "runTkl", "runStop", "runYds", "passTkl", "passStop",
+  "snaps", "cvTgt", "cvCmp", "cvYds", "cvTd", "cvInt", "blitz", "mTkl", "pfrTkl"];
 const dlLabel = st => st.key === "hits" ? { ...st, label: hitsLabel()[0], short: hitsLabel()[1], hint: hitsLabel()[2] }
   : st.key === "press" ? { ...st, hint: FB === "nfl" ? "sacks + hits" : "sacks + hurries" } : st;
 
@@ -6332,8 +6360,9 @@ function loadDlCareers() {
 }
 
 function renderCfbDls() {
+  const isLb = cfbpos.pos === "LB";
   const rowsEl = document.getElementById("cfbp-rows");
-  document.getElementById("headline").textContent = `${LG().name} defensive linemen & edge rushers`;
+  document.getElementById("headline").textContent = `${LG().name} ${isLb ? "linebackers" : "defensive linemen & edge rushers"}`;
   if (!cfb.data) loadCfb();
   if (!cfbd.data) loadCfbDls();
   if (!cfb.data || !cfbd.data) {
@@ -6342,12 +6371,15 @@ function renderCfbDls() {
   }
   const d = cfb.data, q = cfbd.data;
   document.getElementById("season").textContent = `${LG().name} · ${d.season} season`;
-  document.getElementById("updated").textContent = "Defensive linemen and edge rushers who played in at least half their team's games, with at least 1.5 tackles plus pressures per team game.";
-  document.getElementById("cfbp-group").value = cfbd.group;
+  document.getElementById("updated").textContent = isLb
+    ? "Off-ball linebackers who played in at least half their team's games, with at least 3 tackles per team game."
+    : "Defensive linemen and edge rushers who played in at least half their team's games, with at least 1.5 tackles plus pressures per team game.";
+  const grp = isLb ? (FB !== "nfl" && cfbd.lbGroup === "cov" ? "lbrun" : cfbd.lbGroup) : cfbd.group;
+  document.getElementById("cfbp-group").value = grp;
   syncCfbStatBar();
   const win = cfbTeamWindows();
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
-  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Pressures are sacks plus ${FB === "nfl" ? "QB hits (plays where he sacked or hit the QB)" : "QB hurries"}. A stop is a tackle that held the offense to an unsuccessful play (under 50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th); stop % is the share of his run tackles that were stops. Sack % is the share of his pressures that became sacks. Depth is the yards the runner had gained when he made the tackle (lower is better). EDGE marks linebackers who rush the passer most of the time.`;
+  document.getElementById("cfb-statnote").textContent = isLb ? `Stats use ${scope}. A stop is a tackle that held the offense to an unsuccessful play (under 50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th); stop % is the share of his run tackles that were stops, and depth is the yards the runner had gained when he made the tackle (lower is better).${FB === "nfl" ? " Coverage is from Pro Football Reference's charting: targets, completions and yards when he was the defender in coverage, and the passer rating on those throws (league average is usually 90–100; lower is better). Miss % is missed tackles out of tackle attempts (charted). Blitz is how often he rushed the passer. Coverage rates need 20+ targets and miss % 20+ tackle attempts; target counts are listed for context (more targets isn't better or worse)." : " Coverage charting isn't available for college, so this covers run defense and tackling."}` : `Stats use ${scope}. Pressures are sacks plus ${FB === "nfl" ? "QB hits (plays where he sacked or hit the QB)" : "QB hurries"}. A stop is a tackle that held the offense to an unsuccessful play (under 50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th); stop % is the share of his run tackles that were stops. Sack % is the share of his pressures that became sacks. Depth is the yards the runner had gained when he made the tackle (lower is better). EDGE marks linebackers who rush the passer most of the time.`;
 
   const agg = {};
   for (const g of q.list) {
@@ -6359,14 +6391,22 @@ function renderCfbDls() {
     for (const k of DL_SUM) a[k] += g[k];
     a.team = g.team;
   }
+  const isPos = pid => isLb ? q.players[pid]?.pos === "LB" : q.players[pid]?.pos !== "LB";
   const dls = Object.entries(agg)
-    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.gp >= 0.5 * (win[a.team]?.count || 0) && a.tkl + a.press >= 1.5 * (win[a.team]?.count || 0))
+    .filter(([pid, a]) => isPos(pid) && d.conferences[d.teams[a.team]?.conf] && a.gp >= 0.5 * (win[a.team]?.count || 0)
+      && (isLb ? a.tkl >= 3 * (win[a.team]?.count || 0) : a.tkl + a.press >= 1.5 * (win[a.team]?.count || 0)))
     .map(([pid, a]) => ({
       id: pid, ...a, sacks: Math.round(a.sacks * 10) / 10, pressPg: a.press / a.gp,
       stopPct: a.runTkl >= 8 ? a.runStop / a.runTkl * 100 : null, depth: a.runTkl >= 8 ? a.runYds / a.runTkl : null,
       sackPct: a.press >= 8 ? Math.min(100, a.sacks / a.press * 100) : null,
+      // coverage and tackling (NFL charting)
+      cvTgt: FB === "nfl" ? a.cvTgt : null,
+      cvCmpPct: a.cvTgt >= 20 ? a.cvCmp / a.cvTgt * 100 : null, cvYpt: a.cvTgt >= 20 ? a.cvYds / a.cvTgt : null,
+      cvRtg: a.cvTgt >= 20 ? passerRating(a.cvCmp, a.cvTgt, a.cvYds, a.cvTd, a.cvInt) : null,
+      missPct: a.mTkl + a.pfrTkl >= 20 ? a.mTkl / (a.mTkl + a.pfrTkl) * 100 : null,
+      blitz: FB === "nfl" ? a.blitz : null,
     }));
-  for (const st of DL_STATS) {
+  for (const st of isLb ? LB_STATS : DL_STATS) {
     const vals = dls.map(x => x[st.key]).filter(v => v != null);
     for (const x of dls) if (x[st.key] != null) x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length;
   }
@@ -6376,14 +6416,14 @@ function renderCfbDls() {
   const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
-  const stats = DL_STATS.filter(st => st.g === cfbd.group).map(dlLabel);
-  if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl" }[cfbd.group]; cfbd.dir = "best"; }
+  const stats = isLb ? LB_STATS.filter(st => st.g === grp) : DL_STATS.filter(st => st.g === grp).map(dlLabel);
+  if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl", lbrun: "runStop", cov: "cvRtg", range: "missPct" }[grp]; cfbd.dir = "best"; }
   let list = (cfbq.conf === "all" ? dls : dls.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbd.sort;
   list.sort((a, b) => ((cfbd.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
   const arrow = key => cfbd.sort === key ? (cfbd.dir === "best" ? "▲" : "▼") : "";
-  document.getElementById("cfbp-box").dataset.group = "dl-" + cfbd.group;
+  document.getElementById("cfbp-box").dataset.group = "dl-" + grp;
   document.getElementById("cfbp-head").innerHTML = `<th><span class="th-plain">Defender</span></th><th><span class="th-plain">GP</span></th>` +
     stats.map(st => `<th class="${cfbd.sort === st.key ? "on" : ""}"><button type="button" data-rsort="${st.key}">${st.short ? `<span class="lf">${st.label}</span><span class="ls">${st.short}</span>` : st.label} <span class="arrow">${arrow(st.key)}</span></button><small>${st.hint}</small></th>`).join("");
   const band = Math.max(5, Math.round(n * 0.2));
@@ -6396,9 +6436,9 @@ function renderCfbDls() {
       const cls = rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : "";
       return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span><span class="pp ${cls}">${rr ? ordinal(rr) : "&nbsp;"}</span></td>`;
     }).join("");
-    return `<tr data-kind="dl" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(p.pos || "DL")}</span></div></div></button></td>
+    return `<tr data-kind="dl" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(isLb ? (x.snaps ? `${x.snaps} snaps` : "LB") : p.pos || "DL")}</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
-  }).join("") || `<tr><td colspan="7" class="ploading">No qualified defensive linemen.</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="ploading">No qualified ${isLb ? "linebackers" : "defensive linemen"}.</td></tr>`;
 }
 
 function renderCfbDl() {
@@ -6449,13 +6489,28 @@ function renderCfbDl() {
         ${fact("Height / weight", esc([bio.height, bio.weight].filter(Boolean).join(", ")))}
         ${fact("Hometown", esc(bio.birthPlace || ""))}${fact("College", esc(bio.college || ""))}${fact("Draft", esc(bio.draft || ""))}
         ${games.length ? fact("This season", `${sum("tkl")} tkl · ${sacks} sacks · ${sum("tfl")} TFL`) : ""}
-        ${games.length ? fact("Pressures · stops", `${sum("press")} · ${sum("runStop") + sum("passStop")}`) : ""}
+        ${games.length && pos !== "LB" ? fact("Pressures · stops", `${sum("press")} · ${sum("runStop") + sum("passStop")}`) : ""}
+        ${games.length && pos === "LB" ? fact("Stops · TFL", `${sum("runStop") + sum("passStop")} · ${sum("tfl")}`) : ""}
+        ${pos === "LB" && sum("cvTgt") ? fact("Coverage", `${sum("cvCmp")}/${sum("cvTgt")} · ${sum("cvYds")} yds · ${passerRating(sum("cvCmp"), sum("cvTgt"), sum("cvYds"), sum("cvTd"), sum("cvInt")).toFixed(1)} rtg`) : ""}
+        ${pos === "LB" && sum("mTkl") + sum("pfrTkl") ? fact("Missed tackles", `${sum("mTkl")} (${(sum("mTkl") / (sum("mTkl") + sum("pfrTkl")) * 100).toFixed(1)}%)`) : ""}
       </dl>
     </div>`;
   head.querySelector(".pp-photo img").addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
 
   document.getElementById("cq-log-title").textContent = `${d.season} box scores`;
   const sk = v => String(Math.round(v * 10) / 10);
+  const lbLog = pos === "LB" && FB === "nfl";
+  if (lbLog) {
+    // Linebackers: tackling and coverage by game
+    document.getElementById("cq-log-note").textContent = "STOP is tackles that held the offense to an unsuccessful play. TGT and CMP are throws at him in coverage and completions allowed, YDS the yards allowed, and MISS missed tackles (Pro Football Reference charting).";
+    document.getElementById("cq-log").innerHTML = games.length ? `<table class="box qblog">
+    <thead><tr><th>Game</th><th>TKL</th><th>STOP</th><th>TFL</th><th>CMP/<wbr>TGT</th><th>YDS</th><th>PD</th><th>MISS</th></tr></thead>
+    <tbody>${[...games].reverse().map(g => `<tr>
+        <td><div class="qgame"><span class="wk">${g.day ? shortDay(g.day) : "Week " + (g.week + 1)}</span><span>${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="result ${g.m.pf > g.m.pa ? "w" : "l"}">${g.m.pf > g.m.pa ? "W" : "L"}</span></span></div></td>
+        <td class="pts">${g.tkl}</td><td>${g.runStop + g.passStop}</td><td>${g.tfl}</td><td>${g.cvTgt ? `${g.cvCmp}/${g.cvTgt}` : "—"}</td><td>${g.cvTgt ? g.cvYds : "—"}</td><td>${g.pd}</td><td>${g.mTkl ?? 0}</td></tr>`).join("")}
+    <tr class="totals"><td>Season</td><td>${sum("tkl")}</td><td>${sum("runStop") + sum("passStop")}</td><td>${sum("tfl")}</td><td>${sum("cvCmp")}/${sum("cvTgt")}</td><td>${sum("cvYds")}</td><td>${sum("pd")}</td><td>${sum("mTkl")}</td></tr>
+    </tbody></table>` : `<div class="gd-msg">No games this season.</div>`;
+  } else
   document.getElementById("cq-log").innerHTML = games.length ? `<table class="box qblog">
     <thead><tr><th>Game</th><th>Result</th><th>TKL</th><th>SACK</th><th>TFL</th><th>PRESS</th><th>STOP</th><th>PD</th></tr></thead>
     <tbody>${[...games].reverse().map(g => {
@@ -6477,6 +6532,25 @@ function renderCfbDl() {
     return { ...s, tname: known ? known.name : titleSlug(s.teamSlug) };
   });
   const tot = k => rows.reduce((a, s) => a + (s[k] || 0), 0);
+  if (lbLog && rows.some(s => s.cvTgt != null)) {
+    // Linebackers: coverage and tackling by season (Pro Football Reference charting, 2018 on); this season's from the games above
+    const cur = rows.find(s => s.season === thisYear);
+    if (cur) Object.assign(cur, { cvTgt: sum("cvTgt"), cvCmp: sum("cvCmp"), cvYds: sum("cvYds"), cvTd: sum("cvTd"), cvInt: sum("cvInt"), mTkl: sum("mTkl"), pfrTkl: sum("pfrTkl") });
+    const rtg = s => s.cvTgt ? passerRating(s.cvCmp, s.cvTgt, s.cvYds, s.cvTd || 0, s.cvInt || 0).toFixed(1) : "—";
+    const miss = s => (s.mTkl || 0) + (s.pfrTkl || 0) ? ((s.mTkl || 0) / ((s.mTkl || 0) + (s.pfrTkl || 0)) * 100).toFixed(1) + "%" : "—";
+    const has = rows.filter(s => s.cvTgt != null);
+    const T = k => has.reduce((a, s) => a + (s[k] || 0), 0);
+    const car = { cvTgt: T("cvTgt"), cvCmp: T("cvCmp"), cvYds: T("cvYds"), cvTd: T("cvTd"), cvInt: T("cvInt"), mTkl: T("mTkl"), pfrTkl: T("pfrTkl") };
+    document.getElementById("cq-career-note").textContent = "Season lines from ESPN (tackles include special teams). Coverage (targets, completions and yards allowed, passer rating on throws at him) and missed tackles are Pro Football Reference's charting, from 2018 on.";
+    document.getElementById("cq-career").innerHTML = `<table class="box qblog">
+    <thead><tr><th>Season</th><th>TKL</th><th>SACK</th><th>INT</th><th>CMP/<wbr>TGT</th><th>RTG</th><th>MISS %</th></tr></thead>
+    <tbody>${rows.map(s => `<tr>
+      <td><div class="qgame"><span class="wk">${esc(s.season)}${gpOf(s) ? `<span class="gp-in"> · ${gpOf(s)} GP</span>` : ""}</span><span class="cq-team">${s.teamId ? cfbLogo({ id: s.teamId }).replace(/width="34" height="34"/g, 'width="16" height="16"') : ""}${esc(s.tname)}</span></div></td>
+      <td class="pts">${s.tkl ?? 0}</td><td>${sk(s.sacks || 0)}</td><td>${s.int ?? 0}</td><td>${s.cvTgt != null ? `${s.cvCmp}/${s.cvTgt}` : "—"}</td><td>${s.cvTgt != null ? rtg(s) : "—"}</td><td>${s.cvTgt != null ? miss(s) : "—"}</td></tr>`).join("")}
+    <tr class="totals"><td>Career${rows.some(gpOf) ? `<span class="gp-in"> · ${rows.reduce((a, x) => a + (gpOf(x) || 0), 0)} GP</span>` : ""}</td><td>${tot("tkl")}</td><td>${sk(tot("sacks"))}</td><td>${tot("int")}</td><td>${car.cvCmp}/${car.cvTgt}</td><td>${rtg(car)}</td><td>${miss(car)}</td></tr>
+    </tbody></table>`;
+    return;
+  }
   document.getElementById("cq-career").innerHTML = rows.length ? `<table class="box qblog">
     <thead><tr><th>Season</th><th class="gpc">GP</th><th>TKL</th><th>SOLO</th><th>SACK</th><th>FF</th><th>PD</th><th>INT</th></tr></thead>
     <tbody>${rows.map(s => `<tr>
@@ -6500,8 +6574,9 @@ document.getElementById("cfbp-pos").addEventListener("change", e => {
   if (sideOf(cfbpos.pos) === "off") { cfbpos.lastOff = cfbpos.pos; save("st.cfbPosOff", cfbpos.pos); }
   render();
 });
-const skillState = () => cfbpos.pos === "RB" ? cfbr : cfbpos.pos === "DL" ? cfbd : cfbw;
+const skillState = () => cfbpos.pos === "RB" ? cfbr : cfbpos.pos === "DL" || cfbpos.pos === "LB" ? cfbd : cfbw;
 document.getElementById("cfbp-group").addEventListener("change", e => {
+  if (cfbpos.pos === "LB") { cfbd.lbGroup = e.target.value; save("st.cfbLbGroup", e.target.value); render(); return; }
   skillState().group = e.target.value;
   save(cfbpos.pos === "RB" ? "st.cfbRbGroup" : cfbpos.pos === "DL" ? "st.cfbDlGroup" : "st.cfbWrGroup", e.target.value);
   render();
