@@ -1624,6 +1624,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <div class="cfb">
       <div class="cfb-controls">
         <div class="seg cfbp-side" id="cfbp-side" role="group" aria-label="Side of the ball"><button type="button" data-side="off">Offense</button><button type="button" data-side="def">Defense</button></div>
+        <div class="seg" id="cfbp-rook" role="group" aria-label="Which players" hidden><button type="button" data-rook="all">All players</button><button type="button" data-rook="rook">Rookies</button></div>
         <label class="cfb-filter" for="cfbp-pos">
           <span>Position</span>
           <select id="cfbp-pos"></select>
@@ -3941,7 +3942,9 @@ function renderCfbPlayers() {
     a.team = g.team; // most recent team
   }
   const qbs = Object.entries(agg)
-    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att >= 15 * (teamWindow[a.team]?.count || 0) && a.att > 0)
+    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att > 0 && (a.att >= 15 * (teamWindow[a.team]?.count || 0)
+      // NFL rookies: 15 attempts per game he played (30+ in all), so a rookie who took over midseason shows up
+      || (FB === "nfl" && rook.only && rook.ids?.has(String(pid)) && a.att >= 30 && a.att >= 15 * (a.gp || a.games || 1))))
     .map(([pid, a]) => ({
       id: pid, ...a,
       ypg: a.yds / a.gp,
@@ -3960,7 +3963,7 @@ function renderCfbPlayers() {
   const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
-  let list = cfbq.conf === "all" ? qbs : qbs.filter(x => d.teams[x.team]?.conf === cfbq.conf);
+  let list = (cfbq.conf === "all" ? qbs : qbs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbq.sort;
   list.sort((a, b) => ((cfbq.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -4247,7 +4250,7 @@ function renderCfbRbs() {
   sel.value = cfbq.conf;
   const stats = RB_STATS.filter(st => st.g === cfbr.group);
   if (!stats.some(st => st.key === cfbr.sort)) { cfbr.sort = { rush: "ypg", scrim: "scrPg", role: "share", eff: "epa", recv: "recYds" }[cfbr.group] || stats[0].key; cfbr.dir = "best"; }
-  let list = cfbq.conf === "all" ? rbs : rbs.filter(x => d.teams[x.team]?.conf === cfbq.conf);
+  let list = (cfbq.conf === "all" ? rbs : rbs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbr.sort;
   list.sort((a, b) => ((cfbr.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -4479,7 +4482,7 @@ function renderCfbWrs() {
   sel.value = cfbq.conf;
   const stats = WR_STATS.filter(st => st.g === cfbw.group);
   if (!stats.some(st => st.key === cfbw.sort)) { cfbw.sort = { recv: "ypg", role: "tgtShare", eff: "epa" }[cfbw.group]; cfbw.dir = "best"; }
-  let list = cfbq.conf === "all" ? wrs : wrs.filter(x => d.teams[x.team]?.conf === cfbq.conf);
+  let list = (cfbq.conf === "all" ? wrs : wrs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbw.sort;
   list.sort((a, b) => ((cfbw.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -6375,7 +6378,7 @@ function renderCfbDls() {
   sel.value = cfbq.conf;
   const stats = DL_STATS.filter(st => st.g === cfbd.group).map(dlLabel);
   if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl" }[cfbd.group]; cfbd.dir = "best"; }
-  let list = cfbq.conf === "all" ? dls : dls.filter(x => d.teams[x.team]?.conf === cfbq.conf);
+  let list = (cfbq.conf === "all" ? dls : dls.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
   const k = cfbd.sort;
   list.sort((a, b) => ((cfbd.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -6525,6 +6528,31 @@ document.getElementById("cfbp-rows").addEventListener("error", e => {
 }, true);
 
 // The "Stats from" bar is shared by Team stats and Matchups.
+/* NFL Players: All players or this season's rookies (data/nfl/rookies.json from the daily update).
+   Ranks stay among all qualified players; Rookies just narrows the list. */
+const rook = { only: load("st.nflRookies", false) === true, ids: null, loading: false };
+function loadRookies() {
+  if (rook.ids || rook.loading) return;
+  rook.loading = true;
+  fetch("data/nfl/rookies.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : { ids: [] }).catch(() => ({ ids: [] }))
+    .then(j => { rook.ids = new Set(j.ids || []); }).finally(() => { rook.loading = false; if (state.view === "cfbplayers") render(); });
+}
+const rookOk = x => FB !== "nfl" || !rook.only || !!rook.ids?.has(String(x.id));
+function syncRookBar() {
+  const bar = document.getElementById("cfbp-rook");
+  bar.hidden = FB !== "nfl";
+  if (bar.hidden) return;
+  if (rook.only) loadRookies();
+  bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.rook === "rook") === rook.only)));
+}
+document.getElementById("cfbp-rook").addEventListener("click", e => {
+  const b = e.target.closest("button[data-rook]");
+  if (!b) return;
+  rook.only = b.dataset.rook === "rook";
+  save("st.nflRookies", rook.only);
+  render();
+});
+
 function syncCfbStatBar() {
   document.querySelectorAll(".cfb-span button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.cspan) === cfb.span)));
   const x = document.getElementById("cfb-x");
@@ -6644,7 +6672,7 @@ function render() {
   else if (state.view === "player") renderPlayerPage();
   else if (state.view === "cfb") renderCfb();
   else if (state.view === "cfbteams") renderCfbTeams();
-  else if (state.view === "cfbplayers") renderCfbPlayers();
+  else if (state.view === "cfbplayers") { syncRookBar(); renderCfbPlayers(); }
   else if (state.view === "cfbqb") renderCfbQb();
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();

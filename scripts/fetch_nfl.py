@@ -627,16 +627,21 @@ def main():
     # Players
     players_path = DIR / "nflverse_players.json"
     plist = load(players_path, {})
-    if not plist.get("fetched") or (date.today() - date.fromisoformat(plist["fetched"])).days > 6:
+    stale = not plist.get("fetched") or (date.today() - date.fromisoformat(plist["fetched"])).days > 6
+    if stale or any("rookie_season" not in p for p in plist.get("players", [])[:5]):
         try:
             rows = read_csv(f"{NFLVERSE}/players/players.csv")
             plist = {"fetched": date.today().isoformat(),
-                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position")}
+                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position", "rookie_season")}
                                  for p in rows if p.get("gsis_id") and (p.get("last_season") or "0") >= str(FIRST_PAST_SEASON)]}
             players_path.write_text(json.dumps(plist, separators=(",", ":")))
         except Exception as exc:
             print(f"  players: {exc}", file=sys.stderr)
     ids = Ids(plist.get("players", []))
+    # This season's rookies (the Players page's Rookies switch), by the ids player pages use: ESPN's, else nflverse's
+    rookies = sorted({p.get("espn_id") or p["gsis_id"] for p in plist.get("players", []) if p.get("rookie_season") == str(year)})
+    (DIR / "rookies.json").write_text(json.dumps({"season": year, "ids": rookies}, separators=(",", ":")))
+    print(f"Saved {len(rookies)} rookies")
     meta = {(r[0], r[3]): (r[1], r[4], r[5]) for r in results}
     qbs, rbs, wrs = player_games(plays_by_game, ids, meta, teams_by_abbr)
     for name, d in (("qbs", qbs), ("rbs", rbs), ("wrs", wrs)):
