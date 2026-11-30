@@ -78,6 +78,10 @@ def pro_bowlers(text):
                         continue
                     if [name, team] not in picked:
                         picked.append([name, team])
+    # 2014-2016 "unconferenced" games list rosters with a template: {{NFLplayer|9| Drew Brees |([[New Orleans Saints]])}}
+    for name, team in re.findall(r"\{\{NFLplayer\|[^|{}]*\|\s*([^|{}]+?)\s*\|\s*\(\s*\[\[([^\]|]+)", text or ""):
+        if any(n in team for n in NICKNAMES) and [name.strip(), team.strip()] not in picked:
+            picked.append([name.strip(), team.strip()])
     return picked
 
 
