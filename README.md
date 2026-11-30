@@ -175,6 +175,15 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 Coverage, missed tackles, blitzes and defensive snaps come from Pro Football Reference's charting, which nflverse republishes (`pfr_advstats`, `snap_counts`). Rates need 20+ targets or 20+ tackle attempts. A linebacker's page adds a game log (tackles, stops, TFL, completions/targets and yards allowed, PD, missed tackles) and career coverage and missed tackles back to 2018. College covers run defense and tackling only; there's no public coverage charting for college.
 
+## Cornerbacks and safeties
+
+**Defense → Cornerbacks / Safeties** on the Players page:
+- **Coverage** (NFL): targets, **targets per 100 snaps** (a low rate can mean quarterbacks avoid him), completion % and yards per target allowed, and **passer rating allowed**.
+- **Ball skills**: passes defensed, interceptions, **forced incompletion %** (passes defensed per target, NFL), touchdowns allowed and **aDOT** (how deep the throws at him were) (NFL).
+- **Tackling & penalties**: tackles, stops, missed tackle %, and **coverage penalties** (accepted pass interference, defensive holding and illegal contact) with the yards they gave up (NFL).
+
+Positions come from the weekly snap counts (CB or S; nflverse often just says DB). Coverage, depth, missed tackles and snaps are Pro Football Reference's charting; penalties come from play-by-play (most are "no play" snaps). Rates need 20+ targets or 20+ tackle attempts. Player pages add a coverage game log (completions/targets, yards, TDs, PD, INT, flags) and career coverage back to 2018. College covers ball skills and tackling only.
+
 ## Accolades
 
 Every player page (NBA, college basketball, NFL and college football) has an **Accolades** box next to the photo (beside it on phones, a third column on wider screens), loaded from ESPN's awards data in the browser: each award with how many times and which seasons, biggest first (MVPs, Finals/Super Bowl MVP and the Heisman, then player/rookie of the year awards, first teams, the rest). NFL and NBA players also list their college awards (Heisman, Davey O'Brien and so on). ESPN's NBA list is thorough (MVP, All-NBA, All-Defensive, All-Rookie, Finals and NBA Cup honors); its NFL list covers the league's major awards (MVP, Super Bowl MVP, Offensive/Defensive Player and Rookie of the Year, Comeback Player) but not Pro Bowls or All-Pro teams; college lists the national awards.
