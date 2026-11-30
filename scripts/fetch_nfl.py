@@ -336,23 +336,32 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
 
 
 def past_epa(ids, cache_path, current_year):
-    """{season: {player id: [EPA per dropback, EPA per designed run, EPA per target]}} for past seasons.
+    """{season: {player id: [EPA per dropback, EPA per designed run, EPA per target, CPOE, CPOE attempts]}} for past seasons.
+
+    CPOE (completion % over expected) uses nflverse's expected completion (cp) on each pass attempt, like this season's.
 
     Each season's play-by-play (about 15 MB) is downloaded once; garbage time is excluded like this season's."""
     cache = load(cache_path, {})
     for season in range(FIRST_PAST_SEASON, int(current_year)):
-        if str(season) in cache:
+        # seasons saved before CPOE was added are worked out again
+        if str(season) in cache and all(len(v) >= 5 for v in cache[str(season)].values()):
             continue
         try:
             rows = read_csv(f"{NFLVERSE}/pbp/play_by_play_{season}.csv.gz")
         except Exception as exc:
             print(f"  past play-by-play {season}: {exc}", file=sys.stderr)
             continue
-        acc = {}
+        acc, cp = {}, {}
         for p in scrimmage_plays(rows):
             if p.get("season_type") != "REG" or is_garbage(p):
                 continue
             e = num(p["epa"])
+            g = p.get("passer_id")
+            if flag(p.get("pass_attempt")) and not flag(p.get("sack")) and g not in ("", "NA", None) and p.get("cp") not in ("", "NA", None):
+                c = cp.setdefault(ids.get(g)["id"], [0, 0.0, 0.0])  # attempts, completions, expected completions
+                c[0] += 1
+                c[1] += flag(p.get("complete_pass"))
+                c[2] += num(p.get("cp"))
             for col, slot, ok in (("passer_id", 0, flag(p.get("qb_dropback"))),
                                   ("rusher_player_id", 1, flag(p.get("rush"))),
                                   ("receiver_player_id", 2, p.get("play_type") == "pass" and not flag(p.get("sack")))):
@@ -363,7 +372,9 @@ def past_epa(ids, cache_path, current_year):
                     a[slot * 2 + 1] += 1
         cache[str(season)] = {pid: [round(a[0] / a[1], 3) if a[1] >= 20 else None,
                                     round(a[2] / a[3], 3) if a[3] >= 20 else None,
-                                    round(a[4] / a[5], 3) if a[5] >= 10 else None] for pid, a in acc.items()}
+                                    round(a[4] / a[5], 3) if a[5] >= 10 else None,
+                                    round((cp[pid][1] - cp[pid][2]) / cp[pid][0] * 100, 2) if cp.get(pid, [0])[0] >= 20 else None,
+                                    cp.get(pid, [0])[0]] for pid, a in acc.items()}
         print(f"Past EPA {season}: {len(cache[str(season)])} players")
         cache_path.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
     return cache
@@ -447,8 +458,13 @@ def build_careers(kind, past, extra_bio, year):
             continue
         out[pid] = {k: p.get(k) for k in ("name", "height", "weight", "birthPlace", "jersey", "position",
                                           "college", "draft", "age", "experience")}
-        out[pid]["seasons"] = [dict(s, epa=None if cfg["epa"] is None else (past.get(s["season"], {}).get(pid) or [None] * 3)[cfg["epa"]])
-                               for s in p["seasons"] if s["season"] != str(year)] + \
+        def past_row(s):
+            v = past.get(s["season"], {}).get(pid) or [None] * 5
+            row = dict(s, epa=None if cfg["epa"] is None else v[cfg["epa"]])
+            if kind == "qb" and len(v) >= 5:
+                row.update(cpoe=v[3], cpAtt=v[4])  # completion % over expected, and the throws it covers
+            return row
+        out[pid]["seasons"] = [past_row(s) for s in p["seasons"] if s["season"] != str(year)] + \
                               [dict(s, epa=None) for s in p["seasons"] if s["season"] == str(year)]
         out[pid]["seasons"].sort(key=lambda s: (s["season"], s["teamSlug"]))
     (DIR / f"{kind}careers.json").write_text(json.dumps(out, separators=(",", ":"), sort_keys=True))

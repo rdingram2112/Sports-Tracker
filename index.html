@@ -3439,7 +3439,7 @@ function switchLeague(lg) {
   for (const id of ["cfb-filter", "cfb-week", "cfbt-conf", "cfbp-conf", "cfblive-filter"]) document.getElementById(id).innerHTML = "";
   ctShowAll.clear();
 }
-const NFL_CAREER_NOTE = "Season lines from ESPN, for every team he played for. EPA for past seasons is computed from nflverse play-by-play the same way as this season's (garbage time, when the offense's win probability is under 5% or over 95%, excluded).";
+const NFL_CAREER_NOTE = "Season lines from ESPN, for every team he played for. EPA for past seasons is computed from nflverse play-by-play the same way as this season's (garbage time, when the offense's win probability is under 5% or over 95%, excluded). CPOE (completion % over expected, from nflverse's expected-completion model, garbage time excluded) is worked out the same way for every season; the career figure weights each season by its throws.";
 const newCfb = () => ({
   data: null, loading: false, error: false,
   week: null,                                   // index into data.weeks; null = current week
@@ -4061,22 +4061,28 @@ function renderCfbQb() {
     const known = Object.entries(d.teams).find(([tid]) => tid === s.teamId);
     const tname = known ? known[1].name : titleSlug(s.teamSlug);
     const epa = s.season === thisYear ? seasonEpa : s.epa;
-    return { ...s, tname, epa };
+    // CPOE: this season's from the box scores above; past NFL seasons from nflverse play-by-play
+    const cpoe = s.season === thisYear ? seasonCpoe : s.cpoe ?? null;
+    const cpAtt = s.season === thisYear ? sum("cpAtt") : s.cpAtt || 0;
+    return { ...s, tname, epa, cpoe, cpAtt };
   });
+  const showCpoe = FB === "nfl";
+  const cpW = rows.filter(s => s.cpoe != null && s.cpAtt);
+  const careerCpoe = cpW.length ? cpW.reduce((a, s) => a + s.cpoe * s.cpAtt, 0) / cpW.reduce((a, s) => a + s.cpAtt, 0) : null;
   const tot = k => rows.reduce((a, s) => a + (s[k] || 0), 0);
   const epaW = rows.filter(s => s.epa != null);
   const careerEpa = epaW.length ? epaW.reduce((a, s) => a + s.epa * ((s.att || 0) + (s.sacks || 0)), 0) / epaW.reduce((a, s) => a + (s.att || 0) + (s.sacks || 0), 0) : null;
   const pct = (c, a) => a ? (c / a * 100).toFixed(1) + "%" : "—";
   const hasRtg = rows.some(s => s.rtg);
   document.getElementById("cq-career").innerHTML = rows.length ? `<table class="box qblog">
-    <thead><tr><th>Season</th><th class="gpc">GP</th><th>CMP/<wbr>ATT</th><th class="pc2">CMP%</th><th>YDS</th><th>TD-<wbr>INT</th>${hasRtg ? `<th class="rtg">RTG</th>` : ""}<th>EPA/<wbr>DB</th><th>RUSH</th></tr></thead>
+    <thead><tr><th>Season</th><th class="gpc">GP</th><th>CMP/<wbr>ATT</th><th class="pc2">CMP%</th><th>YDS</th><th>TD-<wbr>INT</th>${hasRtg ? `<th class="rtg">RTG</th>` : ""}<th>EPA/<wbr>DB</th>${showCpoe ? "<th>CPOE</th>" : ""}<th>RUSH</th></tr></thead>
     <tbody>${rows.map(s => `<tr>
       <td><div class="qgame"><span class="wk">${esc(s.season)}${gpOf(s) ? `<span class="gp-in"> · ${gpOf(s)} GP</span>` : ""}</span><span class="cq-team">${s.teamId ? cfbLogo({ id: s.teamId }).replace(/width="34" height="34"/g, 'width="16" height="16"') : ""}${esc(s.tname)}</span></div></td><td class="gpc">${gpOf(s) ?? "—"}</td>
       <td>${s.cmp ?? 0}/${s.att ?? 0}</td><td class="pc2">${pct(s.cmp, s.att)}</td><td class="pts">${(s.yds ?? 0).toLocaleString()}</td><td>${s.td ?? 0}-${s.int ?? 0}</td>
-      ${hasRtg ? `<td class="rtg">${s.rtg ? s.rtg.toFixed(1) : "—"}</td>` : ""}<td>${s.epa == null ? "—" : signed(s.epa, 2)}</td>
+      ${hasRtg ? `<td class="rtg">${s.rtg ? s.rtg.toFixed(1) : "—"}</td>` : ""}<td>${s.epa == null ? "—" : signed(s.epa, 2)}</td>${showCpoe ? `<td>${s.cpoe == null ? "—" : signed(s.cpoe, 1) + "%"}</td>` : ""}
       <td>${rushCell(s.car ?? 0, s.ryds ?? 0, s.rtd ?? 0)}</td></tr>`).join("")}
     <tr class="totals"><td>Career${rows.some(gpOf) ? `<span class="gp-in"> · ${rows.reduce((a, x) => a + (gpOf(x) || 0), 0)} GP</span>` : ""}</td><td class="gpc">${rows.some(gpOf) ? rows.reduce((a, x) => a + (gpOf(x) || 0), 0) : "—"}</td><td>${tot("cmp")}/${tot("att")}</td><td class="pc2">${pct(tot("cmp"), tot("att"))}</td><td>${tot("yds").toLocaleString()}</td><td>${tot("td")}-${tot("int")}</td>
-      ${hasRtg ? `<td class="rtg">—</td>` : ""}<td>${careerEpa == null ? "—" : signed(careerEpa, 2)}</td><td>${rushCell(tot("car"), tot("ryds"), tot("rtd"))}</td></tr>
+      ${hasRtg ? `<td class="rtg">—</td>` : ""}<td>${careerEpa == null ? "—" : signed(careerEpa, 2)}</td>${showCpoe ? `<td>${careerCpoe == null ? "—" : signed(careerCpoe, 1) + "%"}</td>` : ""}<td>${rushCell(tot("car"), tot("ryds"), tot("rtd"))}</td></tr>
     </tbody></table>` : `<div class="gd-msg">No career stats found.</div>`;
 }
 
