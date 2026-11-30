@@ -27,10 +27,15 @@ DEF_COLS = ["gameId", "week", "player", "team", "opp", "confGame", "tkl", "solo"
             "tfl", "ff", "pd", "int", "runTkl", "runStop", "runYds", "passTkl", "passStop",
             # NFL only, from Pro Football Reference's charting (nflverse): defensive snaps, coverage when he was the
             # target defender (targets, completions, yards, TDs, interceptions), blitzes, missed and charted tackles
-            "snaps", "cvTgt", "cvCmp", "cvYds", "cvTd", "cvInt", "blitz", "mTkl", "pfrTkl"]
+            "snaps", "cvTgt", "cvCmp", "cvYds", "cvTd", "cvInt", "blitz", "mTkl", "pfrTkl",
+            # coverage depth (target depth × targets, to average later) and yards after catch allowed; coverage
+            # penalties (pass interference, defensive holding, illegal contact) and their yards, from play-by-play
+            "cvAdotSum", "cvYac", "pen", "penYds"]
 STAT_KEYS = DEF_COLS[6:]
 DL_POSITIONS = {"DE", "DT", "NT", "DL"}
 LB_POSITIONS = {"LB", "OLB", "ILB", "MLB", "EDGE"}
+CB_POSITIONS = {"CB", "DB"}
+S_POSITIONS = {"S", "FS", "SS", "SAF"}
 EDGE_PRESS_PER_GAME = 0.8
 EDGE_PRESS_PER_TACKLE = 0.3  # off-ball linebackers blitz too, but make far more tackles than pressures
 
@@ -56,6 +61,10 @@ def _rows(stats, meta, players, position_of, with_lb=False):
             label = "EDGE"
         elif pos in LB_POSITIONS and with_lb:
             label = "LB"  # off-ball linebackers
+        elif pos in CB_POSITIONS and with_lb:
+            label = "CB"
+        elif pos in S_POSITIONS and with_lb:
+            label = "S"
         else:
             continue
         if (gid, team) not in meta:
@@ -71,8 +80,9 @@ def _rows(stats, meta, players, position_of, with_lb=False):
 
 # ---------- NFL ----------
 
-def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, extra=None):
-    """extra: {(gid, player id): {snaps, cvTgt, ...}} from Pro Football Reference's charting, merged into each game."""
+def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, extra=None, pos_of=None):
+    """extra: {(gid, player id): {snaps, cvTgt, ...}} from Pro Football Reference's charting, merged into each game.
+    pos_of: {player id: position} from the weekly snap counts, which say CB or S where nflverse often just says DB."""
     def pid_list(p, cols):
         return [p[c] for c in cols if p.get(c) not in ("", "NA", None)]
 
@@ -131,17 +141,20 @@ def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, e
     for (gid, pid, team), v in stats.items():
         for k, x in (extra or {}).get((gid, pid), {}).items():
             v[k] = x
-    return _rows(stats, meta, names, lambda pid: pos.get(pid, ""), with_lb=True)
+    return _rows(stats, meta, names, lambda pid: (pos_of or {}).get(pid) or pos.get(pid, ""), with_lb=True)
 
 
-def nfl_charting(year, read_csv, base, gid_map, id_of_pfr):
-    """{(gid, player id): {...}} from nflverse's copies of Pro Football Reference's weekly defense charting and snap counts."""
+def nfl_charting(year, read_csv, base, gid_map, id_of_pfr, positions=None):
+    """{(gid, player id): {...}} from nflverse's copies of Pro Football Reference's weekly defense charting and snap counts.
+    Also fills positions {player id: position} from the snap counts (their latest game)."""
     out = {}
     try:
         for r in read_csv(f"{base}/snap_counts/snap_counts_{year}.csv"):
             gid, pid = gid_map.get(r.get("game_id")), id_of_pfr.get(r.get("pfr_player_id"))
             if gid and pid and r.get("game_type") == "REG":
                 out.setdefault((gid, pid), {})["snaps"] = int(float(r.get("defense_snaps") or 0))
+                if positions is not None and r.get("position"):
+                    positions[pid] = r["position"]
     except Exception as exc:
         print(f"  snap counts: {exc}", file=sys.stderr)
     cols = {"cvTgt": "def_targets", "cvCmp": "def_completions_allowed", "cvYds": "def_yards_allowed", "cvTd": "def_receiving_td_allowed",
@@ -157,9 +170,31 @@ def nfl_charting(year, read_csv, base, gid_map, id_of_pfr):
                     d[k] = int(float(r.get(c) or 0))
                 except ValueError:
                     d[k] = 0
+            try:
+                d["cvAdotSum"] = round(float(r.get("def_adot") or 0) * d.get("cvTgt", 0), 1)
+                d["cvYac"] = int(float(r.get("def_yards_after_catch") or 0))
+            except ValueError:
+                pass
     except Exception as exc:
         print(f"  defense charting: {exc}", file=sys.stderr)
     return out
+
+
+COVER_PENALTIES = ("Defensive Pass Interference", "Defensive Holding", "Illegal Contact")
+
+
+def nfl_penalties(pbp, gid_map, ids, extra, num):
+    """Adds pen and penYds (accepted coverage penalties) to extra {(gid, player id): {...}}, from every play
+    (most are 'no play' snaps, which the tackle tally skips)."""
+    for p in pbp:
+        if p.get("season_type") != "REG" or p.get("penalty") != "1" or p.get("penalty_type") not in COVER_PENALTIES:
+            continue
+        gid, who = gid_map.get(p.get("game_id")), p.get("penalty_player_id")
+        if not gid or who in ("", "NA", None):
+            continue
+        d = extra.setdefault((gid, ids.get(who)["id"]), {})
+        d["pen"] = d.get("pen", 0) + 1
+        d["penYds"] = d.get("penYds", 0) + int(num(p.get("penalty_yards")))
 
 
 def nfl_season_charting(read_csv, base, id_of_pfr):
@@ -172,7 +207,8 @@ def nfl_season_charting(read_csv, base, id_of_pfr):
             continue
         out.setdefault(pid, {})[str(r.get("season"))] = {
             "cvTgt": num(r.get("tgt")), "cvCmp": num(r.get("cmp")), "cvYds": num(r.get("yds")), "cvTd": num(r.get("td")),
-            "cvInt": num(r.get("int")), "mTkl": num(r.get("m_tkl")), "pfrTkl": num(r.get("comb")), "blitz": num(r.get("bltz"))}
+            "cvInt": num(r.get("int")), "mTkl": num(r.get("m_tkl")), "pfrTkl": num(r.get("comb")), "blitz": num(r.get("bltz")),
+            "cvYac": num(r.get("yac"))}
     return out
 
 

@@ -652,10 +652,12 @@ def main():
     import fb_def
     # Pro Football Reference ids -> ours, for its charting (coverage, missed tackles) and snap counts
     id_of_pfr = {p["pfr_id"]: (p.get("espn_id") or p["gsis_id"]) for p in plist.get("players", []) if p.get("pfr_id")}
-    charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr)
-    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting)
+    snap_pos = {}
+    charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr, snap_pos)
+    fb_def.nfl_penalties(pbp, gid_map, ids, charting, num)
+    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting, snap_pos)
     (DIR / "dls.json").write_text(json.dumps(dls, separators=(",", ":")))
-    print(f"Saved {len(dls['rows'])} defender-games for {len(dls['players'])} DL, edge rushers and linebackers")
+    print(f"Saved {len(dls['rows'])} defender-games for {len(dls['players'])} DL, edge rushers, linebackers and DBs")
     past = past_epa(ids, DIR / "pastepa.json", year)
     try:
         season_charting = fb_def.nfl_season_charting(read_csv, NFLVERSE, id_of_pfr)
