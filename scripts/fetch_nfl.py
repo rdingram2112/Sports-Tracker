@@ -336,7 +336,10 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
 
 
 def past_epa(ids, cache_path, current_year):
-    """{season: {player id: [EPA per dropback, EPA per designed run, EPA per target, CPOE, CPOE attempts]}} for past seasons.
+    """{season: {player id: [EPA per dropback, EPA per designed run, EPA per target, CPOE, CPOE attempts,
+    target share %, air-yards share %, WOPR, RACR]}} for past seasons.
+
+    Target and air-yards shares are of his team's in the games he was targeted in (so trades work), like this season's.
 
     CPOE (completion % over expected) uses nflverse's expected completion (cp) on each pass attempt, like this season's.
 
@@ -344,7 +347,7 @@ def past_epa(ids, cache_path, current_year):
     cache = load(cache_path, {})
     for season in range(FIRST_PAST_SEASON, int(current_year)):
         # seasons saved before CPOE was added are worked out again
-        if str(season) in cache and all(len(v) >= 5 for v in cache[str(season)].values()):
+        if str(season) in cache and all(len(v) >= 9 for v in cache[str(season)].values()):
             continue
         try:
             rows = read_csv(f"{NFLVERSE}/pbp/play_by_play_{season}.csv.gz")
@@ -352,8 +355,26 @@ def past_epa(ids, cache_path, current_year):
             print(f"  past play-by-play {season}: {exc}", file=sys.stderr)
             continue
         acc, cp = {}, {}
+        team_tg, team_ay, rec = {}, {}, {}   # (game, team) totals; (player) -> {game: [tgt, air, yds]} and team
         for p in scrimmage_plays(rows):
-            if p.get("season_type") != "REG" or is_garbage(p):
+            if p.get("season_type") != "REG":
+                continue
+            # Targets and air yards, every play (like this season's shares)
+            if p.get("play_type") == "pass" and not flag(p.get("sack")) and p.get("passer_player_id") not in ("", "NA"):
+                k = (p.get("game_id"), p.get("posteam"))
+                air = p.get("air_yards")
+                team_tg[k] = team_tg.get(k, 0) + 1
+                if air not in ("", "NA"):
+                    team_ay[k] = team_ay.get(k, 0) + num(air)
+                tid = p.get("receiver_player_id")
+                if tid not in ("", "NA", None):
+                    r = rec.setdefault(ids.get(tid)["id"], {}).setdefault(k, [0, 0, 0.0, 0.0])  # tgt, airN, air, yds
+                    r[0] += 1
+                    if air not in ("", "NA"):
+                        r[1] += 1
+                        r[2] += num(air)
+                    r[3] += num(p.get("receiving_yards"))
+            if is_garbage(p):
                 continue
             e = num(p["epa"])
             g = p.get("passer_id")
@@ -370,11 +391,30 @@ def past_epa(ids, cache_path, current_year):
                     a = acc.setdefault(ids.get(g)["id"], [0.0, 0, 0.0, 0, 0.0, 0])
                     a[slot * 2] += e
                     a[slot * 2 + 1] += 1
+        def share(pid):
+            """[target share %, air-yards share %, WOPR, RACR] for receivers with 20+ targets."""
+            games = rec.get(pid)
+            if not games:
+                return [None] * 4
+            tgt = sum(v[0] for v in games.values())
+            air_n = sum(v[1] for v in games.values())
+            air = sum(v[2] for v in games.values())
+            yds = sum(v[3] for v in games.values())
+            ttg = sum(team_tg.get(k, 0) for k in games)
+            tay = sum(team_ay.get(k, 0) for k in games)
+            if tgt < 20 or not ttg or tay <= 0 or air_n < tgt * 0.6:
+                return [None] * 4
+            ts, ays = tgt / ttg, max(0.0, air) / tay
+            racr = yds / (air / air_n * tgt) if air > 0 else None
+            return [round(ts * 100, 1), round(ays * 100, 1), round(1.5 * ts + 0.7 * ays, 3), round(racr, 3) if racr is not None else None]
+
+        for pid in rec:  # receivers with no dropbacks, runs or garbage-free targets still get shares
+            acc.setdefault(pid, [0.0, 0, 0.0, 0, 0.0, 0])
         cache[str(season)] = {pid: [round(a[0] / a[1], 3) if a[1] >= 20 else None,
                                     round(a[2] / a[3], 3) if a[3] >= 20 else None,
                                     round(a[4] / a[5], 3) if a[5] >= 10 else None,
                                     round((cp[pid][1] - cp[pid][2]) / cp[pid][0] * 100, 2) if cp.get(pid, [0])[0] >= 20 else None,
-                                    cp.get(pid, [0])[0]] for pid, a in acc.items()}
+                                    cp.get(pid, [0])[0]] + share(pid) for pid, a in acc.items()}
         print(f"Past EPA {season}: {len(cache[str(season)])} players")
         cache_path.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
     return cache
@@ -463,6 +503,8 @@ def build_careers(kind, past, extra_bio, year):
             row = dict(s, epa=None if cfg["epa"] is None else v[cfg["epa"]])
             if kind == "qb" and len(v) >= 5:
                 row.update(cpoe=v[3], cpAtt=v[4])  # completion % over expected, and the throws it covers
+            if kind == "wr" and len(v) >= 9:
+                row.update(tgtShare=v[5], airShare=v[6], wopr=v[7], racr=v[8])
             return row
         out[pid]["seasons"] = [past_row(s) for s in p["seasons"] if s["season"] != str(year)] + \
                               [dict(s, epa=None) for s in p["seasons"] if s["season"] == str(year)]

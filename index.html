@@ -354,6 +354,7 @@ tbody tr:hover td { background: var(--head-bg); }
   #cq-career .cp-col { display: none; }
   #cq-career .cp-under { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
 }
+.seg.wr-cview { margin-bottom: 8px; }
 .card-tv.none { color: var(--muted); font-weight: 500; }
 .card-tv span { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .card-time .mx-rk { font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -4576,12 +4577,30 @@ function renderCfbWr() {
   const gpOf = s => s.season === thisYear ? (games.filter(g => !s.teamId || g.team === s.teamId).length || s.gp) : s.gp;
   const rows = (bio.seasons || []).filter(s => s.rec || s.car).map(s => {
     const known = d.teams[s.teamId];
-    return { ...s, tname: known ? known.name : titleSlug(s.teamSlug), epa: s.season === thisYear ? epa : s.epa };
+    const cur = s.season === thisYear;
+    // Usage: this season's from the games above; past NFL seasons from nflverse play-by-play
+    const use = cur ? { tgt: sum("tgt") || s.tgt, tgtShare: sum("teamTgt") ? sum("tgt") / sum("teamTgt") * 100 : null,
+      airShare: okAir ? Math.max(0, sum("air")) / sum("teamAir") * 100 : null, wopr, racr } : {};
+    return { ...s, ...use, tname: known ? known.name : titleSlug(s.teamSlug), epa: cur ? epa : s.epa };
   });
   const tot = k => rows.reduce((a, s) => a + (s[k] || 0), 0);
   const ew = rows.filter(s => s.epa != null && s.rec);
   const careerEpa = ew.length ? ew.reduce((a, s) => a + s.epa * s.rec, 0) / ew.reduce((a, s) => a + s.rec, 0) : null;
-  document.getElementById("cq-career").innerHTML = rows.length ? `<table class="box qblog">
+  // Usage view: targets, target share, air-yards share, WOPR, RACR (career figures weighted by targets)
+  const wAvg = k => { const w = rows.filter(s => s[k] != null && s.tgt); const n = w.reduce((a, s) => a + s.tgt, 0); return n ? w.reduce((a, s) => a + s[k] * s.tgt, 0) / n : null; };
+  const f1 = v => v == null ? "—" : v.toFixed(1) + "%", f2 = v => v == null ? "—" : v.toFixed(2);
+  const seasonCell = s => `<td><div class="qgame"><span class="wk">${esc(s.season)}${gpOf(s) ? `<span class="gp-in"> · ${gpOf(s)} GP</span>` : ""}</span><span class="cq-team">${s.teamId ? cfbLogo({ id: s.teamId }).replace(/width="34" height="34"/g, 'width="16" height="16"') : ""}${esc(s.tname)}</span></div></td>`;
+  const careerGp = rows.some(gpOf) ? rows.reduce((a, x) => a + (gpOf(x) || 0), 0) : null;
+  const sw = `<div class="seg wr-cview" role="group" aria-label="Career view"><button type="button" data-wrcv="prod" aria-pressed="${wrCareerView !== "use"}">Production</button><button type="button" data-wrcv="use" aria-pressed="${wrCareerView === "use"}">Usage</button></div>`;
+  if (wrCareerView === "use" && rows.length) {
+    document.getElementById("cq-career").innerHTML = sw + `<table class="box qblog">
+    <thead><tr><th>Season</th><th class="gpc">GP</th><th>TGT</th><th>TGT %</th><th>AIR %</th><th>WOPR</th><th>RACR</th></tr></thead>
+    <tbody>${rows.map(s => `<tr>${seasonCell(s)}<td class="gpc">${gpOf(s) ?? "—"}</td><td>${s.tgt ?? "—"}</td><td>${f1(s.tgtShare)}</td><td>${f1(s.airShare)}</td><td class="pts">${f2(s.wopr)}</td><td>${f2(s.racr)}</td></tr>`).join("")}
+    <tr class="totals"><td>Career${careerGp ? `<span class="gp-in"> · ${careerGp} GP</span>` : ""}</td><td class="gpc">${careerGp ?? "—"}</td><td>${rows.every(s => s.tgt) ? tot("tgt") : "—"}</td><td>${f1(wAvg("tgtShare"))}</td><td>${f1(wAvg("airShare"))}</td><td>${f2(wAvg("wopr"))}</td><td>${f2(wAvg("racr"))}</td></tr>
+    </tbody></table><p class="pp-note">Usage: targets, his share of the team's targets and air yards in the games he played, WOPR (1.5 × target share + 0.7 × air-yards share) and RACR (receiving yards ÷ air yards). Career figures are weighted by targets. ${FB === "nfl" ? "Past seasons are worked out from nflverse play-by-play (seasons since 2016, 20+ targets)." : "College play-by-play for past seasons doesn't include air yards, so usage is this season only."}</p>`;
+    return;
+  }
+  document.getElementById("cq-career").innerHTML = rows.length ? sw + `<table class="box qblog">
     <thead><tr><th>Season</th><th class="gpc">GP</th><th>REC</th><th>YDS</th><th>AVG</th><th>TD</th><th>EPA</th><th>RUSH</th></tr></thead>
     <tbody>${rows.map(s => `<tr>
       <td><div class="qgame"><span class="wk">${esc(s.season)}${gpOf(s) ? `<span class="gp-in"> · ${gpOf(s)} GP</span>` : ""}</span><span class="cq-team">${s.teamId ? cfbLogo({ id: s.teamId }).replace(/width="34" height="34"/g, 'width="16" height="16"') : ""}${esc(s.tname)}</span></div></td><td class="gpc">${gpOf(s) ?? "—"}</td>
@@ -4591,6 +4610,15 @@ function renderCfbWr() {
       <td>${careerEpa == null ? "—" : signed(careerEpa, 2)}</td><td>${tot("car") ? `${tot("car")}/${String(tot("ryds")).replace("-", "−")}` : "—"}</td></tr>
     </tbody></table>` : `<div class="gd-msg">Career stats will appear after the next daily update.</div>`;
 }
+
+let wrCareerView = load("st.wrCareerView", "prod") === "use" ? "use" : "prod";
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-wrcv]");
+  if (!b) return;
+  wrCareerView = b.dataset.wrcv;
+  save("st.wrCareerView", wrCareerView);
+  render();
+});
 
 // ---- College football team pages (#cfbteam-<id>) ----
 const ctShowAll = new Set();
