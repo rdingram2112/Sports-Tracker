@@ -652,6 +652,12 @@ def main():
             build_careers(kind, past, None, year)
         except Exception as exc:
             print(f"  {kind} careers failed: {exc}", file=sys.stderr)
+    # Pro Bowl and AP All-Pro selections for player-page accolades (Wikipedia; past seasons read once)
+    try:
+        import nfl_honors
+        nfl_honors.build(DIR, year)
+    except Exception as exc:
+        print(f"  honors failed: {exc}", file=sys.stderr)
 
     for r in results:
         gid, me, opp = r[0], r[3], r[4]

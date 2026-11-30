@@ -6660,6 +6660,7 @@ function render() {
 /* ---------- accolades on player pages (ESPN's awards, straight from its data service) ---------- */
 const AWARD_LG = { nba: "basketball/leagues/nba", ncaab: "basketball/leagues/mens-college-basketball", nfl: "football/leagues/nfl", cfb: "football/leagues/college-football" };
 const awards = {};  // "lg|id" -> { loading } | { list: [{ name, year, college }] }
+let nflHonors = null;
 const coreGet = u => fetch(u.replace(/^http:/, "https:"), { cache: "force-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 async function awardList(base) {
   const j = await coreGet(base + "/awards?limit=100");
@@ -6673,6 +6674,11 @@ function loadAwards(lg, id) {
   const base = `https://sports.core.api.espn.com/v2/sports/${AWARD_LG[lg]}/athletes/${encodeURIComponent(id)}`;
   (async () => {
     const list = await awardList(base).catch(() => []);
+    // NFL: Pro Bowl and AP All-Pro selections (ESPN doesn't carry them), from the daily update's data/nfl/honors.json
+    if (lg === "nfl") {
+      nflHonors ||= fetch("data/nfl/honors.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      for (const [name, year] of (await nflHonors)[id] || []) list.push({ name, year: String(year) });
+    }
     // Pros: their college awards too (Heisman, Wooden…)
     if (lg === "nfl" || lg === "nba") {
       try {
@@ -6686,7 +6692,7 @@ function loadAwards(lg, id) {
 // Biggest awards first: MVPs, Heisman, player of the year, first teams…
 const awardWeight = n => /^(NFL )?MVP$|^Finals MVP|Super Bowl MVP|Heisman|Naismith|Wooden/i.test(n) ? 0
   : /Player of the Year|Rookie of the Year|Defensive Player|Most Improved|Sixth Man|Comeback|Clutch/i.test(n) ? 1
-  : /1st Team|First Team|All-American/i.test(n) ? 2 : /2nd Team|Second Team|Award|Trophy/i.test(n) ? 3 : 4;
+  : /1st Team|First[- ]Team|All-American/i.test(n) ? 2 : /2nd Team|Second[- ]Team|Pro Bowl|Award|Trophy/i.test(n) ? 3 : 4;
 function accoladesHtml(st) {
   if (!st || st.loading) return `<div class="pp-awards"><h3>Accolades</h3><div class="aw-none">Loading…</div></div>`;
   const groups = new Map();
