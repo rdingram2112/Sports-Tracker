@@ -489,7 +489,7 @@ def build_careers(kind, past, extra_bio, year, season_charting=None):
             "position": (a.get("position") or {}).get("abbreviation", ""),
             "college": (a.get("college") or {}).get("name", ""), "draft": a.get("displayDraft", ""),
             "age": a.get("age"), "experience": a.get("displayExperience", ""),
-            "seasons": sorted(seasons.values(), key=lambda s: (s["season"], s["teamSlug"])),
+            "seasons": sorted(seasons.values(), key=lambda s: s["season"]),  # within a season, ESPN's order (by date)
             "fetched": today.isoformat(),
         }
         time.sleep(0.1)
@@ -513,7 +513,15 @@ def build_careers(kind, past, extra_bio, year, season_charting=None):
             return row
         out[pid]["seasons"] = [past_row(s) for s in p["seasons"] if s["season"] != str(year)] + \
                               [dict(s, epa=None) for s in p["seasons"] if s["season"] == str(year)]
-        out[pid]["seasons"].sort(key=lambda s: (s["season"], s["teamSlug"]))
+        out[pid]["seasons"].sort(key=lambda s: s["season"])
+        if kind == "dl" and season_charting:
+            # charting is one line per season: a traded player's goes on his last team that season, not on each
+            ch_keys = {k for v in season_charting.get(pid, {}).values() for k in v}
+            rows = out[pid]["seasons"]
+            for i, r in enumerate(rows):
+                if any(o["season"] == r["season"] for o in rows[i + 1:]):
+                    for k in ch_keys:
+                        r.pop(k, None)
     (DIR / f"{kind}careers.json").write_text(json.dumps(out, separators=(",", ":"), sort_keys=True))
     print(f"Saved careers for {len(out)} {kind.upper()}s ({min(len(due), 300)} fetched this run)")
 
