@@ -364,9 +364,14 @@ tbody tr:hover td { background: var(--head-bg); }
 .dc { --dc-mid: color-mix(in srgb, var(--muted) 75%, var(--surface)); }
 .dc-h { margin: 6px 0 -2px; font: 700 12px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .dc-h:first-child { margin-top: 0; }
-.dc-row { display: grid; grid-template-columns: minmax(96px, 150px) 1fr auto; align-items: center; gap: 10px; }
-.dc-lbl b { display: block; font-size: 14px; }
-.dc-lbl small, .dc-val small { display: block; font-size: 11px; color: var(--muted); }
+.dc-row { display: grid; grid-template-columns: minmax(92px, 140px) 1fr auto; align-items: center; gap: 10px; }
+.dc-lbl { font-size: 14px; font-weight: 600; }
+.dc-val { display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+.dc-val small { min-width: 34px; text-align: right; }
+.dc-val b { min-width: 52px; text-align: right; }
+.dc { gap: 7px; }
+.seg.dc-span button { padding-inline: 10px; font-size: 13px; }
+.dc-val small { font-size: 11px; color: var(--muted); }
 .dc-bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
 .dc-bar i { display: block; height: 100%; border-radius: 5px; }
 .dc-val { text-align: right; min-width: 52px; }
@@ -3291,25 +3296,30 @@ function renderGameLog(id) {
 }
 
 // NBA player page: percentile card (Savant-style) for scoring, shooting, playmaking, rebounding and defense,
-// against every rotation player this season (10+ games, 10+ minutes a game)
+// against every rotation player over the chosen stretch (season: 10+ games; shorter: 2+ games; 10+ minutes a game)
 const PROFILE = [
-  ["Scoring", [["Points", "pts", v => v.toFixed(1), "per game"], ["True shooting", "ts", v => v.toFixed(1) + "%", "points per shot, with FTs"], ["eFG%", "efg", v => v.toFixed(1) + "%", "threes count 1.5"]]],
-  ["Shooting", [["3P%", "tp", v => v.toFixed(1) + "%", "1+ attempt a game"], ["3P rate", "tpr", v => v.toFixed(1) + "%", "of shots (style, not good or bad)", false, true], ["FT%", "ftp", v => v.toFixed(1) + "%", "1+ attempt a game"], ["FT rate", "ftr", v => v.toFixed(1) + "%", "FTA per FGA"]]],
-  ["Playmaking", [["Assists", "ast", v => v.toFixed(1), "per game"], ["Turnovers", "tov", v => v.toFixed(1), "per game (fewer is better)", true], ["AST/TO", "asto", v => v.toFixed(2), "ratio"]]],
-  ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1), "per game"], ["Off. rebounds", "oreb", v => v.toFixed(1), "per game"], ["Def. rebounds", "dreb", v => v.toFixed(1), "per game"]]],
-  ["Defense", [["D-RAPM", "drapm", v => signed(v, 1), "points per 100 saved, from lineups"], ["DBPM", "dbpm", v => signed(v, 1), "box-score estimate"], ["Steals", "stl", v => v.toFixed(1), "per game"], ["Blocks", "blk", v => v.toFixed(1), "per game"]]],
+  ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["eFG%", "efg", v => v.toFixed(1) + "%"]]],
+  ["Shooting", [["3P%", "tp", v => v.toFixed(1) + "%"], ["3P rate", "tpr", v => v.toFixed(1) + "%", false, true], ["FT%", "ftp", v => v.toFixed(1) + "%"], ["FT rate", "ftr", v => v.toFixed(1) + "%"]]],
+  ["Playmaking", [["Assists", "ast", v => v.toFixed(1)], ["Turnovers", "tov", v => v.toFixed(1), true], ["AST/TO", "asto", v => v.toFixed(2)]]],
+  ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1)], ["Off. rebounds", "oreb", v => v.toFixed(1)], ["Def. rebounds", "dreb", v => v.toFixed(1)]]],
+  ["Defense", [["D-RAPM", "drapm", v => signed(v, 1), false, false, true], ["DBPM", "dbpm", v => signed(v, 1), false, false, true], ["Steals", "stl", v => v.toFixed(1)], ["Blocks", "blk", v => v.toFixed(1)]]],
 ];
-let profilePool = { src: null, rows: null };
-function profileRows() {
-  if (profilePool.src === state.players && profilePool.def === bbDef.data) return profilePool.rows;
+const profileSpan = { days: [0, 7, 14, 30].includes(load("st.profileSpan", 0)) ? load("st.profileSpan", 0) : 0 };
+let profilePool = {};
+function profileRows(start) {
+  if (profilePool.src === state.players && profilePool.def === bbDef.data && profilePool.start === start) return profilePool.rows;
   const { byPlayer, col } = state.players;
+  const day = {};
+  if (start) for (const g of state.data.games) day[g.gameId] ||= etDay(g.date);
   const rows = {};
-  for (const [pid, lines] of Object.entries(byPlayer)) {
+  for (const [pid, all] of Object.entries(byPlayer)) {
+    const lines = start ? all.filter(r => day[r[col.gameId]] >= start) : all;
     const gp = lines.length;
+    if (!gp) continue;
     const s = k => lines.reduce((a, r) => a + (r[col[k]] || 0), 0);
     const t = Object.fromEntries(["min", "pts", "reb", "oreb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta"].map(k => [k, s(k)]));
     const pg = k => t[k] / gp;
-    const dv = bbDef.data?.players?.[pid];
+    const dv = start ? null : bbDef.data?.players?.[pid];
     rows[pid] = {
       gp, mpg: t.min / gp, pts: pg("pts"), reb: pg("reb"), oreb: pg("oreb"), dreb: (t.reb - t.oreb) / gp, ast: pg("ast"), stl: pg("stl"), blk: pg("blk"), tov: pg("tov"),
       ts: t.fga + t.fta ? t.pts / (2 * (t.fga + 0.44 * t.fta)) * 100 : null,
@@ -3319,26 +3329,41 @@ function profileRows() {
       asto: t.tov ? t.ast / t.tov : null, drapm: dv?.drapm ?? null, dbpm: dv?.dbpm ?? null,
     };
   }
-  profilePool = { src: state.players, def: bbDef.data, rows };
+  profilePool = { src: state.players, def: bbDef.data, start, rows };
   return rows;
 }
 function renderDefenseCard(id) {
   const el = document.getElementById("pp-def");
-  if (BB !== "nba" || !state.players) { el.hidden = true; return; }
-  const rows = profileRows();
+  if (BB !== "nba" || !state.players || !state.data?.games?.length) { el.hidden = true; return; }
+  const games = state.data.games;
+  const span = profileSpan.days;
+  const start = span ? shiftDay(etDay(games[games.length - 1].date), -(span - 1)) : null;
+  const rows = profileRows(start);
   const me = rows[id];
-  if (!me) { el.hidden = true; return; }
-  const pool = Object.values(rows).filter(r => r.gp >= 10 && r.mpg >= 10);
-  const pct = (key, lower) => me[key] == null ? null : pctOf2(pool.map(r => r[key]).filter(v => v != null), me[key], !lower);
+  const minGp = span ? 2 : 10;
+  const pool = Object.values(rows).filter(r => r.gp >= minGp && r.mpg >= 10);
+  const pct = (key, lower) => me?.[key] == null ? null : pctOf2(pool.map(r => r[key]).filter(v => v != null), me[key], !lower);
   const bar = (p, neutral) => `<div class="dc-bar">${p == null ? "" : `<i style="width:${Math.max(3, p)}%;background:${neutral ? "var(--dc-mid)" : p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--dc-mid)"}"></i>`}</div>`;
+  const seg = `<div class="seg dc-span" role="group" aria-label="Time span">${[[7, "Last week"], [14, "2 weeks"], [30, "Month"], [0, "Season"]].map(([d, l]) =>
+    `<button type="button" data-pspan2="${d}" aria-pressed="${d === span}">${l}</button>`).join("")}</div>`;
   el.hidden = false;
-  el.innerHTML = `<h2>Percentiles</h2>
-    <div class="dc">${PROFILE.map(([title, stats]) => `<h3 class="dc-h">${title}</h3>${stats.map(([label, key, fmtV, hint, lower, neutral]) => {
-      const v = me[key], p = pct(key, lower);
-      return `<div class="dc-row"><div class="dc-lbl"><b>${label}</b><small>${hint}</small></div>${bar(p, neutral)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
-    }).join("")}`).join("")}</div>
-    <p class="pp-note">This season, against the ${pool.length} NBA players with 10+ games and 10+ minutes a game (100th is best; for turnovers, fewer is better). Green is 80th and up, red 20th and below. ${me.gp < 10 || me.mpg < 10 ? "He's below that bar so far, so read these loosely. " : ""}D-RAPM credits each player for points allowed per 100 possessions while he's on the floor, accounting for the other nine players (needs ${bbDef.data?.minPoss || 300}+ defensive possessions); DBPM estimates the same from steals, blocks and defensive rebounds, scaled to his team's defense.</p>`;
+  el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>
+    ${!me ? `<div class="gd-msg">No games ${span ? "in this stretch" : "this season"}.</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
+      const shown = stats.filter(([, , , , , seasonOnly]) => !(seasonOnly && span));
+      return `<h3 class="dc-h">${title}</h3>${shown.map(([label, key, fmtV, lower, neutral]) => {
+        const v = me[key], p = pct(key, lower);
+        return `<div class="dc-row"><div class="dc-lbl">${label}</div>${bar(p, neutral)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
+      }).join("")}`;
+    }).join("")}</div>
+    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${pool.length} players with ${minGp}+ games and 10+ minutes a game. Turnovers: fewer is better; 3P rate is style, so it's gray.${span ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-pspan2]");
+  if (!b) return;
+  profileSpan.days = Number(b.dataset.pspan2);
+  save("st.profileSpan", profileSpan.days);
+  renderDefenseCard(state.playerId);
+});
 
 function renderCareer(seasons) {
   const box = document.getElementById("career-box");
