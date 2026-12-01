@@ -46,6 +46,10 @@ jobs:
         continue-on-error: true  # a bad NFL download shouldn't block the NBA and college updates
         run: python3 scripts/fetch_nfl.py
 
+      - name: Build the search list
+        continue-on-error: true
+        run: python3 scripts/build_search.py
+
       - name: Save changes
         run: |
           if git diff --quiet -- data/; then

@@ -1441,6 +1441,31 @@ tr.team-row.open > td, tr.prow.open > td { background: var(--row-hover); }
 /* Box score popup */
 dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
 .gd-close { border-radius: 999px; }
+/* Search */
+.search-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.search-btn:hover { color: var(--fg); }
+dialog#search-dialog { width: min(560px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 40px)); margin: 20px auto auto; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--fg); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); overflow: hidden; flex-direction: column; }
+dialog#search-dialog[open] { display: flex; }
+dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
+.sd-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.sd-bar input { flex: 1; min-width: 0; font: 500 17px var(--font-body); padding: 8px 4px; border: 0; outline: 0; background: transparent; color: var(--fg); }
+.sd-bar input::-webkit-search-cancel-button { display: none; }
+.sd-close { border: 0; background: none; color: var(--accent); font: 600 15px var(--font-body); padding: 8px 4px; cursor: pointer; }
+.sd-results { overflow-y: auto; padding: 6px; }
+.sd-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; color: var(--fg); text-decoration: none; }
+.sd-item:hover, .sd-item[aria-selected="true"] { background: var(--row-hover); }
+.sd-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--muted); font: 700 12px var(--font-body); overflow: hidden; }
+.sd-ic img { width: 30px; height: 30px; object-fit: contain; }
+.sd-ic.team { background: none; border-radius: 0; }
+.sd-t { min-width: 0; display: grid; gap: 1px; }
+.sd-n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-s { font-size: 13px; color: var(--muted); }
+.sd-lg { display: inline-block; font: 700 10px/1 var(--font-body); letter-spacing: 0.04em; padding: 3px 5px; border-radius: 4px; background: var(--surface-2); color: var(--muted); margin-right: 6px; vertical-align: 1px; }
+.sd-msg { padding: 18px 12px; color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) {
+  dialog#search-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .search-btn { width: 36px; height: 36px; }
+}
 </style>
 </head>
 <body>
@@ -1450,7 +1475,16 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <div class="sport-tabs" id="sport-tabs" role="group" aria-label="Sport">
       <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button><button type="button" data-sport="favs" class="fav-tab" aria-label="Favorites">★</button>
     </div>
+    <button type="button" class="search-btn" id="search-btn" aria-label="Search players and teams" title="Search (/)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div>
+  <dialog id="search-dialog" aria-label="Search">
+    <div class="sd-bar">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <input id="search-input" type="search" placeholder="Player or team" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-controls="search-results">
+      <button type="button" class="sd-close" id="search-close">Cancel</button>
+    </div>
+    <div class="sd-results" id="search-results" role="listbox"></div>
+  </dialog>
   <nav class="view-tabs" id="view-tabs" aria-label="Pages"></nav>
   <div class="topbar menus-offscreen">
     <label class="view-select" for="view">
@@ -7290,6 +7324,91 @@ document.getElementById("sport-tabs").addEventListener("click", e => {
   sel.dispatchEvent(new Event("change"));
 });
 document.getElementById("bb-filter").addEventListener("change", e => { state.bbFilter = e.target.value; save("st.cbbFilter", state.bbFilter); render(); });
+/* ---------- search: every team and player with a page, all leagues (data/search.json, loaded on first open) ---------- */
+const srch = { rows: null, loading: false, error: false, sel: 0, hits: [] };
+const SEARCH_LG = { nba: "NBA", ncaab: "NCAAB", nfl: "NFL", cfb: "CFB" };
+const normName = x => (x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function loadSearch() {
+  if (srch.rows || srch.loading) return;
+  srch.loading = true;
+  fetch("data/search.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    srch.rows = d.rows.map(([name, league, kind, id, team, extra, logo, gp]) => {
+      const n = normName(name);
+      return { name, league, kind, id: String(id), team, extra, logo, gp: gp || 0, n, words: n.split(" "),
+        alt: kind === "team" ? [normName(team), ...normName(extra).split(" ")].filter(Boolean) : [] };
+    });
+  }).catch(() => { srch.error = true; }).finally(() => { srch.loading = false; runSearch(); });
+}
+function searchHref(r) {
+  const bb = r.league === "nba" || r.league === "ncaab";
+  const pre = { nba: "", ncaab: "cbb", nfl: "nfl", cfb: "cfb" }[r.league];
+  if (r.kind === "team") return `#${pre}team-${encodeURIComponent(r.id)}`;
+  return bb ? `#${pre}player-${r.id}` : `#${pre}${r.kind}-${r.id}`;
+}
+const searchLogo = u => /^https:\/\/a\.espncdn\.com\/i\/teamlogos\//.test(u)
+  ? `https://a.espncdn.com/combiner/i?img=${encodeURIComponent(u.replace("https://a.espncdn.com", ""))}&w=64&h=64` : u;
+function runSearch() {
+  const box = document.getElementById("search-results");
+  const raw = document.getElementById("search-input").value;
+  const q = normName(raw);
+  srch.hits = [];
+  if (!q) { box.innerHTML = `<div class="sd-msg">Find any NBA, college basketball, NFL or college football player or team.</div>`; return; }
+  if (!srch.rows) { box.innerHTML = `<div class="sd-msg">${srch.error ? "Couldn't load the search list. Check your connection and try again." : "Loading…"}</div>`; return; }
+  const qt = q.split(" ");
+  const cur = document.querySelector("#sport-tabs button[aria-pressed='true']")?.dataset.sport;  // the league you're on ranks first among equals
+  const hits = [];
+  for (const r of srch.rows) {
+    let score;
+    if (r.n === q || (r.kind === "team" && r.alt[0] === q)) score = 0;          // exact name or team abbreviation
+    else if (qt.every(t => r.words.includes(t))) score = 1;                    // whole words: "thunder", "lebron"
+    else if (r.n.startsWith(q)) score = 2;
+    else if (qt.every(t => r.words.some(w => w.startsWith(t)))) score = 3;       // partial words: "shai gil"
+    else if (r.kind === "team" && qt.every(t => r.alt.some(w => w.startsWith(t)) || r.words.some(w => w.startsWith(t)))) score = 4;  // nickname
+    else continue;
+    // then teams (the league you're on first), then players: pros before college, then by games played
+    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur ? 0 : 1) : r.league === "nba" || r.league === "nfl" ? 2 : 3), r]);
+  }
+  hits.sort((a, b) => a[0] - b[0] || b[1].gp - a[1].gp || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
+  srch.hits = hits.slice(0, 40).map(h => h[1]);
+  srch.sel = 0;
+  const posName = { EDGE: "Edge", G: "Guard", F: "Forward", C: "Center" };
+  box.innerHTML = srch.hits.length ? srch.hits.map((r, i) => {
+    const ic = r.kind === "team" && r.logo
+      ? `<span class="sd-ic team"><img src="${esc(searchLogo(r.logo))}" alt="" loading="lazy" onerror="this.remove()"></span>`
+      : `<span class="sd-ic">${esc(r.kind === "team" ? (r.team || "").slice(0, 4) : initials(r.name))}</span>`;
+    const sub = r.kind === "team" ? "Team" : [r.team, posName[r.extra] || r.extra].filter(Boolean).join(" · ");
+    return `<a class="sd-item" role="option" href="${searchHref(r)}" aria-selected="${i === 0}">${ic}<span class="sd-t"><span class="sd-n">${esc(r.name)}</span><span class="sd-s"><span class="sd-lg">${SEARCH_LG[r.league]}</span>${esc(sub)}</span></span></a>`;
+  }).join("") : `<div class="sd-msg">No players or teams match “${esc(raw.trim())}”.</div>`;
+}
+function openSearch() {
+  const dlg = document.getElementById("search-dialog");
+  if (dlg.open) return;
+  const inp = document.getElementById("search-input");
+  inp.value = "";
+  dlg.showModal();
+  runSearch();
+  inp.focus();
+  loadSearch();
+}
+const closeSearch = () => { const dlg = document.getElementById("search-dialog"); if (dlg.open) dlg.close(); };
+document.getElementById("search-btn").addEventListener("click", openSearch);
+document.getElementById("search-close").addEventListener("click", closeSearch);
+document.getElementById("search-input").addEventListener("input", runSearch);
+document.getElementById("search-input").addEventListener("keydown", e => {
+  const items = [...document.querySelectorAll("#search-results .sd-item")];
+  if (e.key === "Enter") { e.preventDefault(); items[srch.sel]?.click(); return; }
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || !items.length) return;
+  e.preventDefault();
+  srch.sel = (srch.sel + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+  items.forEach((it, i) => it.setAttribute("aria-selected", String(i === srch.sel)));
+  items[srch.sel].scrollIntoView({ block: "nearest" });
+});
+document.getElementById("search-results").addEventListener("click", e => { if (e.target.closest(".sd-item")) closeSearch(); });
+document.getElementById("search-dialog").addEventListener("click", e => { if (e.target.id === "search-dialog") closeSearch(); });  // tap outside
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) { e.preventDefault(); openSearch(); }
+});
+
 window.addEventListener("hashchange", () => { const v = viewFromHash(); setView(v); });
 document.querySelector(".pspan").addEventListener("click", e => {
   const b = e.target.closest("button[data-pspan]");

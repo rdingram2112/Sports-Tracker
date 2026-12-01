@@ -2,6 +2,11 @@
 
 Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football** or **NFL**.
 
+
+## Search
+
+The magnifying glass at the top of every tab (or `/` on a keyboard) searches every NBA, college basketball, NFL and college football team and player that has a page, and opens it. Matching ignores accents and punctuation and works on any part of a name ("shai", "gilgeous", "okst", "cowboys"). Whole-word matches rank above partial ones, then teams (the league you're on first), then players (pros before college, then by games played). The list comes from `data/search.json`, built by `scripts/build_search.py` at the end of each data update, and is downloaded only the first time you open search.
+
 ## NBA trailing stats
 
 `index.html` shows every NBA team's stats over its last X games (5, 10, 15, the full season, or any number you type), each with the team's league rank for that window:

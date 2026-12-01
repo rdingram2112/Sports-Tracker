@@ -1,0 +1,88 @@
+"""Builds data/search.json: every team and player the site has a page for, for the header search.
+
+Rows are [name, league, kind, id, team, extra, logo, games]:
+  league  nba | ncaab | nfl | cfb
+  kind    team | player (basketball) | qb | rb | wr | dl (football page types)
+  id      what the page's link uses (team abbreviation or id, player id)
+  team    the player's team abbreviation (blank for teams)
+  extra   position for players; nickname / short name for teams (searched too)
+  logo    team logo URL (teams only)
+  games   games played this season (players), to rank well-known players first among equal matches
+Run after the league updates; it only reads files they wrote.
+"""
+import json
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+OUT = DATA / "search.json"
+
+
+def read(path):
+    p = DATA / path
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def basketball(league, rows):
+    games = read(f"{league}/games.json")
+    players = read(f"{league}/players.json")
+    if not games:
+        return
+    teams = games["teams"]
+    for abbr, t in teams.items():
+        if league == "ncaab" and not t.get("d1"):
+            continue
+        rows.append([t.get("name") or abbr, league, "team", abbr, abbr, t.get("short", ""), t.get("logo", ""), 0])
+    if players:
+        pi = players["cols"].index("player") if "player" in players["cols"] else None
+        gp = {}
+        for r in players["rows"] if pi is not None else []:
+            gp[str(r[pi])] = gp.get(str(r[pi]), 0) + 1
+        for pid, p in players["players"].items():
+            if league == "ncaab" and not teams.get(p.get("team"), {}).get("d1"):
+                continue
+            rows.append([p["name"], league, "player", pid, p.get("team", ""), p.get("pos", ""), "", gp.get(pid, 0)])
+
+
+def football(league, rows):
+    season = read(f"{league}/season.json")
+    if not season:
+        return
+    teams, confs = season["teams"], season.get("conferences", {})
+    for tid, t in teams.items():
+        if league == "cfb" and t.get("conf") not in confs:
+            continue  # FBS teams only: the ones with team pages
+        name = t.get("full") or (f'{t["name"]} {t["mascot"]}' if t.get("mascot") and t["mascot"] not in t["name"] else t["name"])
+        rows.append([name, league, "team", tid, t.get("abbr", ""), t.get("mascot", ""), t.get("logo", ""), 0])
+    # A player can be in more than one file (a receiver who also runs): use the one he has the most games in
+    best = {}
+    for kind, f in (("qb", "qbs"), ("rb", "rbs"), ("wr", "wrs"), ("dl", "dls")):
+        d = read(f"{league}/{f}.json")
+        if not d:
+            continue
+        pi = d["cols"].index("player")
+        games = {}
+        for r in d["rows"]:
+            games[str(r[pi])] = games.get(str(r[pi]), 0) + 1
+        for pid, p in d["players"].items():
+            if not pid.isdigit():
+                continue  # the page links need ESPN ids
+            n = games.get(pid, 0)
+            if n and (pid not in best or n > best[pid][0]):
+                pos = p.get("pos") or {"qb": "QB", "rb": "RB"}.get(kind, "")
+                best[pid] = (n, [p["name"], league, kind, pid, teams.get(str(p.get("team")), {}).get("abbr", ""), pos, "", n])
+    rows.extend(v[1] for v in best.values())
+
+
+def main():
+    rows = []
+    for lg in ("nba", "ncaab"):
+        basketball(lg, rows)
+    for lg in ("nfl", "cfb"):
+        football(lg, rows)
+    OUT.write_text(json.dumps({"cols": ["name", "league", "kind", "id", "team", "extra", "logo", "games"], "rows": rows},
+                              separators=(",", ":"), ensure_ascii=False))
+    print(f"search index: {len(rows)} entries, {OUT.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()
