@@ -1814,7 +1814,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <p>Click a team in Team stats to see each game in the selected window, most recent first.</p>
     <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, offensive rebounds, free throw attempts, FT%, steals and blocks, and lowest defensive rating and turnovers. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
     <p>Offensive and defensive ratings are points scored and allowed per 100 possessions; net rating is the difference. Possessions are estimated as FGA + 0.44 × FTA − OREB + TOV, averaged between the two teams, so values can differ slightly from NBA.com's.</p>
-    <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
+    <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. Blowouts are dampened: a game's margin counts up to 25 points per 100 possessions, so running up the score on a weak team doesn't inflate a rating. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
     <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB, FTA, TOV, STL and BLK are per-game averages. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
   </div>
 </div>
@@ -1955,8 +1955,10 @@ const possOf = g => g.fga + 0.44 * g.fta - g.oreb + g.tov;
    least squares over every game this season (with a light pull toward average so a team with a few
    games isn't extreme; non-Division I opponents are treated as one team). A game's adjusted rating takes
    the opponent and venue out: what the team would have done against an average Division I team on a
-   neutral floor. Returns { "gameId|team": { o, d } } plus the fitted home-court edge. */
+   neutral floor. Blowouts are dampened like KenPom and Torvik do: a game's margin counts up to 25 points
+   per 100 possessions, and anything past that is split back between the two teams. Returns { "gameId|team": { o, d } } plus the fitted home-court edge. */
 let adjCache = { games: null, out: null };
+const BLOWOUT_CAP = 25;  // points per 100 possessions
 function adjustedRatings(games) {
   if (adjCache.games === games) return adjCache.out;
   const byGame = {};
@@ -1967,9 +1969,12 @@ function adjustedRatings(games) {
     if (pair.length !== 2) continue;
     const p = (possOf(pair[0]) + possOf(pair[1])) / 2;
     if (!(p > 0)) continue;
-    for (const [me, op] of [[pair[0], pair[1]], [pair[1], pair[0]]]) {
+    const eff = pair.map(g => g.pts / p * 100);
+    const over = Math.abs(eff[0] - eff[1]) - BLOWOUT_CAP;
+    if (over > 0) { const hi = eff[0] > eff[1] ? 0 : 1; eff[hi] -= over / 2; eff[1 - hi] += over / 2; }
+    for (const [i, me, op] of [[0, pair[0], pair[1]], [1, pair[1], pair[0]]]) {
       const site = me.neutral ? 0 : me.home ? 1 : -1;
-      obs.push({ g: me, off: key(me.team), def: key(op.team), eff: me.pts / p * 100, w: p, site });
+      obs.push({ g: me, off: key(me.team), def: key(op.team), eff: eff[i], w: p, site });
     }
   }
   const W = obs.reduce((a, x) => a + x.w, 0) || 1;
