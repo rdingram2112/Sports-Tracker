@@ -192,6 +192,15 @@ Positions come from the weekly snap counts (CB or S; nflverse often just says DB
 
 Every player page (NBA, college basketball, NFL and college football) has an **Accolades** box next to the photo (beside it on phones, a third column on wider screens), loaded from ESPN's awards data in the browser: each award with how many times and which seasons, biggest first (MVPs, Finals/Super Bowl MVP and the Heisman, then player/rookie of the year awards, first teams, the rest). NFL and NBA players also list their college awards (Heisman, Davey O'Brien and so on). ESPN's NBA list is thorough (MVP, All-NBA, All-Defensive, All-Rookie, Finals and NBA Cup honors); its NFL list covers the league's major awards (MVP, Super Bowl MVP, Offensive/Defensive Player and Rookie of the Year, Comeback Player) but not Pro Bowls or All-Pro teams; college lists the national awards.
 
+## NBA defense: D-RAPM and DBPM
+
+The NBA Players page has a **Defense** group (steals, blocks, **D-RAPM**, **DBPM**), and player pages show D-RAPM and DBPM. Both are points per 100 possessions saved compared with an average defender, for the whole season (positive is good).
+
+- **D-RAPM** (defensive regularized adjusted plus-minus): `scripts/bb_lineups.py` rebuilds who was on the floor for every play from ESPN's play-by-play (substitutions name who came in and out; later periods' starters are whoever acts or is subbed out before being subbed in), splits each game into stints with each side's possessions and points, then fits a ridge regression over the season's stints that credits points allowed to the five defenders while accounting for all ten players. Stints are kept in `data/nba/stints/YYYY-MM.json`; results in `data/nba/defense.json`. Needs 300+ defensive possessions.
+- **DBPM** (box-score estimate): steals, blocks and defensive rebounds per 100 possessions on the floor, weighted by a fit to this season's D-RAPM, then shifted so each team's players (by minutes) add up to how many points per 100 that team's defense saves against league average.
+
+One season of plus-minus is noisy, so read D-RAPM alongside DBPM and the eye test. College basketball's Defense group shows steals and blocks for now.
+
 ## Team schedules
 
 On every team page (all four sports), the result or start time in the schedule is a button: a finished or live game opens the game popup (box score, plays, win probability), and an upcoming game opens its matchup card (records, TV, line and both teams' stats).
