@@ -4310,9 +4310,11 @@ const fbSg = (v, d) => { const m = 10 ** d, r = Math.round(v * m) / m; return (r
 const fbPg = k => r => r.gp ? r[k] / r.gp : null;
 const FB_PROFILE = {
   QB: [
-    ["Passing", [["Yards / game", r => r.ypg, fbF1], ["Completion %", r => r.att ? r.comp / r.att * 100 : null, fbPc], ["Yards / attempt", r => r.att ? r.yds / r.att : null, fbF1],
+    ["Passing", [["Passing yards", r => r.yds, v => v.toLocaleString()], ["Passing TD", r => r.td, String], ["Interceptions", r => r.int, String, true],
+      ["Yards / game", r => r.ypg, fbF1], ["Completion %", r => r.att ? r.comp / r.att * 100 : null, fbPc], ["Yards / attempt", r => r.att ? r.yds / r.att : null, fbF1],
       ["TD / game", fbPg("td"), fbF1], ["INT rate", r => r.att ? r.int / r.att * 100 : null, fbPc, true]]],
     ["Efficiency", [["EPA / dropback", r => r.epa, v => fbSg(v, 2)], ["CPOE", r => r.cpoe, v => fbSg(v, 1) + "%"]]],
+    ["Rushing", [["Rushing yards", r => r.ryds, v => v.toLocaleString()], ["Rushing TD", r => r.rtd, String], ["Rush yards / game", fbPg("ryds"), fbF1]]],
   ],
   RB: [
     ["Rushing", [["Yards / game", r => r.ypg, fbF1], ["Yards / carry", r => r.ypc, fbF1], ["Carry share", r => r.share, fbPc], ["Rush TD / game", fbPg("rtd"), fbF2]]],
@@ -4402,9 +4404,9 @@ function qbPool() {
     const w = teamWindow[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
     if (cfb.confOnly && !g.confGame) continue;
-    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0 });
+    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0, car: 0, ryds: 0, rtd: 0 });
     a.gp++;
-    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp"]) a[k] += g[k];
+    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd"]) a[k] += g[k] || 0;
     a.team = g.team; // most recent team
   }
   const qbs = Object.entries(agg)

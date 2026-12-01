@@ -170,7 +170,7 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 On the NFL and college football Players tables, the bar under each stat is a **percentile** among qualified players at that position (100th is the best; 90th beats 90% of them; ties count half), so higher is always better whichever way the stat runs — fewer interceptions, a lower passer rating allowed. Green is 80th and up, red 20th and below; the number shows on hover or long-press.
 
-Football player pages have a **Percentiles** card for the player's position over his team's last 3 games, last 5 or the season, compared with the same qualified players as the Players tables: QB (passing, efficiency), RB (rushing, efficiency, receiving), WR/TE (volume, role, efficiency; aDOT is gray because depth is style), DL (pass rush, run defense, overall), LB (run defense, coverage, range) and CB/S (coverage, ball skills, tackling). Counting stats are per game. College leaves out the NFL-only charting stats, and rates with a minimum sample drop out over short stretches.
+Football player pages have a **Percentiles** card for the player's position over his team's last 3 games, last 5 or the season, compared with the same qualified players as the Players tables: QB (passing with yards, TD and interceptions totals as well as per-game and rate stats, efficiency, rushing yards and TD), RB (rushing, efficiency, receiving), WR/TE (volume, role, efficiency; aDOT is gray because depth is style), DL (pass rush, run defense, overall), LB (run defense, coverage, range) and CB/S (coverage, ball skills, tackling). Counting stats are per game. College leaves out the NFL-only charting stats, and rates with a minimum sample drop out over short stretches.
 
 ## Linebackers
 
