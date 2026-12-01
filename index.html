@@ -137,7 +137,8 @@ body {
   /* Players on phones: one stat group at a time */
   #players-box[data-group="basic"] [data-g]:not([data-g="basic"]),
   #players-box[data-group="eff"] [data-g]:not([data-g="eff"]),
-  #players-box[data-group="hustle"] [data-g]:not([data-g="hustle"]) { display: none; }
+  #players-box[data-group="hustle"] [data-g]:not([data-g="hustle"]),
+  #players-box[data-group="def"] [data-g]:not([data-g="def"]) { display: none; }
   #players-box th small { display: none; }
   #players-box th { white-space: normal; vertical-align: bottom; }
   #players-box th button { font-size: 13px; letter-spacing: 0.03em; line-height: 1.1; text-align: right; justify-content: flex-end; }
@@ -1524,6 +1525,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
         <button type="button" data-pgroup="basic">Basics</button>
         <button type="button" data-pgroup="eff">Efficiency</button>
         <button type="button" data-pgroup="hustle">Hustle</button>
+        <button type="button" data-pgroup="def">Defense</button>
       </div>
       <div class="table-box" id="players-box">
         <table class="ptable">
@@ -1897,10 +1899,22 @@ const PSTATS = [
   { key: "reb", g: "basic", label: "REB" },
   { key: "oreb", g: "hustle", label: "OREB" },
   { key: "ast", g: "basic", label: "AST" },
-  { key: "stl", g: "hustle", label: "STL" },
-  { key: "blk", g: "hustle", label: "BLK" },
   { key: "tov", g: "hustle", label: "TOV" },
+  { key: "stl", g: "def", label: "STL" },
+  { key: "blk", g: "def", label: "BLK" },
+  // season-long, from who was on the floor (NBA): points per 100 possessions saved vs an average defender
+  { key: "drapm", g: "def", label: "D-RAPM", season: true, signed: true },
+  { key: "dbpm", g: "def", label: "DBPM", season: true, signed: true },
 ];
+// D-RAPM / DBPM for the NBA (data/nba/defense.json from the daily update)
+const bbDef = { data: null, loading: false };
+function loadBbDefense() {
+  if (BB !== "nba" || bbDef.data || bbDef.loading) return;
+  bbDef.loading = true;
+  fetch("data/nba/defense.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : { players: {} }).catch(() => ({ players: {} }))
+    .then(d => { bbDef.data = d; }).finally(() => { bbDef.loading = false; if (["players", "player"].includes(state.view)) render(); });
+}
+const pstatsShown = () => PSTATS.filter(s => !s.season || BB === "nba");
 const PLAYER_LIMIT = 50;
 // Box-score columns added up across a player's games (percentages are worked out from these).
 const PSUM = ["min", "pts", "reb", "oreb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta"];
@@ -2321,6 +2335,7 @@ function playerLeaders() {
       vals[st.key] = st.calc(tot);
       vals.low[st.key] = tot[st.volume[0]] / gp < st.volume[1];
     }
+    if (BB === "nba") { const dv = bbDef.data?.players?.[pid]; vals.drapm = dv?.drapm ?? null; vals.dbpm = dv?.dbpm ?? null; }
     list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, ...vals });
   }
   const k = state.psort;
@@ -2329,7 +2344,8 @@ function playerLeaders() {
     if (k === "name") return a.name.localeCompare(b.name) * sign;
     // For eFG%, players taking fewer than 5 shots a game go after everyone else.
     if (a.low?.[k] !== undefined && a.low[k] !== b.low[k]) return a.low[k] ? 1 : -1;
-    return ((a[k] ?? -1) - (b[k] ?? -1)) * sign || b.pts - a.pts || a.name.localeCompare(b.name);
+    if ((a[k] == null) !== (b[k] == null)) return a[k] == null ? 1 : -1;  // no value: last either way
+    return ((a[k] ?? 0) - (b[k] ?? 0)) * sign || b.pts - a.pts || a.name.localeCompare(b.name);
   });
   list.forEach((r, i) => { r.rank = i + 1; });
   addPercentiles(list);
@@ -2376,6 +2392,7 @@ function renderPlayers() {
   document.getElementById("players-box").dataset.group = state.pgroup;
   document.querySelectorAll(".pgroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pgroup === state.pgroup)));
 
+  loadBbDefense();
   if (!state.players) {
     loadPlayers();
     body.innerHTML = `<tr><td colspan="10" class="ploading">${state.playersError ? `Couldn't load the player data file (data/${BBL().dir}/players.json).` : "Loading players…"}</td></tr>`;
@@ -2396,7 +2413,7 @@ function renderPlayers() {
   head.innerHTML =
     `<th><button type="button" data-psort="name">Player <span class="arrow">${arrow("name")}</span></button></th>` +
     `<th class="${state.psort === "gp" ? "on" : ""}"><button type="button" data-psort="gp">GP <span class="arrow">${arrow("gp")}</span></button><small>games</small></th>` +
-    PSTATS.map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.pct ? "shooting" : per ? "per game" : "total"}</small></th>`).join("");
+    pstatsShown().map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.season ? "season" : s.pct ? "shooting" : per ? "per game" : "total"}</small></th>`).join("");
 
   const q = state.pq.trim().toLowerCase();
   let shown = q
@@ -2405,14 +2422,14 @@ function renderPlayers() {
   const total = shown.length;
   if (!state.pall && !q) shown = shown.slice(0, PLAYER_LIMIT);
 
-  const showStat = (s, v) => v == null ? "—" : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : per ? v.toFixed(1) : String(v);
-  const cols = 2 + PSTATS.length;
+  const showStat = (s, v) => v == null ? "—" : s.signed ? signed(v, 1) : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : per ? v.toFixed(1) : String(v);
+  const cols = 2 + pstatsShown().length;
   body.innerHTML = shown.length ? shown.map(r => {
     const open = false;
     const row = `<tr class="prow${open ? " open" : ""}" data-pid="${r.id}">
       <td><button type="button" class="pbtn" aria-label="${r.name}: open player page"><div class="player"><span class="prank">${r.rank}</span>${headshot(r.id, r.name)}<div class="pwho"><span class="pname">${r.name}</span><span class="pteam">${logo(r.team)}${r.team}${r.pos ? ` · ${r.pos}` : ""}</span></div></div></button></td>
       <td class="${state.psort === "gp" ? "on" : "dim"}">${r.gp}</td>
-      ${PSTATS.map(s => {
+      ${pstatsShown().map(s => {
         const pc = r.pctl?.[s.key];
         const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : "";
         return `<td data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><span class="pv">${showStat(s, r[s.key])}</span><span class="pp${tone}">${pc == null ? "&nbsp;" : ordinal(pc)}</span></td>`;
@@ -3154,6 +3171,7 @@ function ageFrom(dob) {
 
 function renderPlayerPage() {
   const id = state.playerId;
+  loadBbDefense();
   const head = document.getElementById("pp-head");
   if (!pp.careers || !pp.bios || !pp.shots || (BB === "ncaab" && pp.team !== state.players?.info?.[id]?.team)) {
     loadPlayerPageData();
@@ -3183,6 +3201,7 @@ function renderPlayerPage() {
         ${BB === "nba" ? fact("College", bio.college || (bio.birthPlace ? `None (from ${bio.birthPlace})` : "")) : fact("Class", bio.class)}
         ${BB === "nba" ? fact("Draft", bio.draft || "Undrafted") : fact("Hometown", bio.birthPlace)}
         ${fact(BBL().seasons, seasons.length ? `${seasons.length} (since ${seasons[0].season})` : "")}
+        ${BB === "nba" && bbDef.data?.players?.[id]?.drapm != null ? fact("Defense: D-RAPM · DBPM", `${signed(bbDef.data.players[id].drapm, 1)} · ${bbDef.data.players[id].dbpm == null ? "—" : signed(bbDef.data.players[id].dbpm, 1)}`) : ""}
       </dl>
     </div>`;
   head.querySelector(".pp-photo img").addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
@@ -3254,7 +3273,8 @@ function renderCareer(seasons) {
   const box = document.getElementById("career-box");
   // The game log has two groups (box score, shooting); the career table three
   const logMode = ppMode === "log";
-  const grp = logMode && state.pgroup === "hustle" ? "basic" : state.pgroup;
+  const pg = state.pgroup === "def" ? "hustle" : state.pgroup;  // career table: steals and blocks sit with Hustle
+  const grp = logMode && pg === "hustle" ? "basic" : pg;
   box.dataset.group = grp;
   box.classList.toggle("gl", logMode);
   document.querySelectorAll(".cgroup button").forEach(b => {
@@ -6229,7 +6249,7 @@ function renderBbTeam() {
       for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : gp ? (per ? tot[st.key] / gp : tot[st.key]) : null;
       return v;
     }).filter(p => p.gp);
-    const btStats = BT_COLS.map(k => PSTATS.find(st => st.key === k));
+    const btStats = BT_COLS.map(k => PSTATS.find(st => st.key === k)).map(st => st.g === "def" ? { ...st, g: "hustle" } : st);
     const k = btp.sort, sign = btp.dir === "asc" ? 1 : -1;
     list.sort((a, b) => k === "name" ? a.name.localeCompare(b.name) * sign : ((a[k] ?? -1) - (b[k] ?? -1)) * sign || b.min - a.min);
     const arrow = key => btp.sort === key ? (btp.dir === "desc" ? " ▼" : " ▲") : "";
@@ -7097,7 +7117,7 @@ document.getElementById("days").addEventListener("click", e => {
 
 state.n = load("st.n", 10);
 state.tgroup = ["ratings", "shooting", "hustle"].includes(load("st.tgroup", "ratings")) ? load("st.tgroup", "ratings") : "ratings";
-state.pgroup = ["basic", "eff", "hustle"].includes(load("st.pgroup", "basic")) ? load("st.pgroup", "basic") : "basic";
+state.pgroup = ["basic", "eff", "hustle", "def"].includes(load("st.pgroup", "basic")) ? load("st.pgroup", "basic") : "basic";
 document.querySelector(".pgroup").addEventListener("click", e => {
   const b = e.target.closest("button[data-pgroup]");
   if (!b) return;

@@ -272,6 +272,78 @@ def main():
     if LEAGUE == "ncaab":
         write_season_teams(players, season_year)
     write_careers(players, season_year)
+    if LEAGUE == "nba":
+        try:
+            write_defense(games, player_rows, players)
+        except Exception as exc:
+            import traceback
+            traceback.print_exc()
+            print(f"  defense: {exc}", file=sys.stderr)
+
+
+def write_defense(games, player_rows, players, max_fetch=400):
+    """D-RAPM and DBPM (data/nba/defense.json) from who was on the floor in every game (bb_lineups.py).
+    Each game's stints are kept in data/nba/stints/YYYY-MM.json; games without them are fetched (up to max_fetch a run)."""
+    import bb_lineups
+    sdir = OUT.parent / "stints"
+    sdir.mkdir(exist_ok=True)
+    month_of = {g["gameId"]: datetime.fromisoformat(g["date"].replace("Z", "+00:00")).astimezone(EASTERN).strftime("%Y-%m") for g in games}
+    cache = {}
+    for f in sdir.glob("*.json"):
+        cache[f.stem] = json.loads(f.read_text())
+    have = {gid for m in cache.values() for gid in m}
+    todo = [gid for gid in dict.fromkeys(g["gameId"] for g in games) if gid not in have][:max_fetch]
+    changed = set()
+    for gid in todo:
+        try:
+            rows = bb_lineups.stints(get_json(f"{BASE}/summary?event={gid}"))
+        except Exception as exc:
+            print(f"  stints {gid}: {exc}", file=sys.stderr)
+            continue
+        cache.setdefault(month_of[gid], {})[gid] = rows or []  # [] = couldn't rebuild the lineups; not tried again
+        changed.add(month_of[gid])
+        time.sleep(0.15)
+    for m in changed:
+        (sdir / f"{m}.json").write_text(json.dumps(cache[m], separators=(",", ":"), sort_keys=True))
+    rows = [r for m in cache.values() for g in m.values() for r in g]
+    ok = sum(1 for m in cache.values() for g in m.values() if g)
+    print(f"Stints: {len(rows)} from {ok} games ({len(todo)} fetched this run)")
+    if not rows:
+        return
+    drapm = bb_lineups.rapm(rows)
+    # box-score inputs for DBPM: season totals per player, his team (latest), minutes
+    col = {k: i for i, k in enumerate(PLAYER_COLS)}
+    box, minutes, team_of = {}, {}, {}
+    for r in player_rows:
+        pid = r[col["player"]]
+        b = box.setdefault(pid, {"stl": 0, "blk": 0, "dreb": 0})
+        b["stl"] += r[col["stl"]]; b["blk"] += r[col["blk"]]; b["dreb"] += r[col["reb"]] - r[col["oreb"]]
+        minutes[pid] = minutes.get(pid, 0) + r[col["min"]]
+        team_of[pid] = r[col["team"]]
+    # each team's defensive rating (points allowed per 100 possessions) and the league's
+    by_game = {}
+    for g in games:
+        by_game.setdefault(g["gameId"], []).append(g)
+    poss = lambda g: g["fga"] + 0.44 * g["fta"] - g["oreb"] + g["tov"]
+    allowed, tposs = {}, {}
+    for pair in by_game.values():
+        if len(pair) != 2:
+            continue
+        for me, op in ((pair[0], pair[1]), (pair[1], pair[0])):
+            p = (poss(me) + poss(op)) / 2
+            allowed[me["team"]] = allowed.get(me["team"], 0) + op["pts"]
+            tposs[me["team"]] = tposs.get(me["team"], 0) + p
+    team_drtg = {t: allowed[t] / tposs[t] * 100 for t in allowed if tposs[t]}
+    lg = sum(allowed.values()) / sum(tposs.values()) * 100
+    dposs = {pid: v[1] for pid, v in drapm.items()}
+    res = bb_lineups.dbpm({p: v[0] for p, v in drapm.items()}, box, team_of, minutes, team_drtg, lg, dposs)
+    db, beta = res if res else ({}, [])
+    out = {pid: {"drapm": v[0] if v[1] >= bb_lineups.MIN_POSS else None, "dbpm": db.get(pid), "dposs": v[1]}
+           for pid, v in drapm.items() if v[1] >= 50}
+    (OUT.parent / "defense.json").write_text(json.dumps({"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+                                                         "minPoss": bb_lineups.MIN_POSS, "dbpmWeights": beta, "players": out},
+                                                        separators=(",", ":"), sort_keys=True))
+    print(f"Defense: D-RAPM for {sum(1 for v in out.values() if v['drapm'] is not None)} players, DBPM weights {beta}")
 
 
 def load_shots():

@@ -27,6 +27,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install numpy  # for the defensive plus-minus regression (D-RAPM)
+        run: pip install numpy
+
       - name: Fetch new games
         run: python3 scripts/fetch_nba.py
 
