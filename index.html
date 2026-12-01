@@ -6353,8 +6353,23 @@ const bbTeamKey = abbr => { const t = state.data?.teams[abbr]; const id = t?.id 
 const bbTeamLink = abbr => BB === "nba" ? !!state.data?.teams[abbr] : !!state.data?.teams[abbr]?.d1;
 // Team page player table: time span, per game or totals, stat group (phones) and sort
 // Team page column order: counting stats, then shooting (short labels so Efficiency fits a phone)
-const BT_COLS = ["min", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "efg", "tpr", "tp", "ftr", "ftp"];
+const BT_COLS = ["min", "usg", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "efg", "tpr", "tp", "ftr", "ftp"];
 const BT_SHORT = { efg: "eFG%", tpr: "3PR", ftr: "FTR" };
+// Usage rate: the share of his team's plays he finished (a shot, free-throw trip or turnover) while on the floor.
+// USG% = 100 × (FGA + 0.44 × FTA + TOV) × (team minutes ÷ 5) ÷ (minutes × team's FGA + 0.44 × FTA + TOV),
+// with the team's totals added up over the same games he played.
+const USG_STAT = { key: "usg", g: "basic", label: "USG%", pct: true };
+const usgPlays = t => t.fga + 0.44 * t.fta + t.tov;
+// Each team's totals per game ("gameId|team"), added up from its players' box-score lines.
+function teamGameTotals(players) {
+  if (players.teamGame) return players.teamGame;
+  const { byPlayer, col } = players, out = {};
+  for (const rs of Object.values(byPlayer)) for (const r of rs) {
+    const t = out[r[col.gameId] + "|" + r[col.team]] ||= { min: 0, fga: 0, fta: 0, tov: 0 };
+    for (const k of ["min", "fga", "fta", "tov"]) t[k] += r[col[k]] || 0;
+  }
+  return players.teamGame = out;
+}
 const btp = Object.assign({ span: 0, mode: "per", group: "basic", sort: "min", dir: "desc" }, (v => v && typeof v === "object" ? v : {})(load("st.btPlayers", null)));
 // NCAA quadrants: the opponent's NET rank, by where the game was played
 const QUAD_CUTS = { home: [30, 75, 160], neutral: [50, 100, 200], away: [75, 135, 240] };
@@ -6483,6 +6498,7 @@ function renderBbTeam() {
     for (const g of state.data.games) gameDay[g.gameId] ||= etDay(g.date);
     const allDays = state.data.games.map(g => etDay(g.date)).sort();
     const start = btp.span && allDays.length ? shiftDay(allDays[allDays.length - 1], -(btp.span - 1)) : null;
+    const teamGame = teamGameTotals(state.players);
     const teamGp = new Set(state.data.games.filter(g => g.team === abbr && (!start || gameDay[g.gameId] >= start)).map(g => g.gameId)).size;
     const list = Object.entries(byPlayer).filter(([pid]) => info[pid]?.team === abbr).map(([pid, rs]) => {
       const mine = rs.filter(r => r[col.team] === abbr && (!start || gameDay[r[col.gameId]] >= start));
@@ -6490,9 +6506,12 @@ function renderBbTeam() {
       const gp = mine.length;
       const v = { pid, name: info[pid].name, pos: info[pid].pos, gp, tot };
       for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : gp ? (per ? tot[st.key] / gp : tot[st.key]) : null;
+      const tm = { min: 0, fga: 0, fta: 0, tov: 0 };
+      for (const r of mine) { const g = teamGame[r[col.gameId] + "|" + abbr]; if (g) for (const k in tm) tm[k] += g[k]; }
+      v.usg = tot.min && usgPlays(tm) ? 100 * usgPlays(tot) * (tm.min / 5) / (tot.min * usgPlays(tm)) : null;
       return v;
     }).filter(p => p.gp);
-    const btStats = BT_COLS.map(k => PSTATS.find(st => st.key === k)).map(st => st.g === "def" ? { ...st, g: "hustle" } : st);
+    const btStats = BT_COLS.map(k => [...PSTATS, USG_STAT].find(st => st.key === k)).map(st => st.g === "def" ? { ...st, g: "hustle" } : st);
     const k = btp.sort, sign = btp.dir === "asc" ? 1 : -1;
     list.sort((a, b) => k === "name" ? a.name.localeCompare(b.name) * sign : ((a[k] ?? -1) - (b[k] ?? -1)) * sign || b.min - a.min);
     const arrow = key => btp.sort === key ? (btp.dir === "desc" ? " ▼" : " ▲") : "";
@@ -6508,7 +6527,7 @@ function renderBbTeam() {
       list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td class="${btp.sort === "gp" ? "on" : ""}">${p.gp}</td>${
         btStats.map(st => `<td data-g="${st.g}" class="${st.key === "pts" ? "pts " : ""}${btp.sort === st.key ? "on" : ""}">${cell(st, p[st.key])}</td>`).join("")}</tr>`).join("")
     }</tbody></table></div>` : `<div class="gd-msg">No games ${start ? "in this stretch" : "yet"}.</div>`) +
-      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${per ? "Per game" : "Totals"}; percentages come from total makes and attempts. eFG% counts a three as 1.5 makes; 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
+      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${per ? "Per game" : "Totals"}; percentages come from total makes and attempts. USG% (usage rate) is the share of the team's plays he finished with a shot, free throws or a turnover while on the floor. eFG% counts a three as 1.5 makes; 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
   }
 
   const bTabs = [["schedule", "Schedule"], ["stats", "Team stats"], ["players", "Players"]];
