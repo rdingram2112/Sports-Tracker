@@ -1540,7 +1540,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
           <input id="p-search" type="search" placeholder="Find a player or team" autocomplete="off">
         </label>
         <span class="pqual" id="p-qual"></span>
-        <span class="pqual pnote">Small numbers are percentiles vs. the same position (G, F or C).</span>
+        <span class="pqual pnote">Bars are percentiles vs. the same position (G, F or C): fuller is better, green 80th and up, red 20th and below.</span>
       </div>
       <div class="seg pgroup" role="group" aria-label="Stat group">
         <button type="button" data-pgroup="basic">Basics</button>
@@ -1597,6 +1597,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <div class="pp">
       <div><button type="button" class="pp-back" id="cq-back">‹ Back</button></div>
       <div class="pp-head" id="cq-head"></div>
+      <div class="pp-section" id="cq-pct" hidden></div>
       <div class="pp-section">
         <h2 id="cq-log-title">This season</h2>
         <div class="qblog-wrap" id="cq-log"></div>
@@ -2454,7 +2455,7 @@ function renderPlayers() {
       ${pstatsShown().map(s => {
         const pc = r.pctl?.[s.key];
         const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : "";
-        const mark = BB === "nba"  // NBA: a thin bar filled to the percentile (the number on hover / long-press)
+        const mark = true  // a thin bar filled to the percentile (the number on hover / long-press)
           ? `<span class="pbar${tone}" title="${pc == null ? "" : ordinal(pc) + " percentile"}"${pc == null ? "" : ` aria-label="${ordinal(pc)} percentile"`}>${pc == null ? "" : `<i style="width:${Math.max(4, pc)}%"></i>`}</span>`
           : `<span class="pp${tone}">${pc == null ? "&nbsp;" : ordinal(pc)}</span>`;
         return `<td data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><span class="pv">${showStat(s, r[s.key])}</span>${mark}</td>`;
@@ -3334,14 +3335,17 @@ function profileRows(start) {
 }
 function renderDefenseCard(id) {
   const el = document.getElementById("pp-def");
-  if (BB !== "nba" || !state.players || !state.data?.games?.length) { el.hidden = true; return; }
+  if (!state.players || !state.data?.games?.length) { el.hidden = true; return; }
   const games = state.data.games;
   const span = profileSpan.days;
   const start = span ? shiftDay(etDay(games[games.length - 1].date), -(span - 1)) : null;
   const rows = profileRows(start);
   const me = rows[id];
-  const minGp = span ? 2 : 10;
-  const pool = Object.values(rows).filter(r => r.gp >= minGp && r.mpg >= 10);
+  // season: 10+ games in the NBA; college seasons are short, so 40% of the most games anyone has played
+  const maxGp = Math.max(...Object.values(rows).map(r => r.gp));
+  const minGp = span ? 2 : BB === "nba" ? 10 : Math.max(2, Math.round(maxGp * 0.4));
+  const d1 = pid => BB !== "ncaab" || !!state.data.teams[state.players.info[pid]?.team]?.d1;
+  const pool = Object.entries(rows).filter(([pid, r]) => d1(pid) && r.gp >= minGp && r.mpg >= 10).map(([, r]) => r);
   const pct = (key, lower) => me?.[key] == null ? null : pctOf2(pool.map(r => r[key]).filter(v => v != null), me[key], !lower);
   const bar = (p, neutral) => `<div class="dc-bar">${p == null ? "" : `<i style="width:${Math.max(3, p)}%;background:${neutral ? "var(--dc-mid)" : p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--dc-mid)"}"></i>`}</div>`;
   const seg = `<div class="seg dc-span" role="group" aria-label="Time span">${[[7, "Last week"], [14, "2 weeks"], [30, "Month"], [0, "Season"]].map(([d, l]) =>
@@ -3349,13 +3353,13 @@ function renderDefenseCard(id) {
   el.hidden = false;
   el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>
     ${!me ? `<div class="gd-msg">No games ${span ? "in this stretch" : "this season"}.</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
-      const shown = stats.filter(([, , , , , seasonOnly]) => !(seasonOnly && span));
+      const shown = stats.filter(([, , , , , seasonOnly]) => !(seasonOnly && (span || BB !== "nba")));
       return `<h3 class="dc-h">${title}</h3>${shown.map(([label, key, fmtV, lower, neutral]) => {
         const v = me[key], p = pct(key, lower);
         return `<div class="dc-row"><div class="dc-lbl">${label}</div>${bar(p, neutral)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
       }).join("")}`;
     }).join("")}</div>
-    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${pool.length} players with ${minGp}+ games and 10+ minutes a game. Turnovers: fewer is better; 3P rate is style, so it's gray.${span ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
+    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${pool.length} players with ${minGp}+ games and 10+ minutes a game. Turnovers: fewer is better; 3P rate is style, so it's gray.${span && BB === "nba" ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button[data-pspan2]");
@@ -4052,46 +4056,10 @@ function renderCfbPlayers() {
   document.getElementById("updated").textContent = "Quarterbacks with at least 15 pass attempts per team game in the selected games.";
   syncCfbStatBar();
 
-  // Each team's games in the window: its last X games (or all), optionally conference games only.
-  const teamGames = {};
-  for (const r of d.rows) {
-    if (cfb.confOnly && !r.conf) continue;
-    (teamGames[r.team] ||= []).push(r);
-  }
-  const teamWindow = {};
-  for (const [tid, list] of Object.entries(teamGames)) {
-    const games = cfb.span ? list.slice(-cfb.span) : list;
-    teamWindow[tid] = { weeks: new Set(games.map(g => g.week)), count: games.length };
-  }
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA per dropback includes sacks; scrambles aren't counted. CPOE compares completions with what an average passer completes on the same throws. These aren't opponent-adjusted.`;
 
-  // Sum each quarterback's games inside his team's window
-  const agg = {};
-  for (const g of q.list) {
-    const w = teamWindow[g.team];
-    if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
-    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0 });
-    a.gp++;
-    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp"]) a[k] += g[k];
-    a.team = g.team; // most recent team
-  }
-  const qbs = Object.entries(agg)
-    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att > 0 && (a.att >= 15 * (teamWindow[a.team]?.count || 0)
-      // NFL rookies: 15 attempts per game he played (30+ in all), so a rookie who took over midseason shows up
-      || (FB === "nfl" && rook.only && rook.ids?.has(String(pid)) && a.att >= 30 && a.att >= 15 * (a.gp || a.games || 1))))
-    .map(([pid, a]) => ({
-      id: pid, ...a,
-      ypg: a.yds / a.gp,
-      epa: a.db ? a.epa / a.db : null,
-      cpoe: a.cpAtt ? (a.cpComp - a.cpExp) / a.cpAtt * 100 : null,
-    }));
-  // Ranks among qualified quarterbacks; ties share the better rank.
-  for (const st of QB_STATS) {
-    const vals = qbs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of qbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
-  }
+  const qbs = qbPool();
   const n = qbs.length;
 
   const sel = document.getElementById("cfbp-conf");
@@ -4113,7 +4081,7 @@ function renderCfbPlayers() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = QB_STATS.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      return `<td class="${cfbq.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
+      return `<td class="${cfbq.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
     const open = cfbq.open === x.id;
     const row = `<tr data-kind="qb" class="qrow prow${open ? " open" : ""}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${(x.comp / x.att * 100).toFixed(1)}%</span></div></div></button></td>
@@ -4334,6 +4302,245 @@ function loadCfbRbs() {
 }
 
 // Each team's games in the "Stats from" window
+// ---- Football player page: percentile bars vs. qualified players at his position, over his team's last 3 / 5 / all games.
+// Uses the same pools (and qualifiers) as the Players tables. Entries: [label, value of a pool row, format, lower is better, neutral].
+const fbSpan = { n: [0, 3, 5].includes(load("st.fbSpan", 0)) ? load("st.fbSpan", 0) : 0 };
+const fbF1 = v => v.toFixed(1), fbF2 = v => v.toFixed(2), fbPc = v => v.toFixed(1) + "%";
+const fbSg = (v, d) => { const m = 10 ** d, r = Math.round(v * m) / m; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(d); };
+const fbPg = k => r => r.gp ? r[k] / r.gp : null;
+const FB_PROFILE = {
+  QB: [
+    ["Passing", [["Yards / game", r => r.ypg, fbF1], ["Completion %", r => r.att ? r.comp / r.att * 100 : null, fbPc], ["Yards / attempt", r => r.att ? r.yds / r.att : null, fbF1],
+      ["TD / game", fbPg("td"), fbF1], ["INT rate", r => r.att ? r.int / r.att * 100 : null, fbPc, true]]],
+    ["Efficiency", [["EPA / dropback", r => r.epa, v => fbSg(v, 2)], ["CPOE", r => r.cpoe, v => fbSg(v, 1) + "%"]]],
+  ],
+  RB: [
+    ["Rushing", [["Yards / game", r => r.ypg, fbF1], ["Yards / carry", r => r.ypc, fbF1], ["Carry share", r => r.share, fbPc], ["Rush TD / game", fbPg("rtd"), fbF2]]],
+    ["Efficiency", [["EPA / rush", r => r.epa, v => fbSg(v, 2)], ["Success rate", r => r.succ, fbPc], ["Explosive (12+)", r => r.expl, fbPc], ["Stuffed (≤0)", r => r.stuff, fbPc, true]]],
+    ["Receiving", [["Targets / game", fbPg("tgt"), fbF1], ["Rec. yards / game", fbPg("recYds"), fbF1], ["EPA / target", r => r.tgtEpa, v => fbSg(v, 2)]]],
+  ],
+  WR: [
+    ["Volume", [["Yards / game", r => r.ypg, fbF1], ["Targets / game", fbPg("tgt"), fbF1], ["Catches / game", fbPg("rec"), fbF1], ["TD / game", fbPg("recTd"), fbF2]]],
+    ["Role", [["Target share", r => r.tgtShare, fbPc], ["Air-yard share", r => r.airShare, fbPc], ["WOPR", r => r.wopr, fbF2], ["aDOT", r => r.adot, fbF1, false, true]]],
+    ["Efficiency", [["Catch %", r => r.catchPct, fbPc], ["Yards / target", r => r.ypt, fbF1], ["RACR", r => r.racr, fbF2], ["YAC / catch", r => r.yacPer, fbF1], ["EPA / target", r => r.epa, v => fbSg(v, 2)]]],
+  ],
+  DL: [
+    ["Pass rush", [["Pressures / game", r => r.pressPg, fbF2], ["Sacks / game", fbPg("sacks"), fbF2], ["Sack % of pressures", r => r.sackPct, fbPc]]],
+    ["Run defense", [["Run stops / game", fbPg("runStop"), fbF2], ["Stop %", r => r.stopPct, fbPc], ["Depth at tackle", r => r.depth, fbF1, true]]],
+    ["Overall", [["Tackles / game", fbPg("tkl"), fbF1], ["TFL / game", fbPg("tfl"), fbF2]]],
+  ],
+  LB: [
+    ["Run defense", [["Tackles / game", fbPg("tkl"), fbF1], ["Run stops / game", fbPg("runStop"), fbF2], ["Stop %", r => r.stopPct, fbPc], ["Depth at tackle", r => r.depth, fbF1, true], ["TFL / game", fbPg("tfl"), fbF2]]],
+    ["Coverage", [["Completion % allowed", r => r.cvCmpPct, fbPc, true], ["Yards / target allowed", r => r.cvYpt, fbF1, true], ["Passer rating allowed", r => r.cvRtg, fbF1, true], ["Passes defensed / game", fbPg("pd"), fbF2]]],
+    ["Range", [["Missed tackle %", r => r.missPct, fbPc, true], ["Pressures / game", r => r.pressPg, fbF2]]],
+  ],
+  DB: [
+    ["Coverage", [["Targets / 100 snaps", r => r.tgtRate, fbF1, true], ["Completion % allowed", r => r.cvCmpPct, fbPc, true], ["Yards / target allowed", r => r.cvYpt, fbF1, true], ["Passer rating allowed", r => r.cvRtg, fbF1, true]]],
+    ["Ball skills", [["Passes defensed / game", fbPg("pd"), fbF2], ["INT / game", fbPg("int"), fbF2], ["Forced incompletion %", r => r.fincPct, fbPc]]],
+    ["Tackling", [["Tackles / game", fbPg("tkl"), fbF1], ["Stops / game", fbPg("stops"), fbF2], ["Missed tackle %", r => r.missPct, fbPc, true], ["Flags / game", r => r.pen == null || !r.gp ? null : r.pen / r.gp, fbF2, true]]],
+  ],
+};
+let fbPctCache = null;
+function renderFbPctCard() {
+  const el = document.getElementById("cq-pct");
+  const id = state.cfbqbId, kind = state.cqKind || "qb";
+  const src = { qb: cfbq, rb: cfbr, wr: cfbw, dl: cfbd }[kind];
+  if (!cfb.data || !src?.data) { el.hidden = true; return; }
+  const rawPos = src.data.players?.[id]?.pos;
+  const pos = kind === "qb" ? "QB" : kind === "rb" ? "RB" : kind === "wr" ? (rawPos === "TE" ? "TE" : "WR")
+    : ["LB", "CB", "S"].includes(rawPos) ? rawPos : "DL";
+  const span = fbSpan.n;
+  const key = [FB, pos, span].join("|");
+  let pool;
+  if (fbPctCache?.key === key && fbPctCache.data === src.data && fbPctCache.base === cfb.data) pool = fbPctCache.pool;
+  else {
+    // the pools read the Players page window: borrow it for a moment (all games, no conference filter, rookies or not)
+    const keep = [cfb.span, cfb.confOnly, rook.only];
+    cfb.span = span; cfb.confOnly = false; rook.only = false;
+    try { pool = pos === "QB" ? qbPool() : pos === "RB" ? rbPool() : pos === "WR" || pos === "TE" ? wrPool(pos) : dlPool(pos); }
+    finally { [cfb.span, cfb.confOnly, rook.only] = keep; }
+    fbPctCache = { key, data: src.data, base: cfb.data, pool };
+  }
+  const me = pool.find(r => String(r.id) === String(id));
+  const sections = FB_PROFILE[pos === "TE" ? "WR" : pos === "CB" || pos === "S" ? "DB" : pos];
+  const bar = (p, neutral) => `<div class="dc-bar">${p == null ? "" : `<i style="width:${Math.max(3, p)}%;background:${neutral ? "var(--dc-mid)" : p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--dc-mid)"}"></i>`}</div>`;
+  const seg = `<div class="seg dc-span" role="group" aria-label="Games">${[[3, "Last 3"], [5, "Last 5"], [0, "Season"]].map(([n, l]) =>
+    `<button type="button" data-fspan="${n}" aria-pressed="${n === span}">${l}</button>`).join("")}</div>`;
+  const noun = { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends", DL: "defensive linemen", LB: "linebackers", CB: "cornerbacks", S: "safeties" }[pos];
+  let body;
+  if (!me) body = `<div class="gd-msg">Not enough ${pos === "QB" ? "attempts" : pos === "RB" ? "carries" : pos === "WR" || pos === "TE" ? "targets" : "playing time"} ${span ? `in his team's last ${span} games` : "this season"} to be compared${span ? "; try Season" : ""}.</div>`;
+  else {
+    const html = sections.map(([title, stats]) => {
+      const rows = stats.map(([label, fn, fmtV, lower, neutral]) => {
+        const vals = pool.map(fn).filter(v => v != null && isFinite(v));
+        if (vals.length < 5) return "";  // stat not tracked here (e.g. NFL-only charting in college)
+        const v = fn(me), ok = v != null && isFinite(v);
+        const p = ok ? Math.max(1, pctOf2(vals, v, !lower)) : null;
+        return `<div class="dc-row"><div class="dc-lbl">${label}</div>${bar(p, neutral)}<div class="dc-val"><b>${ok ? fmtV(v) : "—"}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
+      }).join("");
+      return rows ? `<h3 class="dc-h">${title}</h3>${rows}` : "";
+    }).join("");
+    body = `<div class="dc">${html}</div><p class="pp-note">${span ? `His team's last ${span} games (${me.gp} for him); rates that need a minimum sample drop out over short stretches. ` : ""}Vs ${pool.length} qualified ${noun}, the same ones as on the Players page.${pos === "WR" || pos === "TE" ? " aDOT is style, so it's gray." : ""}</p>`;
+  }
+  el.hidden = false;
+  el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>${body}`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-fspan]");
+  if (!b) return;
+  fbSpan.n = Number(b.dataset.fspan);
+  save("st.fbSpan", fbSpan.n);
+  renderFbPctCard();
+});
+
+// Qualified quarterbacks over the window in cfb.span / cfb.confOnly, with each stat's percentile (x[key + "Pct"]).
+function qbPool() {
+  const d = cfb.data, q = cfbq.data, teamWindow = cfbTeamWindows();
+  // Sum each quarterback's games inside his team's window
+  const agg = {};
+  for (const g of q.list) {
+    const w = teamWindow[g.team];
+    if (!w || !w.weeks.has(g.week)) continue;
+    if (cfb.confOnly && !g.confGame) continue;
+    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0 });
+    a.gp++;
+    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp"]) a[k] += g[k];
+    a.team = g.team; // most recent team
+  }
+  const qbs = Object.entries(agg)
+    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att > 0 && (a.att >= 15 * (teamWindow[a.team]?.count || 0)
+      // NFL rookies: 15 attempts per game he played (30+ in all), so a rookie who took over midseason shows up
+      || (FB === "nfl" && rook.only && rook.ids?.has(String(pid)) && a.att >= 30 && a.att >= 15 * (a.gp || a.games || 1))))
+    .map(([pid, a]) => ({
+      id: pid, ...a,
+      ypg: a.yds / a.gp,
+      epa: a.db ? a.epa / a.db : null,
+      cpoe: a.cpAtt ? (a.cpComp - a.cpExp) / a.cpAtt * 100 : null,
+    }));
+  // Ranks among qualified quarterbacks; ties share the better rank.
+  for (const st of QB_STATS) {
+    const vals = qbs.map(x => x[st.key]).filter(v => v != null);
+    for (const x of qbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
+  }
+  return qbs;
+}
+
+function rbPool() {
+  const d = cfb.data, q = cfbr.data, win = cfbTeamWindows();
+  const agg = {};
+  for (const g of q.list) {
+    const w = win[g.team];
+    if (!w || !w.weeks.has(g.week)) continue;
+    if (cfb.confOnly && !g.confGame) continue;
+    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...RB_SUM.map(k => [k, 0])]));
+    a.gp++;
+    for (const k of RB_SUM) a[k] += g[k];
+    a.team = g.team;
+  }
+  const rbs = Object.entries(agg)
+    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.car >= 6 * (win[a.team]?.count || 0) && a.car > 0)
+    .map(([pid, a]) => ({
+      id: pid, ...a,
+      ypg: a.ryds / a.gp, ypc: a.ryds / a.car,
+      share: a.teamRush ? a.car / a.teamRush * 100 : null,
+      sy: a.syAtt >= 4 ? a.syConv / a.syAtt * 100 : null,
+      // Efficiency needs most of his carries matched to play-by-play (garbage time aside)
+      ...(a.n >= Math.max(10, a.car * 0.5) ? {
+        epa: a.epa / a.n, succ: a.succ / a.n * 100, expl: a.expl12 / a.n * 100, stuff: a.stuff / a.n * 100,
+        hl: a.hlOpp ? a.hl / a.hlOpp : null,
+      } : { epa: null, succ: null, expl: null, stuff: null, hl: null }),
+      tgtEpa: a.tgtN >= 8 ? a.tgtEpa / a.tgtN : null,
+      touches: a.car + a.rec, scrYds: a.ryds + a.recYds, scrPg: (a.ryds + a.recYds) / a.gp,
+      ypt: a.car + a.rec ? (a.ryds + a.recYds) / (a.car + a.rec) : null, totTd: a.rtd + a.recTd,
+    }));
+  for (const st of RB_STATS) {
+    const vals = rbs.map(x => x[st.key]).filter(v => v != null);
+    for (const x of rbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
+  }
+  return rbs;
+}
+
+function wrPool(pos) {
+  const d = cfb.data, q = cfbw.data, win = cfbTeamWindows(), minTgt = WR_MIN_TGT[pos];
+  const agg = {};
+  for (const g of q.list) {
+    if (q.players[g.player]?.pos !== pos) continue;
+    const w = win[g.team];
+    if (!w || !w.weeks.has(g.week)) continue;
+    if (cfb.confOnly && !g.confGame) continue;
+    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...WR_SUM.map(k => [k, 0])]));
+    a.gp++;
+    for (const k of WR_SUM) a[k] += g[k];
+    a.team = g.team;
+  }
+  const wrs = Object.entries(agg)
+    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.tgt > 0 && a.tgt >= minTgt * (win[a.team]?.count || 0))
+    .map(([pid, a]) => ({
+      id: pid, ...a,
+      ypg: a.recYds / a.gp,
+      tgtShare: a.teamTgt ? a.tgt / a.teamTgt * 100 : null,
+      // Air yards need most of his targets to have a spot in the play text
+      ...(a.airN >= a.tgt * 0.6 ? { adot: a.air / a.airN, airShare: a.teamAir > 0 ? Math.max(0, a.air) / a.teamAir * 100 : null }
+        : { adot: null, airShare: null }),
+      yacPer: a.yacN >= 5 ? a.yac / a.yacN : null,
+      catchPct: a.cat / a.tgt * 100, ypt: a.tyds / a.tgt,
+      // WOPR: 1.5 × target share + 0.7 × air-yards share. RACR: receiving yards per air yard (targets with no spot
+      // get his average depth). Both need air yards on most of his targets.
+      ...(a.airN >= a.tgt * 0.6 && a.teamTgt && a.teamAir > 0 ? {
+        wopr: 1.5 * a.tgt / a.teamTgt + 0.7 * Math.max(0, a.air) / a.teamAir,
+        racr: a.air > 0 ? a.tyds / (a.air / a.airN * a.tgt) : null,
+      } : { wopr: null, racr: null }),
+      ...(a.n >= Math.max(10, a.tgt * 0.5) ? { epa: a.epa / a.n, succ: a.succ / a.n * 100 } : { epa: null, succ: null }),
+    }));
+  for (const st of WR_STATS) {
+    const vals = wrs.map(x => x[st.key]).filter(v => v != null);
+    for (const x of wrs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
+  }
+  return wrs;
+}
+
+function dlPool(pos) {
+  const isLb = pos === "LB", isDb = pos === "CB" || pos === "S";
+  const d = cfb.data, q = cfbd.data, win = cfbTeamWindows();
+  const agg = {};
+  for (const g of q.list) {
+    const w = win[g.team];
+    if (!w || !w.weeks.has(g.week)) continue;
+    if (cfb.confOnly && !g.confGame) continue;
+    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...DL_SUM.map(k => [k, 0])]));
+    a.gp++;
+    for (const k of DL_SUM) a[k] += g[k];
+    a.team = g.team;
+  }
+  const isPos = pid => isLb || isDb ? q.players[pid]?.pos === pos : ["DL", "EDGE"].includes(q.players[pid]?.pos);
+  const tg = pid => win[agg[pid].team]?.count || 0;
+  const dls = Object.entries(agg)
+    .filter(([pid, a]) => isPos(pid) && d.conferences[d.teams[a.team]?.conf] && a.gp >= 0.5 * tg(pid)
+      && (isDb ? (FB === "nfl" ? a.snaps >= 30 * tg(pid) : a.tkl >= 2 * tg(pid)) : isLb ? a.tkl >= 3 * tg(pid) : a.tkl + a.press >= 1.5 * tg(pid)))
+    .map(([pid, a]) => ({
+      id: pid, ...a, sacks: Math.round(a.sacks * 10) / 10, pressPg: a.press / a.gp,
+      stopPct: a.runTkl >= 8 ? a.runStop / a.runTkl * 100 : null, depth: a.runTkl >= 8 ? a.runYds / a.runTkl : null,
+      sackPct: a.press >= 8 ? Math.min(100, a.sacks / a.press * 100) : null,
+      // coverage and tackling (NFL charting)
+      cvTgt: FB === "nfl" ? a.cvTgt : null,
+      cvCmpPct: a.cvTgt >= 20 ? a.cvCmp / a.cvTgt * 100 : null, cvYpt: a.cvTgt >= 20 ? a.cvYds / a.cvTgt : null,
+      cvRtg: a.cvTgt >= 20 ? passerRating(a.cvCmp, a.cvTgt, a.cvYds, a.cvTd, a.cvInt) : null,
+      missPct: a.mTkl + a.pfrTkl >= 20 ? a.mTkl / (a.mTkl + a.pfrTkl) * 100 : null,
+      blitz: FB === "nfl" ? a.blitz : null,
+      // defensive backs
+      tgtRate: FB === "nfl" && a.snaps >= 100 ? a.cvTgt / a.snaps * 100 : null,
+      fincPct: a.cvTgt >= 20 ? Math.min(100, a.pd / a.cvTgt * 100) : null,
+      cvTd: FB === "nfl" ? a.cvTd : null, cvAdot: a.cvTgt >= 20 ? a.cvAdotSum / a.cvTgt : null,
+      stops: a.runStop + a.passStop, pen: FB === "nfl" ? a.pen : null, penYds: FB === "nfl" ? a.penYds : null,
+    }));
+  const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
+  for (const st of STATS_FOR) {
+    const vals = dls.map(x => x[st.key]).filter(v => v != null);
+    for (const x of dls) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
+  }
+  return dls;
+}
+
 function cfbTeamWindows() {
   const teamGames = {};
   for (const r of cfb.data.rows) {
@@ -4366,36 +4573,7 @@ function renderCfbRbs() {
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA, success, explosive, stuff and highlight-yard numbers exclude garbage time; highlight yards are yards beyond what the line is credited with, per run of 4+ yards. These aren't opponent-adjusted.`;
 
-  const agg = {};
-  for (const g of q.list) {
-    const w = win[g.team];
-    if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
-    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...RB_SUM.map(k => [k, 0])]));
-    a.gp++;
-    for (const k of RB_SUM) a[k] += g[k];
-    a.team = g.team;
-  }
-  const rbs = Object.entries(agg)
-    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.car >= 6 * (win[a.team]?.count || 0) && a.car > 0)
-    .map(([pid, a]) => ({
-      id: pid, ...a,
-      ypg: a.ryds / a.gp, ypc: a.ryds / a.car,
-      share: a.teamRush ? a.car / a.teamRush * 100 : null,
-      sy: a.syAtt >= 4 ? a.syConv / a.syAtt * 100 : null,
-      // Efficiency needs most of his carries matched to play-by-play (garbage time aside)
-      ...(a.n >= Math.max(10, a.car * 0.5) ? {
-        epa: a.epa / a.n, succ: a.succ / a.n * 100, expl: a.expl12 / a.n * 100, stuff: a.stuff / a.n * 100,
-        hl: a.hlOpp ? a.hl / a.hlOpp : null,
-      } : { epa: null, succ: null, expl: null, stuff: null, hl: null }),
-      tgtEpa: a.tgtN >= 8 ? a.tgtEpa / a.tgtN : null,
-      touches: a.car + a.rec, scrYds: a.ryds + a.recYds, scrPg: (a.ryds + a.recYds) / a.gp,
-      ypt: a.car + a.rec ? (a.ryds + a.recYds) / (a.car + a.rec) : null, totTd: a.rtd + a.recTd,
-    }));
-  for (const st of RB_STATS) {
-    const vals = rbs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of rbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
-  }
+  const rbs = rbPool();
   const n = rbs.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
@@ -4419,7 +4597,7 @@ function renderCfbRbs() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      return `<td class="${cfbr.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
+      return `<td class="${cfbr.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
     return `<tr data-kind="rb" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.car} car</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -4594,40 +4772,7 @@ function renderCfbWrs() {
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown${FB === "nfl" ? "" : ", from the play-by-play spots"} (aDOT is the average per target; AIR % is his share of the team's). WOPR (weighted opportunity rating) = 1.5 × target share + 0.7 × air-yards share: volume and depth together, about 0.7+ for a true No. 1, under 0.35 for a secondary role. RACR = receiving yards ÷ air yards: above 1 means he adds yards after the catch, below 1 that downfield targets often fall incomplete. YAC is yards after the catch. EPA, success and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
 
-  const agg = {};
-  for (const g of q.list) {
-    if (q.players[g.player]?.pos !== pos) continue;
-    const w = win[g.team];
-    if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
-    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...WR_SUM.map(k => [k, 0])]));
-    a.gp++;
-    for (const k of WR_SUM) a[k] += g[k];
-    a.team = g.team;
-  }
-  const wrs = Object.entries(agg)
-    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.tgt > 0 && a.tgt >= minTgt * (win[a.team]?.count || 0))
-    .map(([pid, a]) => ({
-      id: pid, ...a,
-      ypg: a.recYds / a.gp,
-      tgtShare: a.teamTgt ? a.tgt / a.teamTgt * 100 : null,
-      // Air yards need most of his targets to have a spot in the play text
-      ...(a.airN >= a.tgt * 0.6 ? { adot: a.air / a.airN, airShare: a.teamAir > 0 ? Math.max(0, a.air) / a.teamAir * 100 : null }
-        : { adot: null, airShare: null }),
-      yacPer: a.yacN >= 5 ? a.yac / a.yacN : null,
-      catchPct: a.cat / a.tgt * 100, ypt: a.tyds / a.tgt,
-      // WOPR: 1.5 × target share + 0.7 × air-yards share. RACR: receiving yards per air yard (targets with no spot
-      // get his average depth). Both need air yards on most of his targets.
-      ...(a.airN >= a.tgt * 0.6 && a.teamTgt && a.teamAir > 0 ? {
-        wopr: 1.5 * a.tgt / a.teamTgt + 0.7 * Math.max(0, a.air) / a.teamAir,
-        racr: a.air > 0 ? a.tyds / (a.air / a.airN * a.tgt) : null,
-      } : { wopr: null, racr: null }),
-      ...(a.n >= Math.max(10, a.tgt * 0.5) ? { epa: a.epa / a.n, succ: a.succ / a.n * 100 } : { epa: null, succ: null }),
-    }));
-  for (const st of WR_STATS) {
-    const vals = wrs.map(x => x[st.key]).filter(v => v != null);
-    for (const x of wrs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
-  }
+  const wrs = wrPool(pos);
   const n = wrs.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
@@ -4651,7 +4796,7 @@ function renderCfbWrs() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      return `<td class="${cfbw.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
+      return `<td class="${cfbw.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
     return `<tr data-kind="wr" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.recYds.toLocaleString()} yds</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -6514,15 +6659,13 @@ function pctOf2(vals, v, higher) {
   return Math.round((below + eq / 2) / (vals.length - 1) * 100);
 }
 // The small number under a stat: NFL shows its percentile at the position, college its rank
-function rankBadge(x, key, band, n) {
-  const rr = x[key + "Rank"];
-  if (FB === "nfl") {
-    const pc = x[key + "Pct"];
-    return `<span class="pp ${pc == null ? "" : pc >= 80 ? "rk-good" : pc <= 20 ? "rk-bad" : ""}">${pc == null ? "&nbsp;" : ordinal(pc)}</span>`;
-  }
-  return `<span class="pp ${rr == null ? "" : rr <= band ? "rk-good" : rr > n - band ? "rk-bad" : ""}">${rr ? ordinal(rr) : "&nbsp;"}</span>`;
+// a thin bar filled to the player's percentile at his position (the number on hover / long-press)
+function rankBadge(x, key) {
+  const pc = x[key + "Pct"];
+  const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : "";
+  return `<span class="pbar${tone}"${pc == null ? "" : ` title="${ordinal(pc)} percentile" aria-label="${ordinal(pc)} percentile"`}>${pc == null ? "" : `<i style="width:${Math.max(4, pc)}%"></i>`}</span>`;
 }
-const PCT_NOTE = "Small numbers are percentiles among qualified players at the position: 90th means better than 90% of them, whichever way the stat runs (green 80th and up, red 20th and below). ";
+const PCT_NOTE = "Bars under each stat are percentiles among qualified players at the position, filled further the better he is, whichever way the stat runs (green 80th and up, red 20th and below; hold or hover for the number). ";
 
 // NFL passer rating from totals (each part capped at 0 and 2.375)
 function passerRating(cmp, att, yds, td, int) {
@@ -6585,42 +6728,7 @@ function renderCfbDls() {
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
   document.getElementById("cfb-statnote").textContent = isDb ? `Stats use ${scope}. ${FB === "nfl" ? "Coverage is Pro Football Reference's charting: targets when he was the defender in coverage, how often he's thrown at (targets per 100 defensive snaps; lower can mean quarterbacks avoid him), completion % and yards per target allowed, and the passer rating on throws at him (league average around 90–100; lower is better). FINC % (forced incompletions) is passes defensed per target. aDOT is how deep the throws at him were on average: deeper targets mean fewer completions but bigger gains. Flags are accepted pass interference, defensive holding and illegal contact penalties, from play-by-play. Miss % is missed tackles out of tackle attempts. Rates need 20+ targets or 20+ tackle attempts." : "Coverage charting isn't available for college, so this covers ball skills and tackling."} A stop is a tackle that held the offense to an unsuccessful play.` : isLb ? `Stats use ${scope}. A stop is a tackle that held the offense to an unsuccessful play (under 50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th); stop % is the share of his run tackles that were stops, and depth is the yards the runner had gained when he made the tackle (lower is better).${FB === "nfl" ? " Coverage is from Pro Football Reference's charting: targets, completions and yards when he was the defender in coverage, and the passer rating on those throws (league average is usually 90–100; lower is better). Miss % is missed tackles out of tackle attempts (charted). Blitz is how often he rushed the passer. Coverage rates need 20+ targets and miss % 20+ tackle attempts; target counts are listed for context (more targets isn't better or worse)." : " Coverage charting isn't available for college, so this covers run defense and tackling."}` : `Stats use ${scope}. Pressures are sacks plus ${FB === "nfl" ? "QB hits (plays where he sacked or hit the QB)" : "QB hurries"}. A stop is a tackle that held the offense to an unsuccessful play (under 50% of the yards to go on 1st down, 70% on 2nd, 100% on 3rd/4th); stop % is the share of his run tackles that were stops. Sack % is the share of his pressures that became sacks. Depth is the yards the runner had gained when he made the tackle (lower is better). EDGE marks linebackers who rush the passer most of the time.`;
 
-  const agg = {};
-  for (const g of q.list) {
-    const w = win[g.team];
-    if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
-    const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...DL_SUM.map(k => [k, 0])]));
-    a.gp++;
-    for (const k of DL_SUM) a[k] += g[k];
-    a.team = g.team;
-  }
-  const isPos = pid => isLb || isDb ? q.players[pid]?.pos === cfbpos.pos : ["DL", "EDGE"].includes(q.players[pid]?.pos);
-  const tg = pid => win[agg[pid].team]?.count || 0;
-  const dls = Object.entries(agg)
-    .filter(([pid, a]) => isPos(pid) && d.conferences[d.teams[a.team]?.conf] && a.gp >= 0.5 * tg(pid)
-      && (isDb ? (FB === "nfl" ? a.snaps >= 30 * tg(pid) : a.tkl >= 2 * tg(pid)) : isLb ? a.tkl >= 3 * tg(pid) : a.tkl + a.press >= 1.5 * tg(pid)))
-    .map(([pid, a]) => ({
-      id: pid, ...a, sacks: Math.round(a.sacks * 10) / 10, pressPg: a.press / a.gp,
-      stopPct: a.runTkl >= 8 ? a.runStop / a.runTkl * 100 : null, depth: a.runTkl >= 8 ? a.runYds / a.runTkl : null,
-      sackPct: a.press >= 8 ? Math.min(100, a.sacks / a.press * 100) : null,
-      // coverage and tackling (NFL charting)
-      cvTgt: FB === "nfl" ? a.cvTgt : null,
-      cvCmpPct: a.cvTgt >= 20 ? a.cvCmp / a.cvTgt * 100 : null, cvYpt: a.cvTgt >= 20 ? a.cvYds / a.cvTgt : null,
-      cvRtg: a.cvTgt >= 20 ? passerRating(a.cvCmp, a.cvTgt, a.cvYds, a.cvTd, a.cvInt) : null,
-      missPct: a.mTkl + a.pfrTkl >= 20 ? a.mTkl / (a.mTkl + a.pfrTkl) * 100 : null,
-      blitz: FB === "nfl" ? a.blitz : null,
-      // defensive backs
-      tgtRate: FB === "nfl" && a.snaps >= 100 ? a.cvTgt / a.snaps * 100 : null,
-      fincPct: a.cvTgt >= 20 ? Math.min(100, a.pd / a.cvTgt * 100) : null,
-      cvTd: FB === "nfl" ? a.cvTd : null, cvAdot: a.cvTgt >= 20 ? a.cvAdotSum / a.cvTgt : null,
-      stops: a.runStop + a.passStop, pen: FB === "nfl" ? a.pen : null, penYds: FB === "nfl" ? a.penYds : null,
-    }));
-  const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
-  for (const st of STATS_FOR) {
-    const vals = dls.map(x => x[st.key]).filter(v => v != null);
-    for (const x of dls) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
-  }
+  const dls = dlPool(cfbpos.pos);
   const n = dls.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
@@ -6647,7 +6755,7 @@ function renderCfbDls() {
     const shot = `<span class="shot" data-init="${initials(p.name)}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${LG().espn}/players/full/${encodeURIComponent(x.id)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="34" height="34"></span>`;
     const cells = stats.map(st => {
       const v = x[st.key], rr = x[st.key + "Rank"];
-      return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key, band, n)}</td>`;
+      return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
     return `<tr data-kind="dl" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(isLb || isDb ? (x.snaps ? `${x.snaps} snaps` : cfbpos.pos) : p.pos || "DL")}</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
@@ -6978,9 +7086,9 @@ function render() {
   else if (state.view === "cfbplayers") {
     syncRookBar(); renderCfbPlayers();
     const note = document.getElementById("cfb-statnote");
-    if (FB === "nfl" && !note.textContent.startsWith(PCT_NOTE)) note.textContent = PCT_NOTE + note.textContent;
+    if (!note.textContent.startsWith(PCT_NOTE)) note.textContent = PCT_NOTE + note.textContent;
   }
-  else if (state.view === "cfbqb") renderCfbQb();
+  else if (state.view === "cfbqb") { renderCfbQb(); renderFbPctCard(); }
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();
   else if (state.view === "favs") renderFavs();
