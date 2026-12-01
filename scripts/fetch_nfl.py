@@ -420,11 +420,13 @@ def past_epa(ids, cache_path, current_year):
     return cache
 
 
+# Every player with a page gets his career (a veteran in a small role this season still has a long history),
+# so "min" is just: played at least one game here.
 CAREER_KINDS = {
-    "qb": {"file": "qbs.json", "touch": ("att",), "min": 40, "cats": ("passing", "rushing"), "epa": 0},
-    "rb": {"file": "rbs.json", "touch": ("car", "rec"), "min": 25, "cats": ("rushing", "receiving"), "epa": 1},
-    "wr": {"file": "wrs.json", "touch": ("tgt",), "min": 15, "cats": ("rushing", "receiving"), "epa": 2},
-    "dl": {"file": "dls.json", "touch": ("tkl", "press"), "min": 8, "cats": ("defensive",), "epa": None},
+    "qb": {"file": "qbs.json", "touch": ("att",), "min": 1, "cats": ("passing", "rushing"), "epa": 0},
+    "rb": {"file": "rbs.json", "touch": ("car", "rec"), "min": 1, "cats": ("rushing", "receiving"), "epa": 1},
+    "wr": {"file": "wrs.json", "touch": ("tgt",), "min": 1, "cats": ("rushing", "receiving"), "epa": 2},
+    "dl": {"file": "dls.json", "touch": ("tkl", "press"), "min": 1, "cats": ("defensive",), "epa": None},
 }
 
 
@@ -435,13 +437,14 @@ def build_careers(kind, past, extra_bio, year, season_charting=None):
     c = {k: i for i, k in enumerate(q["cols"])}
     touches = {}
     for r in q["rows"]:
-        touches[r[c["player"]]] = touches.get(r[c["player"]], 0) + sum(r[c[k]] for k in cfg["touch"])
+        touches[r[c["player"]]] = touches.get(r[c["player"]], 0) + sum(r[c[k]] for k in cfg["touch"]) + 1  # +1: a game
     wanted = [pid for pid, t in touches.items() if t >= cfg["min"] and pid.isdigit()]  # ESPN ids only
     cache_path = DIR / f"{kind}careercache.json"
     cache = load(cache_path, {"players": {}})
     today = date.today()
     due = [pid for pid in wanted if pid not in cache["players"]
            or (today - date.fromisoformat(cache["players"][pid].get("fetched", "2000-01-01"))).days > 7]
+    due.sort(key=lambda pid: (pid in cache["players"], cache["players"].get(pid, {}).get("fetched", "")))  # missing first, then stalest
     for pid in due[:300]:
         try:
             a = get_json(f"{ATHLETE}/{pid}").get("athlete", {})
