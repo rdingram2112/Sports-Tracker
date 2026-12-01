@@ -360,6 +360,14 @@ tbody tr:hover td { background: var(--head-bg); }
 .sched-game:hover, .sched-game:focus-visible { background: var(--row-hover); }
 .sched-game::after { content: " ›"; color: var(--muted); font-weight: 400; }
 @media (min-width: 761px) { #players-box th, #players-box td { padding-left: 5px; padding-right: 5px; } }
+.dc { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
+.dc-row { display: grid; grid-template-columns: minmax(96px, 150px) 1fr auto; align-items: center; gap: 10px; }
+.dc-lbl b { display: block; font-size: 14px; }
+.dc-lbl small, .dc-val small { display: block; font-size: 11px; color: var(--muted); }
+.dc-bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.dc-bar i { display: block; height: 100%; border-radius: 5px; }
+.dc-val { text-align: right; min-width: 52px; }
+.dc-val b { font-variant-numeric: tabular-nums; }
 .card-tv.none { color: var(--muted); font-weight: 500; }
 .card-tv span { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .card-time .mx-rk { font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -1716,6 +1724,7 @@ dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 
     <div class="pp">
       <div><button type="button" class="pp-back" id="pp-back">‹ Back</button></div>
       <div class="pp-head" id="pp-head"></div>
+      <div class="pp-section" id="pp-def" hidden></div>
 
       <div class="pp-section">
         <div class="pp-section-head">
@@ -3209,6 +3218,7 @@ function renderPlayerPage() {
 
   renderCareer(seasons);
   renderShotChart(id);
+  renderDefenseCard(id);
 }
 
 // The player's box score in every game this season, most recent first
@@ -3268,6 +3278,44 @@ function renderGameLog(id) {
     html += avgRow(`${esc(name)} avg`, mt, m.rows.length, "gl-avg");
   }
   rowsEl.innerHTML = html + avgRow("Season avg", season, lines.length, "career");
+}
+
+// NBA player page: defensive impact with percentile bars among players with 300+ defensive possessions
+function renderDefenseCard(id) {
+  const el = document.getElementById("pp-def");
+  const D = bbDef.data?.players;
+  const me = D?.[id];
+  if (BB !== "nba" || !D || !me || !state.players) { el.hidden = true; return; }
+  // per-game steals, blocks and defensive rebounds this season, for him and the comparison pool
+  const { byPlayer, col } = state.players;
+  const perGame = pid => {
+    const rows = byPlayer[pid] || [];
+    if (!rows.length) return null;
+    const s = k => rows.reduce((a, r) => a + (r[col[k]] || 0), 0);
+    return { stl: s("stl") / rows.length, blk: s("blk") / rows.length, dreb: (s("reb") - s("oreb")) / rows.length };
+  };
+  const pool = Object.entries(D).filter(([, v]) => v.drapm != null).map(([pid, v]) => ({ pid, ...v, ...(perGame(pid) || {}) }));
+  const mine = { ...me, ...(perGame(id) || {}) };
+  const pct = key => {
+    const vals = pool.map(x => x[key]).filter(v => v != null);
+    return mine[key] == null ? null : pctOf2(vals, mine[key], true);
+  };
+  const rows = [
+    ["D-RAPM", "drapm", v => signed(v, 1), "points per 100 saved, from lineups"],
+    ["DBPM", "dbpm", v => signed(v, 1), "box-score estimate"],
+    ["Steals", "stl", v => v.toFixed(1), "per game"],
+    ["Blocks", "blk", v => v.toFixed(1), "per game"],
+    ["Def. rebounds", "dreb", v => v.toFixed(1), "per game"],
+  ];
+  const bar = p => p == null ? "" : `<div class="dc-bar"><i style="width:${Math.max(3, p)}%;background:${p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--accent)"}"></i></div>`;
+  el.hidden = false;
+  el.innerHTML = `<h2>Defense</h2>
+    <div class="dc">${me.drapm == null ? `<p class="pp-note">Not enough defensive possessions yet for D-RAPM (needs ${bbDef.data.minPoss || 300}; he has ${me.dposs}).</p>` : ""}
+    ${rows.map(([label, key, fmtV, hint]) => {
+      const v = mine[key], p = pct(key);
+      return `<div class="dc-row"><div class="dc-lbl"><b>${label}</b><small>${hint}</small></div>${bar(p)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
+    }).join("")}</div>
+    <p class="pp-note">Percentiles are among the ${pool.length} NBA players with ${bbDef.data.minPoss || 300}+ defensive possessions this season (100th is best). D-RAPM credits each player for points allowed per 100 possessions while he's on the floor, accounting for the other nine players; DBPM estimates the same from steals, blocks and defensive rebounds, scaled to his team's defense. Based on ${me.dposs.toLocaleString()} defensive possessions.</p>`;
 }
 
 function renderCareer(seasons) {

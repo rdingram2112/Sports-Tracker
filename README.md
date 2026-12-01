@@ -194,7 +194,7 @@ Every player page (NBA, college basketball, NFL and college football) has an **A
 
 ## NBA defense: D-RAPM and DBPM
 
-The NBA Players page has a **Defense** group (steals, blocks, **D-RAPM**, **DBPM**), and player pages show D-RAPM and DBPM. Both are points per 100 possessions saved compared with an average defender, for the whole season (positive is good).
+The NBA Players page has a **Defense** group (steals, blocks, **D-RAPM**, **DBPM**), and player pages have a **Defense** card with D-RAPM, DBPM, steals, blocks and defensive rebounds, each with a percentile bar among players with 300+ defensive possessions. Both are points per 100 possessions saved compared with an average defender, for the whole season (positive is good).
 
 - **D-RAPM** (defensive regularized adjusted plus-minus): `scripts/bb_lineups.py` rebuilds who was on the floor for every play from ESPN's play-by-play (substitutions name who came in and out; later periods' starters are whoever acts or is subbed out before being subbed in), splits each game into stints with each side's possessions and points, then fits a ridge regression over the season's stints that credits points allowed to the five defenders while accounting for all ten players. Stints are kept in `data/nba/stints/YYYY-MM.json`; results in `data/nba/defense.json`. Needs 300+ defensive possessions.
 - **DBPM** (box-score estimate): steals, blocks and defensive rebounds per 100 possessions on the floor, weighted by a fit to this season's D-RAPM, then shifted so each team's players (by minutes) add up to how many points per 100 that team's defense saves against league average.
