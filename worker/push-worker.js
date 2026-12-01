@@ -54,6 +54,15 @@ export default {
         const r = await sendPush(env, sub.subscription, { title: "Sports Tracker", body: "Notifications are working. You'll get alerts for your favorite teams' games.", tag: "test" });
         return json({ ok: r.ok, status: r.status });
       }
+      if (url.pathname === "/status") {
+        // When the every-minute check last ran (saved about every 30 minutes), what it's watching, and devices
+        const [last, games, subs, sched] = await Promise.all([getJSON(env, "lastRun", null), getJSON(env, "games", {}), getJSON(env, "subs", {}), getJSON(env, "sched", {})]);
+        return json({
+          version: 2, lastCheck: last ? new Date(last.at).toISOString() : "never (is the every-minute cron trigger set?)",
+          devices: Object.keys(subs).length, teamsFollowed: Object.keys(sched),
+          games: Object.fromEntries(Object.entries(games).map(([k, g]) => [k, { state: g.state, period: g.period, started: g.started, final: g.final }])),
+        });
+      }
       if (url.pathname === "/" ) return new Response("Sports Tracker alerts are running.", { headers: CORS });
       return json({ error: "not found" }, 404);
     } catch (e) {
@@ -89,17 +98,27 @@ export async function checkGames(env, now = Date.now()) {
 
   const games = await getJSON(env, "games", {});   // "lg|eventId" -> last seen state
   const before = JSON.stringify(games);
-  // Games to look at: each team's current/next game when it's close to on, plus any game still in progress
-  const want = new Map();  // "lg|eventId" -> lg
-  await Promise.all(Object.values(teams).map(async f => {
+  // Games to look at: any game on a followed team's schedule that starts within 20 minutes or started in the last
+  // 7 hours, plus any game still in progress. (ESPN's team "next event" moves on to the following game at tip-off,
+  // so the schedule is used instead; it's saved and refreshed every 6 hours.)
+  const scheds = await getJSON(env, "sched", {});
+  let schedChanged = false;
+  await Promise.all(Object.entries(teams).map(async ([tk, f]) => {
+    const cur = scheds[tk];
+    if (cur && now - cur.at < 6 * 3600e3) return;
     try {
-      const t = await espn(`${ESPN}/${SPORT_PATH[f.lg]}/teams/${f.id}`);
-      for (const ev of t.team?.nextEvent || []) {
-        const start = Date.parse(ev.date);
-        if (start - now < 20 * 60e3 && now - start < 7 * 3600e3) want.set(`${f.lg}|${ev.id}`, f.lg);
-      }
+      const j = await espn(`${ESPN}/${SPORT_PATH[f.lg]}/teams/${f.id}/schedule`);
+      scheds[tk] = { at: now, events: (j.events || []).map(ev => [ev.id, Date.parse(ev.date)]).filter(([, t]) => t > now - 2 * 86400e3) };
+      schedChanged = true;
     } catch (e) { /* ESPN hiccup: try again next minute */ }
   }));
+  for (const k of Object.keys(scheds)) if (!teams[k]) { delete scheds[k]; schedChanged = true; }
+  if (schedChanged) await env.KV.put("sched", JSON.stringify(scheds));
+  const want = new Map();  // "lg|eventId" -> lg
+  for (const [tk, sc] of Object.entries(scheds)) {
+    const lg = tk.split("|")[0];
+    for (const [id, start] of sc.events || []) if (start - now < 20 * 60e3 && now - start < 7 * 3600e3) want.set(`${lg}|${id}`, lg);
+  }
   for (const [k, g] of Object.entries(games)) if (!g.final && now - g.seen < 8 * 3600e3) want.set(k, g.lg);
 
   const alerts = [];
@@ -113,10 +132,10 @@ export async function checkGames(env, now = Date.now()) {
     const g = games[key] = { lg, seen: prev?.seen || now, state: snap.state, period: snap.period, ended: prev?.ended || 0, started: prev?.started || false, final: prev?.final || false };
     // "seen" moves only when the game's state or period changes, so storage is written a handful of times a game
     if (!prev || prev.state !== snap.state || prev.period !== snap.period) g.seen = now;
-    // Game start: seen before tip-off/kickoff, now under way
+    // Game start: seen before tip-off/kickoff and now under way, or first seen early in the first period
     if (snap.state === "in" && !g.started) {
       g.started = true;
-      if (prev && prev.state === "pre") alerts.push({ snap, kind: "start" });
+      if ((prev && prev.state === "pre") || (!prev && snap.period <= 1 && now - snap.start < 15 * 60e3)) alerts.push({ snap, kind: "start" });
     }
     if (snap.state === "pre") return;
     // End of a period: during the break, or caught up from the line score if a break was missed
@@ -150,6 +169,8 @@ export async function checkGames(env, now = Date.now()) {
     await env.KV.put("subs", JSON.stringify(subs));
   }
   if (JSON.stringify(games) !== before) await env.KV.put("games", JSON.stringify(games));  // only write when something changed
+  const last = await getJSON(env, "lastRun", null);
+  if (!last || now - last.at > 30 * 60e3) await env.KV.put("lastRun", JSON.stringify({ at: now, watching: want.size }));
   return { checked: want.size, alerts: alerts.length, sent };
 }
 
@@ -171,7 +192,7 @@ function snapshot(ev, lg) {
   const away = side(c.competitors.find(x => x.homeAway === "away") || c.competitors[1]);
   const name = st.type?.name || "";
   return {
-    lg, id: ev.id, home, away, state: st.type?.state || "pre", period: Number(st.period) || 0,
+    lg, id: ev.id, home, away, state: st.type?.state || "pre", period: Number(st.period) || 0, start: Date.parse(ev.date) || 0,
     betweenPeriods: /END_PERIOD|HALFTIME/.test(name), detail: st.type?.shortDetail || "",
   };
 }
