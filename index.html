@@ -4039,7 +4039,7 @@ function renderCfbPlayers() {
   const groupSel = document.getElementById("cfbp-group");
   const groups = cfbpos.pos === "RB" ? [["rush", "Rushing"], ["scrim", "Scrimmage"], ["role", "Role"], ["eff", "Efficiency"], ["recv", "Receiving"]]
     : cfbpos.pos === "DL" ? [["rush", "Pass rush"], ["run", "Run defense"], ["all", "Overall"]]
-    : cfbpos.pos === "LB" ? [["lbrun", "Run defense"], ...(FB === "nfl" ? [["cov", "Coverage"]] : []), ["range", "Range & reliability"]]
+    : cfbpos.pos === "LB" ? [["lbrun", "Run defense"], ...(FB === "nfl" ? [["cov", "Coverage"]] : []), ["rush", "Pass rush"], ["range", "Tackling"]]
     : cfbpos.pos === "CB" || cfbpos.pos === "S" ? [...(FB === "nfl" ? [["dbcov", "Coverage"]] : []), ["ball", "Ball skills"], ["dbtack", FB === "nfl" ? "Tackling & penalties" : "Tackling"]]
     : [["recv", "Receiving"], ["role", "Role"], ["eff", "Efficiency"]];
   if ([...groupSel.options].map(o => o.value).join() !== groups.map(g => g[0]).join())
@@ -4338,7 +4338,8 @@ const FB_PROFILE = {
   LB: [
     ["Run defense", [["Tackles / game", fbPg("tkl"), fbF1], ["Run stops / game", fbPg("runStop"), fbF2], ["Stop %", r => r.stopPct, fbPc], ["Depth at tackle", r => r.depth, fbF1, true], ["TFL / game", fbPg("tfl"), fbF2]]],
     ["Coverage", [["Completion % allowed", r => r.cvCmpPct, fbPc, true], ["Yards / target allowed", r => r.cvYpt, fbF1, true], ["Passer rating allowed", r => r.cvRtg, fbF1, true], ["Passes defensed / game", fbPg("pd"), fbF2]]],
-    ["Range", [["Missed tackle %", r => r.missPct, fbPc, true], ["Pressures / game", r => r.pressPg, fbF2]]],
+    ["Pass rush", [["Sacks / game", fbPg("sacks"), fbF2], ["Pressures / game", r => r.pressPg, fbF2], ["Blitzes / game", fbPg("blitz"), fbF1]]],
+    ["Tackling", [["Missed tackle %", r => r.missPct, fbPc, true], ["Forced fumbles / game", fbPg("ff"), fbF2]]],
   ],
   DB: [
     ["Coverage", [["Targets / 100 snaps", r => r.tgtRate, fbF1, true], ["Completion % allowed", r => r.cvCmpPct, fbPc, true], ["Yards / target allowed", r => r.cvYpt, fbF1, true], ["Passer rating allowed", r => r.cvRtg, fbF1, true]]],
@@ -6615,7 +6616,7 @@ document.addEventListener("visibilitychange", () => {
 // ---- Defense: defensive linemen and edge rushers ----
 const newCfbd = () => ({ data: null, loading: false, error: false, sort: "press", dir: "best",
   group: ["rush", "run", "all"].includes(load("st.cfbDlGroup", "rush")) ? load("st.cfbDlGroup", "rush") : "rush",
-  lbGroup: ["lbrun", "cov", "range"].includes(load("st.cfbLbGroup", "lbrun")) ? load("st.cfbLbGroup", "lbrun") : "lbrun",
+  lbGroup: ["lbrun", "cov", "rush", "range"].includes(load("st.cfbLbGroup", "lbrun")) ? load("st.cfbLbGroup", "lbrun") : "lbrun",
   dbGroup: ["dbcov", "ball", "dbtack"].includes(load("st.cfbDbGroup", "dbcov")) ? load("st.cfbDbGroup", "dbcov") : "dbcov",
   careers: null, careersLoading: false });
 let cfbd = newCfbd();
@@ -6649,11 +6650,14 @@ const LB_STATS = [
   { key: "cvRtg", g: "cov", label: "RTG", hint: "passer rtg allowed", higher: false, fmt: v => v.toFixed(1) },
   { key: "pd", g: "cov", label: "PD", hint: "passes def.", higher: true, fmt: v => String(v) },
   { key: "int", g: "cov", label: "INT", hint: "picks", higher: true, fmt: v => String(v) },
+  { key: "sacks", g: "rush", label: "SACKS", hint: "half = 0.5", higher: true, fmt: v => String(v) },
+  { key: "press", g: "rush", label: "PRESS", hint: "sacks + hits", higher: true, fmt: v => String(v) },
+  { key: "pressPg", g: "rush", label: "PRESS/G", short: "P/G", hint: "per game", higher: true, fmt: v => v.toFixed(1) },
+  { key: "hits", g: "rush", label: "HITS", hint: "QB hits", higher: true, fmt: v => String(v) },
+  { key: "blitz", g: "rush", label: "BLITZ", hint: "times", higher: true, fmt: v => String(v) },
   { key: "missPct", g: "range", label: "MISS %", short: "MISS", hint: "missed tackles", higher: false, fmt: pctFmt },
+  { key: "solo", g: "range", label: "SOLO", hint: "tackles", higher: true, fmt: v => String(v) },
   { key: "ff", g: "range", label: "FF", hint: "forced fum.", higher: true, fmt: v => String(v) },
-  { key: "press", g: "range", label: "PRESS", hint: "sacks + hits", higher: true, fmt: v => String(v) },
-  { key: "sacks", g: "range", label: "SACKS", hint: "half = 0.5", higher: true, fmt: v => String(v) },
-  { key: "blitz", g: "range", label: "BLITZ", hint: "times", higher: true, fmt: v => String(v) },
 ];
 // Cornerbacks and safeties. Coverage, depth, YAC, missed tackles and snaps are Pro Football Reference charting (NFL);
 // penalties (pass interference, holding, illegal contact) come from play-by-play.

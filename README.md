@@ -170,14 +170,15 @@ Cards also show EPA (expected points added) per play, per dropback and per rush 
 
 On the NFL and college football Players tables, the bar under each stat is a **percentile** among qualified players at that position (100th is the best; 90th beats 90% of them; ties count half), so higher is always better whichever way the stat runs — fewer interceptions, a lower passer rating allowed. Green is 80th and up, red 20th and below; the number shows on hover or long-press.
 
-Football player pages have a **Percentiles** card for the player's position over his team's last 3 games, last 5 or the season, compared with the same qualified players as the Players tables: QB (passing with yards, TD and interceptions totals as well as per-game and rate stats, efficiency, rushing yards and TD), RB (rushing, efficiency, receiving), WR/TE (volume, role, efficiency; aDOT is gray because depth is style), DL (pass rush, run defense, overall), LB (run defense, coverage, range) and CB/S (coverage, ball skills, tackling). Counting stats are per game. College leaves out the NFL-only charting stats, and rates with a minimum sample drop out over short stretches.
+Football player pages have a **Percentiles** card for the player's position over his team's last 3 games, last 5 or the season, compared with the same qualified players as the Players tables: QB (passing with yards, TD and interceptions totals as well as per-game and rate stats, efficiency, rushing yards and TD), RB (rushing, efficiency, receiving), WR/TE (volume, role, efficiency; aDOT is gray because depth is style), DL (pass rush, run defense, overall), LB (run defense, coverage, pass rush, tackling) and CB/S (coverage, ball skills, tackling). Counting stats are per game. College leaves out the NFL-only charting stats, and rates with a minimum sample drop out over short stretches.
 
 ## Linebackers
 
 **Defense → Linebackers** on the Players page (off-ball linebackers; edge rushers stay with the DL), in three groups:
 - **Run defense**: tackles, stops (tackles that left the offense with an unsuccessful play), stop % of run tackles, depth (yards the runner had gained at the tackle; lower is better), TFL. From nflverse play-by-play (NFL) or the play text (college).
 - **Coverage** (NFL): targets when he was the defender, completion % and yards per target allowed, **passer rating allowed** on those throws, passes defensed, interceptions.
-- **Range & reliability**: missed tackle % (NFL), forced fumbles, pressures, sacks, blitzes (NFL).
+- **Pass rush**: sacks, pressures, pressures per game, QB hits (hurries in college), blitzes (NFL).
+- **Tackling**: missed tackle % (NFL), solo tackles, forced fumbles.
 
 Coverage, missed tackles, blitzes and defensive snaps come from Pro Football Reference's charting, which nflverse republishes (`pfr_advstats`, `snap_counts`). Rates need 20+ targets or 20+ tackle attempts. A linebacker's page adds a game log (tackles, stops, TFL, completions/targets and yards allowed, PD, missed tackles) and career coverage and missed tackles back to 2018. College covers run defense and tackling only; there's no public coverage charting for college.
 
