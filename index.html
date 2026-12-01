@@ -2328,10 +2328,10 @@ function periodStart() {
   return shiftDay(lastDay, -(state.pspan - 1));
 }
 
-function playerLeaders() {
+function playerLeaders(opts = {}) {
   const { info, byPlayer, col } = state.players;
-  const per = state.pmode === "per";
-  const start = periodStart();
+  const per = opts.per ?? state.pmode === "per";
+  const start = "start" in opts ? opts.start : periodStart();
 
   // Each game's day, and how many games each team played in the period.
   const gameDay = {};
@@ -2359,7 +2359,7 @@ function playerLeaders() {
       vals.low[st.key] = tot[st.volume[0]] / gp < st.volume[1];
     }
     if (BB === "nba") { const dv = bbDef.data?.players?.[pid]; vals.drapm = dv?.drapm ?? null; vals.dbpm = dv?.dbpm ?? null; }
-    list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, ...vals });
+    list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, tot, ...vals });
   }
   const k = state.psort;
   const sign = state.pdir === "desc" ? -1 : 1;
@@ -2373,6 +2373,13 @@ function playerLeaders() {
   list.forEach((r, i) => { r.rank = i + 1; });
   addPercentiles(list);
   return { list, start };
+}
+
+// The Players board (per game) for a window, memoized: player pages compare against exactly these players and percentiles.
+let boardMemo = {};
+function boardFor(start) {
+  if (boardMemo.src !== state.players || boardMemo.def !== bbDef.data) boardMemo = { src: state.players, def: bbDef.data, by: {} };
+  return boardMemo.by[start ?? "season"] ||= playerLeaders({ per: true, start }).list;
 }
 
 // Each stat's percentile among players at the same position (G, F, C) in the current list.
@@ -3306,60 +3313,47 @@ const PROFILE = [
   ["Defense", [["D-RAPM", "drapm", v => signed(v, 1), false, false, true], ["DBPM", "dbpm", v => signed(v, 1), false, false, true], ["Steals", "stl", v => v.toFixed(1)], ["Blocks", "blk", v => v.toFixed(1)]]],
 ];
 const profileSpan = { days: [0, 7, 14, 30].includes(load("st.profileSpan", 0)) ? load("st.profileSpan", 0) : 0 };
-let profilePool = {};
-function profileRows(start) {
-  if (profilePool.src === state.players && profilePool.def === bbDef.data && profilePool.start === start) return profilePool.rows;
-  const { byPlayer, col } = state.players;
-  const day = {};
-  if (start) for (const g of state.data.games) day[g.gameId] ||= etDay(g.date);
-  const rows = {};
-  for (const [pid, all] of Object.entries(byPlayer)) {
-    const lines = start ? all.filter(r => day[r[col.gameId]] >= start) : all;
-    const gp = lines.length;
-    if (!gp) continue;
-    const s = k => lines.reduce((a, r) => a + (r[col[k]] || 0), 0);
-    const t = Object.fromEntries(["min", "pts", "reb", "oreb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta"].map(k => [k, s(k)]));
-    const pg = k => t[k] / gp;
-    const dv = start ? null : bbDef.data?.players?.[pid];
-    rows[pid] = {
-      gp, mpg: t.min / gp, pts: pg("pts"), reb: pg("reb"), oreb: pg("oreb"), dreb: (t.reb - t.oreb) / gp, ast: pg("ast"), stl: pg("stl"), blk: pg("blk"), tov: pg("tov"),
-      ts: t.fga + t.fta ? t.pts / (2 * (t.fga + 0.44 * t.fta)) * 100 : null,
-      efg: t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null,
-      tp: t.tpa >= gp ? t.tpm / t.tpa * 100 : null, tpr: t.fga ? t.tpa / t.fga * 100 : null,
-      ftp: t.fta >= gp ? t.ftm / t.fta * 100 : null, ftr: t.fga ? t.fta / t.fga * 100 : null,
-      asto: t.tov ? t.ast / t.tov : null, drapm: dv?.drapm ?? null, dbpm: dv?.dbpm ?? null,
-    };
-  }
-  profilePool = { src: state.players, def: bbDef.data, start, rows };
-  return rows;
-}
 function renderDefenseCard(id) {
   const el = document.getElementById("pp-def");
   if (!state.players || !state.data?.games?.length) { el.hidden = true; return; }
   const games = state.data.games;
   const span = profileSpan.days;
   const start = span ? shiftDay(etDay(games[games.length - 1].date), -(span - 1)) : null;
-  const rows = profileRows(start);
-  const me = rows[id];
-  // season: 10+ games in the NBA; college seasons are short, so 40% of the most games anyone has played
-  const maxGp = Math.max(...Object.values(rows).map(r => r.gp));
-  const minGp = span ? 2 : BB === "nba" ? 10 : Math.max(2, Math.round(maxGp * 0.4));
-  const d1 = pid => BB !== "ncaab" || !!state.data.teams[state.players.info[pid]?.team]?.d1;
-  const pool = Object.entries(rows).filter(([pid, r]) => d1(pid) && r.gp >= minGp && r.mpg >= 10).map(([, r]) => r);
-  const pct = (key, lower) => me?.[key] == null ? null : pctOf2(pool.map(r => r[key]).filter(v => v != null), me[key], !lower);
+  // Same players and percentiles as the Players board for this stretch: per game, half of his team's games,
+  // compared with his position (G, F, C); low-volume shooters get no percentile for that shooting stat.
+  const board = boardFor(start);
+  const me = board.find(r => r.id === id);
+  const posGroup = r => ["G", "F", "C"].includes(r.pos) ? r.pos : "?";
+  const peers = me ? board.filter(r => posGroup(r) === posGroup(me)) : [];
+  const t = r => r.tot, gpOf = r => r.gp;
+  const extra = {  // card-only stats, with the board's shot-volume rule where it applies
+    ts: [r => t(r).fga + t(r).fta ? t(r).pts / (2 * (t(r).fga + 0.44 * t(r).fta)) * 100 : null, r => t(r).fga / gpOf(r) >= 5],
+    dreb: [r => (t(r).reb - t(r).oreb) / gpOf(r), () => true],
+    asto: [r => t(r).tov ? t(r).ast / t(r).tov : null, () => true],
+  };
+  const valOf = (r, key) => extra[key] ? extra[key][0](r) : r[key];
+  const pct = (key, lower) => {
+    if (!me) return null;
+    if (!extra[key]) return me.pctl?.[key] ?? null;
+    const [f, ok] = extra[key];
+    const v = f(me);
+    if (v == null || !ok(me)) return null;
+    return pctOf2(peers.filter(ok).map(f).filter(x => x != null), v, !lower);
+  };
   const bar = (p, neutral) => `<div class="dc-bar">${p == null ? "" : `<i style="width:${Math.max(3, p)}%;background:${neutral ? "var(--dc-mid)" : p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--dc-mid)"}"></i>`}</div>`;
   const seg = `<div class="seg dc-span" role="group" aria-label="Time span">${[[7, "Last week"], [14, "2 weeks"], [30, "Month"], [0, "Season"]].map(([d, l]) =>
     `<button type="button" data-pspan2="${d}" aria-pressed="${d === span}">${l}</button>`).join("")}</div>`;
+  const posName = { G: "guards", F: "forwards", C: "centers" }[me ? posGroup(me) : ""] || "players at his position";
   el.hidden = false;
   el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>
-    ${!me ? `<div class="gd-msg">No games ${span ? "in this stretch" : "this season"}.</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
+    ${!me ? `<div class="gd-msg">${span ? "Didn't play half of his team's games in this stretch" : "Hasn't played half of his team's games this season"}, so he isn't compared.</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
       const shown = stats.filter(([, , , , , seasonOnly]) => !(seasonOnly && (span || BB !== "nba")));
       return `<h3 class="dc-h">${title}</h3>${shown.map(([label, key, fmtV, lower, neutral]) => {
-        const v = me[key], p = pct(key, lower);
+        const v = valOf(me, key), p = pct(key, lower);
         return `<div class="dc-row"><div class="dc-lbl">${label}</div>${bar(p, neutral)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
       }).join("")}`;
     }).join("")}</div>
-    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${pool.length} players with ${minGp}+ games and 10+ minutes a game. Turnovers: fewer is better; 3P rate is style, so it's gray.${span && BB === "nba" ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
+    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${peers.length} ${posName} who played half their team's games, the same as the Players board. Shooting percentiles need 5+ shots a game (2+ threes or free throws for 3P% and FT%). Turnovers: fewer is better; 3P rate is style, so it's gray.${span && BB === "nba" ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button[data-pspan2]");
@@ -3370,6 +3364,16 @@ document.addEventListener("click", e => {
 });
 
 function renderCareer(seasons) {
+  // This season: the same games, players and percentiles as the Players board (the career file can lag a day,
+  // and a traded player's season is one line there)
+  const cur = state.data?.season;
+  if (cur && state.players && seasons.filter(se => se.season === cur).length === 1) {
+    const me = boardFor(null).find(r => r.id === state.playerId);
+    const i = seasons.findIndex(se => se.season === cur);
+    if (me) seasons = seasons.map((se, j) => j !== i ? se : { ...se, gp: me.gp, tot: pp.careers.tot.map(k => me.tot[k] ?? 0),
+      pct: Object.fromEntries(CSTATS.map(st => [st.key, me.pctl?.[st.key] ?? null])) });
+    else seasons = seasons.map((se, j) => j !== i ? se : { ...se, pct: {} });
+  }
   const box = document.getElementById("career-box");
   // The game log has two groups (box score, shooting); the career table three
   const logMode = ppMode === "log";
