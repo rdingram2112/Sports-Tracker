@@ -144,6 +144,8 @@ body {
   #players-box th button { font-size: 13px; letter-spacing: 0.03em; line-height: 1.1; text-align: right; justify-content: flex-end; }
   /* Efficiency on phones: five percentage columns, so drop the % sign (the headings say it) and GP */
   #players-box[data-group="eff"] .pc { display: none; }
+  #players-box[data-group="eff"] .shot { display: none; }  /* six shooting columns: the headshot makes room */
+  #players-box[data-group="eff"] .pwho { max-width: 80px; }
   #players-box[data-group="eff"] tr > :nth-child(2) { display: none; }
   #players-box[data-group="eff"] td { font-size: 13px; }
   #players-box[data-group="eff"] th, #players-box[data-group="eff"] td { padding-inline: 3px; }
@@ -359,7 +361,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .sched-game { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: inherit; }
 .sched-game:hover, .sched-game:focus-visible { background: var(--row-hover); }
 .sched-game::after { content: " ›"; color: var(--muted); font-weight: 400; }
-@media (min-width: 761px) { #players-box th, #players-box td { padding-left: 5px; padding-right: 5px; } }
+@media (min-width: 761px) { #players-box th, #players-box td { padding-left: 4px; padding-right: 4px; } }
 .dc { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
 .dc { --dc-mid: color-mix(in srgb, var(--muted) 75%, var(--surface)); }
 .dc-h { margin: 6px 0 -2px; font: 700 12px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -370,6 +372,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .dc-val small { min-width: 34px; text-align: right; }
 .dc-val b { min-width: 52px; text-align: right; }
 .dc { gap: 7px; }
+.seg.dc-mode { margin: -4px 0 10px; }
 .seg.dc-span button { padding-inline: 10px; font-size: 13px; }
 .dc-val small { font-size: 11px; color: var(--muted); }
 .dc-bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
@@ -1565,8 +1568,9 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
         </div>
       </div>
       <div class="ptools">
-        <div class="seg pmode" role="group" aria-label="Totals or per game">
+        <div class="seg pmode" role="group" aria-label="Per game, per 36 minutes or totals">
           <button type="button" data-pmode="per">Per game</button>
+          <button type="button" data-pmode="p36">Per 36</button>
           <button type="button" data-pmode="total">Totals</button>
         </div>
         <label class="psearch" for="p-search">
@@ -1941,13 +1945,18 @@ const SPORT_VIEWS = {
 };
 const sportOf = view => view === "favs" ? "favs" : view.startsWith("cfb") ? FB : BB;
 const efgOf = t => t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null;
+// True shooting: points per shooting chance (a free-throw trip is about 0.44 of one), on the FG% scale
+const tsOf = t => t.fga + t.fta ? t.pts / (2 * (t.fga + 0.44 * t.fta)) * 100 : null;
+const PER36_MIN = 12;  // Per 36 needs 12+ minutes a game, so a few garbage-time minutes can't blow up
 const pctOf = (num, den) => den ? num / den * 100 : null;
 // Percentage stats come from totals (made, attempted). `volume` is the per-game attempts a
 // player needs to rank near the top when sorting by that stat, so a 2-for-2 night can't lead.
 // `shots` describes a game's attempts in the chart tooltip.
 const PSTATS = [
   { key: "min", g: "basic", label: "MIN" },
-  { key: "efg", g: "eff", label: "eFG%", pct: true, calc: efgOf, volume: ["fga", 5], shots: t => `${t.fgm}/${t.fga} FG` },
+  { key: "ts", g: "eff", label: "TS%", pct: true, calc: tsOf, volume: ["fga", 5], shots: t => `${t.pts} pts on ${t.fga} FGA, ${t.fta} FTA` },
+  // TS% minus the league's over the same stretch, in percentage points (filled in after everyone's TS% is known)
+  { key: "rts", g: "eff", label: "rTS%", signed: true, rel: "ts", volume: ["fga", 5] },
   { key: "tpr", g: "eff", label: "3P Rate", pct: true, calc: t => pctOf(t.tpa, t.fga), volume: ["fga", 5], shots: t => `${t.tpa} of ${t.fga} shots were threes` },
   { key: "tp", g: "eff", label: "3P%", pct: true, calc: t => pctOf(t.tpm, t.tpa), volume: ["tpa", 2], shots: t => `${t.tpm}/${t.tpa} 3PT` },
   { key: "ftr", g: "eff", label: "FT Rate", pct: true, calc: t => pctOf(t.fta, t.fga), volume: ["fga", 5], shots: t => `${t.fta} FTA, ${t.fga} FGA` },
@@ -2369,7 +2378,8 @@ function periodStart() {
 
 function playerLeaders(opts = {}) {
   const { info, byPlayer, col } = state.players;
-  const per = opts.per ?? state.pmode === "per";
+  const mode = opts.mode ?? state.pmode;  // "per" (per game), "p36" (per 36 minutes) or "total"
+  const per = mode !== "total";
   const start = "start" in opts ? opts.start : periodStart();
 
   // Each game's day, and how many games each team played in the period.
@@ -2381,17 +2391,21 @@ function playerLeaders(opts = {}) {
   }
 
   let list = [];
+  const lg = { pts: 0, fga: 0, fta: 0 };  // everyone's shooting in the period, for the league's TS%
   for (const [pid, lines] of Object.entries(byPlayer)) {
     const slice = start ? lines.filter(row => gameDay[row[col.gameId]] >= start) : lines;
     const gp = slice.length;
     if (!gp) continue;
     const team = slice[gp - 1][col.team];
-    // Per game: must have played at least half of his team's games in the period.
-    if (per && gp < Math.ceil((teamGames[team] || 0) / 2)) continue;
     const tot = Object.fromEntries(PSUM.map(k => [k, 0]));
     for (const row of slice) for (const k of PSUM) tot[k] += row[col[k]];
+    for (const k in lg) lg[k] += tot[k];
+    // Per game: must have played at least half of his team's games in the period; per 36 also 12+ minutes a game.
+    if (per && gp < Math.ceil((teamGames[team] || 0) / 2)) continue;
+    if (mode === "p36" && tot.min / gp < PER36_MIN) continue;
     const p = info[pid] || { name: pid, short: pid };
-    const vals = per ? Object.fromEntries(PSUM.map(k => [k, tot[k] / gp])) : { ...tot };
+    const vals = mode === "p36" ? Object.fromEntries(PSUM.map(k => [k, k === "min" ? tot.min / gp : tot.min ? tot[k] / tot.min * 36 : 0]))
+      : per ? Object.fromEntries(PSUM.map(k => [k, tot[k] / gp])) : { ...tot };
     vals.low = {};
     for (const st of PSTATS) if (st.calc) {
       vals[st.key] = st.calc(tot);
@@ -2400,25 +2414,31 @@ function playerLeaders(opts = {}) {
     if (BB === "nba") { const dv = bbDef.data?.players?.[pid]; vals.drapm = dv?.drapm ?? null; vals.dbpm = dv?.dbpm ?? null; }
     list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, tot, ...vals });
   }
+  // rTS%: how far his TS% is above (+) or below (−) the league's in the same games
+  const lgTs = tsOf(lg);
+  for (const r of list) {
+    r.rts = r.ts == null || lgTs == null ? null : r.ts - lgTs;
+    r.low.rts = r.low.ts;
+  }
   const k = state.psort;
   const sign = state.pdir === "desc" ? -1 : 1;
   list.sort((a, b) => {
     if (k === "name") return a.name.localeCompare(b.name) * sign;
-    // For eFG%, players taking fewer than 5 shots a game go after everyone else.
+    // For TS%, players taking fewer than 5 shots a game go after everyone else.
     if (a.low?.[k] !== undefined && a.low[k] !== b.low[k]) return a.low[k] ? 1 : -1;
     if ((a[k] == null) !== (b[k] == null)) return a[k] == null ? 1 : -1;  // no value: last either way
     return ((a[k] ?? 0) - (b[k] ?? 0)) * sign || b.pts - a.pts || a.name.localeCompare(b.name);
   });
   list.forEach((r, i) => { r.rank = i + 1; });
   addPercentiles(list);
-  return { list, start };
+  return { list, start, lgTs };
 }
 
 // The Players board (per game) for a window, memoized: player pages compare against exactly these players and percentiles.
 let boardMemo = {};
-function boardFor(start) {
+function boardFor(start, mode = "per") {
   if (boardMemo.src !== state.players || boardMemo.def !== bbDef.data) boardMemo = { src: state.players, def: bbDef.data, by: {} };
-  return boardMemo.by[start ?? "season"] ||= playerLeaders({ per: true, start }).list;
+  return boardMemo.by[(start ?? "season") + "|" + mode] ||= playerLeaders({ mode, start });
 }
 
 // Each stat's percentile among players at the same position (G, F, C) in the current list.
@@ -2469,20 +2489,20 @@ function renderPlayers() {
     return;
   }
 
-  const per = state.pmode === "per";
-  const { list: leaders, start } = playerLeaders();
+  const per = state.pmode !== "total", p36 = state.pmode === "p36";
+  const { list: leaders, start, lgTs } = playerLeaders();
   const list = leaders.filter(r => bbTeamOk(r.team));  // college: Top 25 / Division I / conference
   document.querySelectorAll(".pspan button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.pspan) === state.pspan)));
   const since = start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ` : "";
   document.getElementById("p-qual").textContent = since + (per
-    ? `players in at least half their team's games · ${list.length} players`
-    : `${list.length} players`);
+    ? `players in at least half their team's games${p36 ? `, ${PER36_MIN}+ minutes a game` : ""} · ${list.length} players`
+    : `${list.length} players`) + (lgTs == null ? "" : ` · league TS% ${lgTs.toFixed(1)}`);
 
   const arrow = key => state.psort === key ? (state.pdir === "desc" ? "▼" : "▲") : "";
   head.innerHTML =
     `<th><button type="button" data-psort="name">Player <span class="arrow">${arrow("name")}</span></button></th>` +
     `<th class="${state.psort === "gp" ? "on" : ""}"><button type="button" data-psort="gp">GP <span class="arrow">${arrow("gp")}</span></button><small>games</small></th>` +
-    pstatsShown().map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.season ? "season" : s.pct ? "shooting" : per ? "per game" : "total"}</small></th>`).join("");
+    pstatsShown().map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.season ? "season" : s.rel ? "vs league" : s.pct ? "shooting" : s.key === "min" && p36 ? "per game" : p36 ? "per 36" : per ? "per game" : "total"}</small></th>`).join("");
 
   const q = state.pq.trim().toLowerCase();
   let shown = q
@@ -3246,7 +3266,8 @@ const CSTATS = [
   { key: "pts", label: "PTS", g: "basic" },
   { key: "reb", label: "REB", g: "basic" },
   { key: "ast", label: "AST", g: "basic" },
-  { key: "efg", label: "eFG%", g: "eff", pct: true },
+  { key: "ts", label: "TS%", g: "eff", pct: true },
+  { key: "rts", label: "rTS%", g: "eff", signed: true },
   { key: "tpr", label: "3P Rate", g: "eff", pct: true },
   { key: "tp", label: "3P%", g: "eff", pct: true },
   { key: "ftr", label: "FT Rate", g: "eff", pct: true },
@@ -3255,11 +3276,13 @@ const CSTATS = [
   { key: "blk", label: "BLK", g: "hustle" },
   { key: "tov", label: "TOV", g: "hustle" },
 ];
-function careerValues(t, gp) {
+// lgTs: the league's TS% for these games (a season's, or for a career the average of his seasons' weighted by his shots)
+function careerValues(t, gp, lgTs) {
   const r = (a, b) => b ? a / b * 100 : null;
+  const ts = tsOf(t);
   return {
     min: t.min / gp, pts: t.pts / gp, reb: t.reb / gp, ast: t.ast / gp, stl: t.stl / gp, blk: t.blk / gp, tov: t.tov / gp,
-    efg: t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null,
+    ts, rts: ts == null || lgTs == null ? null : ts - lgTs,
     tpr: r(t.tpa, t.fga), tp: r(t.tpm, t.tpa), ftr: r(t.fta, t.fga), ftp: r(t.ftm, t.fta),
   };
 }
@@ -3321,7 +3344,7 @@ const GLSTATS = [
   { key: "fg", label: "FG", g: "eff", m: "fgm", a: "fga" }, { key: "fgp", label: "FG%", g: "eff", rate: ["fgm", "fga"] },
   { key: "3pt", label: "3PT", g: "eff", m: "tpm", a: "tpa" }, { key: "tpp", label: "3P%", g: "eff", rate: ["tpm", "tpa"] },
   { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" }, { key: "ftp", label: "FT%", g: "eff", rate: ["ftm", "fta"] },
-  { key: "efg", label: "eFG%", g: "eff", pct: true },
+  { key: "ts", label: "TS%", g: "eff", pct: true },
 ];
 // Game log groups on phones: the box score (basics and hustle together) or shooting
 function renderGameLog(id) {
@@ -3337,7 +3360,7 @@ function renderGameLog(id) {
   const byKey = {};
   for (const g of state.data.games) byKey[g.gameId + "|" + g.team] = g;
   const fmtN = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
-  const efg = t => t.fga ? ((t.fgm + 0.5 * t.tpm) / t.fga * 100).toFixed(1) : "—";
+  const efg = t => { const v = tsOf(t); return v == null ? "—" : v.toFixed(1); };  // the % column: true shooting
   // percentages come from the made and attempted totals (a game, a month or the season)
   const rate = (s, t) => t[s.rate[1]] ? (t[s.rate[0]] / t[s.rate[1]] * 100).toFixed(1) : "—";
   const under = (s, t) => { const r = t[s.a] ? (t[s.m] / t[s.a] * 100).toFixed(1) : "—"; return `<small class="gl-pct">${r}${r === "—" ? "" : "%"}</small>`; };
@@ -3376,29 +3399,31 @@ function renderGameLog(id) {
 // NBA player page: percentile card (Savant-style) for scoring, shooting, playmaking, rebounding and defense,
 // against every rotation player over the chosen stretch (season: 10+ games; shorter: 2+ games; 10+ minutes a game)
 const PROFILE = [
-  ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["eFG%", "efg", v => v.toFixed(1) + "%"]]],
+  ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["rTS% (vs league)", "rts", v => signed(v, 1)]]],
   ["Shooting", [["3P%", "tp", v => v.toFixed(1) + "%"], ["3P rate", "tpr", v => v.toFixed(1) + "%", false, true], ["FT%", "ftp", v => v.toFixed(1) + "%"], ["FT rate", "ftr", v => v.toFixed(1) + "%"]]],
   ["Playmaking", [["Assists", "ast", v => v.toFixed(1)], ["Turnovers", "tov", v => v.toFixed(1), true], ["AST/TO", "asto", v => v.toFixed(2)]]],
   ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1)], ["Off. rebounds", "oreb", v => v.toFixed(1)], ["Def. rebounds", "dreb", v => v.toFixed(1)]]],
   ["Defense", [["D-RAPM", "drapm", v => signed(v, 1), false, false, true], ["DBPM", "dbpm", v => signed(v, 1), false, false, true], ["Steals", "stl", v => v.toFixed(1)], ["Blocks", "blk", v => v.toFixed(1)]]],
 ];
-const profileSpan = { days: [0, 7, 14, 30].includes(load("st.profileSpan", 0)) ? load("st.profileSpan", 0) : 0 };
+const profileSpan = { days: [0, 7, 14, 30].includes(load("st.profileSpan", 0)) ? load("st.profileSpan", 0) : 0,
+  mode: load("st.profileMode", "per") === "p36" ? "p36" : "per" };
 function renderDefenseCard(id) {
   const el = document.getElementById("pp-def");
   if (!state.players || !state.data?.games?.length) { el.hidden = true; return; }
   const games = state.data.games;
   const span = profileSpan.days;
   const start = span ? shiftDay(etDay(games[games.length - 1].date), -(span - 1)) : null;
-  // Same players and percentiles as the Players board for this stretch: per game, half of his team's games,
-  // compared with his position (G, F, C); low-volume shooters get no percentile for that shooting stat.
-  const board = boardFor(start);
+  // Same players and percentiles as the Players board for this stretch and mode (per game or per 36): half of his
+  // team's games (and 12+ minutes a game for per 36), compared with his position (G, F, C); low-volume shooters get
+  // no percentile for that shooting stat.
+  const p36 = profileSpan.mode === "p36";
+  const board = boardFor(start, profileSpan.mode).list;
   const me = board.find(r => r.id === id);
   const posGroup = r => ["G", "F", "C"].includes(r.pos) ? r.pos : "?";
   const peers = me ? board.filter(r => posGroup(r) === posGroup(me)) : [];
   const t = r => r.tot, gpOf = r => r.gp;
-  const extra = {  // card-only stats, with the board's shot-volume rule where it applies
-    ts: [r => t(r).fga + t(r).fta ? t(r).pts / (2 * (t(r).fga + 0.44 * t(r).fta)) * 100 : null, r => t(r).fga / gpOf(r) >= 5],
-    dreb: [r => (t(r).reb - t(r).oreb) / gpOf(r), () => true],
+  const extra = {  // card-only stats (the board's rows are already per game or per 36)
+    dreb: [r => r.reb - r.oreb, () => true],
     asto: [r => t(r).tov ? t(r).ast / t(r).tov : null, () => true],
   };
   const valOf = (r, key) => extra[key] ? extra[key][0](r) : r[key];
@@ -3413,23 +3438,28 @@ function renderDefenseCard(id) {
   const bar = (p, neutral) => `<div class="dc-bar">${p == null ? "" : `<i style="width:${Math.max(3, p)}%;background:${neutral ? "var(--dc-mid)" : p >= 80 ? "var(--good-fg)" : p <= 20 ? "var(--bad-fg)" : "var(--dc-mid)"}"></i>`}</div>`;
   const seg = `<div class="seg dc-span" role="group" aria-label="Time span">${[[7, "Last week"], [14, "2 weeks"], [30, "Month"], [0, "Season"]].map(([d, l]) =>
     `<button type="button" data-pspan2="${d}" aria-pressed="${d === span}">${l}</button>`).join("")}</div>`;
+  const modeSeg = `<div class="seg dc-span dc-mode" role="group" aria-label="Per game or per 36 minutes">${[["per", "Per game"], ["p36", "Per 36"]].map(([m, l]) =>
+    `<button type="button" data-pmode2="${m}" aria-pressed="${m === profileSpan.mode}">${l}</button>`).join("")}</div>`;
   const posName = { G: "guards", F: "forwards", C: "centers" }[me ? posGroup(me) : ""] || "players at his position";
   el.hidden = false;
-  el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>
-    ${!me ? `<div class="gd-msg">${span ? "Didn't play half of his team's games in this stretch" : "Hasn't played half of his team's games this season"}, so he isn't compared.</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
+  const why = p36 && me == null && (() => { const any = boardFor(start, "per").list.find(r => r.id === id); return any && any.tot.min / any.gp < PER36_MIN; })()
+    ? `Averages under ${PER36_MIN} minutes a game${span ? " in this stretch" : ""}, so he isn't compared per 36. Try Per game.`
+    : `${span ? "Didn't play half of his team's games in this stretch" : "Hasn't played half of his team's games this season"}, so he isn't compared.`;
+  el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>${modeSeg}
+    ${!me ? `<div class="gd-msg">${why}</div>` : `<div class="dc">${PROFILE.map(([title, stats]) => {
       const shown = stats.filter(([, , , , , seasonOnly]) => !(seasonOnly && (span || BB !== "nba")));
       return `<h3 class="dc-h">${title}</h3>${shown.map(([label, key, fmtV, lower, neutral]) => {
         const v = valOf(me, key), p = pct(key, lower);
         return `<div class="dc-row"><div class="dc-lbl">${label}</div>${bar(p, neutral)}<div class="dc-val"><b>${v == null ? "—" : fmtV(v)}</b><small>${p == null ? "" : ordinal(p)}</small></div></div>`;
       }).join("")}`;
     }).join("")}</div>
-    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}Per game, vs ${peers.length} ${posName} who played half their team's games, the same as the Players board. Shooting percentiles need 5+ shots a game (2+ threes or free throws for 3P% and FT%). Turnovers: fewer is better; 3P rate is style, so it's gray.${span && BB === "nba" ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
+    <p class="pp-note">${span ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${me.gp} for him). ` : ""}${p36 ? `Per 36 minutes (minutes are per game), vs ${peers.length} ${posName} who played half their team's games and ${PER36_MIN}+ minutes a game` : `Per game, vs ${peers.length} ${posName} who played half their team's games`}, the same as the Players board. rTS% is his TS% minus the league's over the same games. Shooting percentiles need 5+ shots a game (2+ threes or free throws for 3P% and FT%). Turnovers: fewer is better; 3P rate is style, so it's gray.${span && BB === "nba" ? " D-RAPM and DBPM are season-only." : ""}</p>`}`;
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("button[data-pspan2]");
+  const b = e.target.closest("button[data-pspan2], button[data-pmode2]");
   if (!b) return;
-  profileSpan.days = Number(b.dataset.pspan2);
-  save("st.profileSpan", profileSpan.days);
+  if (b.dataset.pmode2) { profileSpan.mode = b.dataset.pmode2; save("st.profileMode", profileSpan.mode); }
+  else { profileSpan.days = Number(b.dataset.pspan2); save("st.profileSpan", profileSpan.days); }
   renderDefenseCard(state.playerId);
 });
 
@@ -3438,9 +3468,10 @@ function renderCareer(seasons) {
   // and a traded player's season is one line there)
   const cur = state.data?.season;
   if (cur && state.players && seasons.filter(se => se.season === cur).length === 1) {
-    const me = boardFor(null).find(r => r.id === state.playerId);
+    const board = boardFor(null);
+    const me = board.list.find(r => r.id === state.playerId);
     const i = seasons.findIndex(se => se.season === cur);
-    if (me) seasons = seasons.map((se, j) => j !== i ? se : { ...se, gp: me.gp, tot: pp.careers.tot.map(k => me.tot[k] ?? 0),
+    if (me) seasons = seasons.map((se, j) => j !== i ? se : { ...se, gp: me.gp, tot: pp.careers.tot.map(k => me.tot[k] ?? 0), lgTs: board.lgTs,
       pct: Object.fromEntries(CSTATS.map(st => [st.key, me.pctl?.[st.key] ?? null])) });
     else seasons = seasons.map((se, j) => j !== i ? se : { ...se, pct: {} });
   }
@@ -3458,9 +3489,9 @@ function renderCareer(seasons) {
   });
   document.querySelectorAll(".ppmode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ppmode === ppMode)));
   if (ppMode === "log") { renderGameLog(state.playerId); return; }
-  document.getElementById("c-note").textContent = "Per game. Small numbers are percentiles among players at the same position that season (players need a quarter of the season's games to be compared).";
+  document.getElementById("c-note").textContent = "Per game. Small numbers are percentiles among players at the same position that season (players need a quarter of the season's games to be compared). rTS% is his TS% minus the league's that season (the career line uses his seasons' league averages, weighted by his shots).";
   const keys = pp.careers.tot;
-  const fmtV = (s, v) => v == null ? "—" : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : v.toFixed(1);
+  const fmtV = (s, v) => v == null ? "—" : s.signed ? signed(v, 1) : s.pct ? v.toFixed(1) + '<span class="pc">%</span>' : v.toFixed(1);
   document.getElementById("c-head").innerHTML =
     `<th><span class="th-plain">Season</span></th><th><span class="th-plain">GP</span></th>` +
     CSTATS.map(s => `<th data-g="${s.g}"><span class="th-plain">${s.label}</span></th>`).join("");
@@ -3469,20 +3500,22 @@ function renderCareer(seasons) {
     return;
   }
   const total = Object.fromEntries(keys.map(k => [k, 0]));
-  let totalGp = 0;
+  let totalGp = 0, lgW = 0, lgSum = 0;
   const rows = seasons.map(se => {
     const t = Object.fromEntries(keys.map((k, i) => [k, se.tot[i]]));
     for (const k of keys) total[k] += t[k];
     totalGp += se.gp;
-    const v = careerValues(t, se.gp);
+    const chances = t.fga + 0.44 * t.fta;
+    if (se.lgTs != null && chances) { lgW += chances; lgSum += chances * se.lgTs; }
+    const v = careerValues(t, se.gp, se.lgTs);
     const cells = CSTATS.map(s => {
-      const pc = se.pct?.[s.key];
+      const pc = s.key === "rts" ? se.pct?.rts ?? se.pct?.ts : se.pct?.[s.key];  // same order as TS% within a season
       const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : "";
       return `<td data-g="${s.g}"><span class="pv">${fmtV(s, v[s.key])}</span><span class="pp${tone}">${pc == null ? "&nbsp;" : ordinal(pc)}</span></td>`;
     }).join("");
     return `<tr><td><div class="season">${esc(se.season)}<span class="tm"${se.school ? ` title="${esc(se.school)}"` : ""}>${se.teamId ? logo("", "", `https://a.espncdn.com/i/teamlogos/ncaa/500/${se.teamId}.png`) : se.team ? logo(se.team) : ""}${esc(se.team)}</span></div></td><td class="dim">${se.gp}</td>${cells}</tr>`;
   });
-  const cv = careerValues(total, totalGp || 1);
+  const cv = careerValues(total, totalGp || 1, lgW ? lgSum / lgW : null);
   const careerRow = `<tr class="career"><td>Career</td><td>${totalGp}</td>${CSTATS.map(s => `<td data-g="${s.g}">${fmtV(s, cv[s.key])}</td>`).join("")}</tr>`;
   document.getElementById("c-rows").innerHTML = rows.join("") + careerRow;
 }
@@ -6428,8 +6461,8 @@ const bbTeamKey = abbr => { const t = state.data?.teams[abbr]; const id = t?.id 
 const bbTeamLink = abbr => BB === "nba" ? !!state.data?.teams[abbr] : !!state.data?.teams[abbr]?.d1;
 // Team page player table: time span, per game or totals, stat group (phones) and sort
 // Team page column order: counting stats, then shooting (short labels so Efficiency fits a phone)
-const BT_COLS = ["min", "usg", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "efg", "tpr", "tp", "ftr", "ftp"];
-const BT_SHORT = { efg: "eFG%", tpr: "3PR", ftr: "FTR" };
+const BT_COLS = ["min", "usg", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "ts", "rts", "tpr", "tp", "ftr", "ftp"];
+const BT_SHORT = { ts: "TS%", rts: "rTS%", tpr: "3PR", ftr: "FTR" };
 // Usage rate: the share of his team's plays he finished (a shot, free-throw trip or turnover) while on the floor.
 // USG% = 100 × (FGA + 0.44 × FTA + TOV) × (team minutes ÷ 5) ÷ (minutes × team's FGA + 0.44 × FTA + TOV),
 // with the team's totals added up over the same games he played.
@@ -6446,6 +6479,7 @@ function teamGameTotals(players) {
   return players.teamGame = out;
 }
 const btp = Object.assign({ span: 0, mode: "per", group: "basic", sort: "min", dir: "desc" }, (v => v && typeof v === "object" ? v : {})(load("st.btPlayers", null)));
+if (btp.sort === "efg") btp.sort = "ts";  // eFG% became TS%
 // NCAA quadrants: the opponent's NET rank, by where the game was played
 const QUAD_CUTS = { home: [30, 75, 160], neutral: [50, 100, 200], away: [75, 135, 240] };
 const quadOf = (rank, site) => {
@@ -6568,19 +6602,23 @@ function renderBbTeam() {
   let playersHtml = `<div class="gd-msg">Loading players…</div>`;
   if (state.players) {
     const { byPlayer, col, info } = state.players;
-    const per = btp.mode === "per";
+    const per = btp.mode !== "total", p36 = btp.mode === "p36";
     const gameDay = {};
     for (const g of state.data.games) gameDay[g.gameId] ||= etDay(g.date);
     const allDays = state.data.games.map(g => etDay(g.date)).sort();
     const start = btp.span && allDays.length ? shiftDay(allDays[allDays.length - 1], -(btp.span - 1)) : null;
     const teamGame = teamGameTotals(state.players);
+    const lgTsBt = boardFor(start).lgTs;  // the league's TS% in the same games, for rTS%
     const teamGp = new Set(state.data.games.filter(g => g.team === abbr && (!start || gameDay[g.gameId] >= start)).map(g => g.gameId)).size;
     const list = Object.entries(byPlayer).filter(([pid]) => info[pid]?.team === abbr).map(([pid, rs]) => {
       const mine = rs.filter(r => r[col.team] === abbr && (!start || gameDay[r[col.gameId]] >= start));
       const tot = Object.fromEntries(PSUM.map(k => [k, mine.reduce((a, r) => a + (r[col[k]] || 0), 0)]));
       const gp = mine.length;
       const v = { pid, name: info[pid].name, pos: info[pid].pos, gp, tot };
-      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : gp ? (per ? tot[st.key] / gp : tot[st.key]) : null;
+      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : st.rel ? null
+        : !gp ? null : p36 ? (st.key === "min" ? tot.min / gp : tot.min / gp >= PER36_MIN ? tot[st.key] / tot.min * 36 : null)  // per 36: 12+ min a game
+        : per ? tot[st.key] / gp : tot[st.key];
+      v.rts = v.ts == null || lgTsBt == null ? null : v.ts - lgTsBt;
       const tm = { min: 0, fga: 0, fta: 0, tov: 0 };
       for (const r of mine) { const g = teamGame[r[col.gameId] + "|" + abbr]; if (g) for (const k in tm) tm[k] += g[k]; }
       v.usg = tot.min && usgPlays(tm) ? 100 * usgPlays(tot) * (tm.min / 5) / (tot.min * usgPlays(tm)) : null;
@@ -6591,18 +6629,18 @@ function renderBbTeam() {
     list.sort((a, b) => k === "name" ? a.name.localeCompare(b.name) * sign : ((a[k] ?? -1) - (b[k] ?? -1)) * sign || b.min - a.min);
     const arrow = key => btp.sort === key ? (btp.dir === "desc" ? " ▼" : " ▲") : "";
     const th = (key, label, g) => `<th${g ? ` data-g="${g}"` : ""} class="${btp.sort === key ? "on" : ""}"><button type="button" data-btsort="${key}">${label}${arrow(key)}</button></th>`;
-    const cell = (st, v) => v == null ? "—" : st.pct ? v.toFixed(1) : per ? v.toFixed(1) : String(Math.round(v));
+    const cell = (st, v) => v == null ? "—" : st.signed ? signed(v, 1) : st.pct ? v.toFixed(1) : per ? v.toFixed(1) : String(Math.round(v));
     const seg = (name, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-bt${name}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
     const controls = `<div class="bt-pctl">
         ${seg("span", [[7, "Last week"], [14, "Last 2 weeks"], [30, "Last month"], [0, "Season"]], btp.span)}
-        <div class="bt-pctl-row">${seg("mode", [["per", "Per game"], ["total", "Totals"]], btp.mode)}
+        <div class="bt-pctl-row">${seg("mode", [["per", "Per game"], ["p36", "Per 36"], ["total", "Totals"]], btp.mode)}
         <span class="bt-pgroup">${seg("group", [["basic", "Basics"], ["eff", "Efficiency"], ["hustle", "Hustle"]], btp.group)}</span></div>
       </div>`;
     playersHtml = controls + (list.length ? `<div class="qblog-wrap bt-pwrap" data-group="${btp.group}"><table class="box qblog bt-players"><thead><tr>${th("name", "Player")}${th("gp", "GP")}${btStats.map(st => th(st.key, BT_SHORT[st.key] || st.label, st.g)).join("")}</tr></thead><tbody>${
       list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td class="${btp.sort === "gp" ? "on" : ""}">${p.gp}</td>${
         btStats.map(st => `<td data-g="${st.g}" class="${st.key === "pts" ? "pts " : ""}${btp.sort === st.key ? "on" : ""}">${cell(st, p[st.key])}</td>`).join("")}</tr>`).join("")
     }</tbody></table></div>` : `<div class="gd-msg">No games ${start ? "in this stretch" : "yet"}.</div>`) +
-      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${per ? "Per game" : "Totals"}; percentages come from total makes and attempts. USG% (usage rate) is the share of the team's plays he finished with a shot, free throws or a turnover while on the floor. eFG% counts a three as 1.5 makes; 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
+      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${p36 ? `Per 36 minutes (minutes per game; players under ${PER36_MIN} minutes a game show —)` : per ? "Per game" : "Totals"}; percentages come from total makes and attempts. USG% (usage rate) is the share of the team's plays he finished with a shot, free throws or a turnover while on the floor. TS% (true shooting) is points per shot, counting free throws (a trip to the line is about 0.44 of a shot); rTS% is his TS% minus the league's in the same games (${lgTsBt == null ? "—" : lgTsBt.toFixed(1) + "%"}); 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
   }
 
   const bTabs = [["schedule", "Schedule"], ["stats", "Team stats"], ["players", "Players"]];

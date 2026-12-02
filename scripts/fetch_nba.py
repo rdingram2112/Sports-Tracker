@@ -697,7 +697,8 @@ CAREER_STATS = {
     "stl": (lambda t: t["stl"] / t["gp"], None),
     "blk": (lambda t: t["blk"] / t["gp"], None),
     "tov": (lambda t: t["tov"] / t["gp"], None),
-    "efg": (lambda t: (t["fgm"] + 0.5 * t["tpm"]) / t["fga"] if t["fga"] else None, ("fga", 5)),
+    # true shooting: points per shooting chance (a free-throw trip is about 0.44 of one), on the FG% scale
+    "ts": (lambda t: t["pts"] / (2 * (t["fga"] + 0.44 * t["fta"])) if t["fga"] + t["fta"] else None, ("fga", 5)),
     "tpr": (lambda t: t["tpa"] / t["fga"] if t["fga"] else None, ("fga", 5)),
     "tp": (lambda t: t["tpm"] / t["tpa"] if t["tpa"] else None, ("tpa", 2)),
     "ftr": (lambda t: t["fta"] / t["fga"] if t["fga"] else None, ("fga", 5)),
@@ -726,6 +727,9 @@ def write_careers(players, current_year):
         if not rows:
             continue
         min_gp = max(1, round(MIN_GP_SHARE * max(r["gp"] for r in rows)))
+        # league-average true shooting that season (every player's points and shots), for rTS% on player pages
+        lg_chances = sum(r["fga"] + 0.44 * r["fta"] for r in rows)
+        lg_ts = round(sum(r["pts"] for r in rows) / (2 * lg_chances) * 100, 2) if lg_chances else None
         values = {}
         for r in rows:
             values[r["id"]] = {k: f(r) for k, (f, _) in CAREER_STATS.items()}
@@ -759,7 +763,7 @@ def write_careers(players, current_year):
                 entry["school"] = " / ".join(x[2] for x in schools)
                 entry["teamId"] = schools[-1][1]
             careers[r["id"]].append({
-                **entry, "pos": r["pos"], "gp": r["gp"],
+                **entry, "pos": r["pos"], "gp": r["gp"], "lgTs": lg_ts,
                 "tot": [r[k] for k in ("min", "pts", "reb", "ast", "stl", "blk", "tov",
                                         "fgm", "fga", "tpm", "tpa", "ftm", "fta")],
                 "pct": pct,
