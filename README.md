@@ -4,6 +4,10 @@ Pick the sport with the menu at the top right: **NBA**, **College Basketball**, 
 
 
 
+
+## Rolling net rating
+
+Basketball team pages (NBA and college) open their **Team stats** tab with a chart of net rating over the season: each game's net rating (points scored minus allowed per 100 possessions; opponent- and venue-adjusted in college, like the team ratings) as a faint dot, and the average of the last 5 games as a line from game 5 on, shaded green above zero and red below. Hover or tap for a game's date, opponent, score, its net rating and the 5-game average; arrow keys step through games, and "Show as a table" lists every game.
 ## Back from a game
 
 Tapping a player or team inside a game popup (from Live, Matchups, a team schedule or Favorites) opens their page, and **Back** returns to the page you were on with that game's popup open again on the same tab (Game, Plays or Box score) and scrolled to where you were. Closing the popup yourself (✕ or tapping outside) clears this, so it won't pop back up later.
