@@ -2479,16 +2479,18 @@ function addPercentiles(list) {
       if (r[st.key] == null || r.low?.[st.key]) continue;
       (byPos[posGroup(r)] ||= []).push(r);
     }
+    // Sort each position's values once and find every player by binary search (college pools run to thousands of
+    // players, so comparing everyone with everyone froze the page). Same result: others he beats, ties count half.
+    const lowerBound = (a, x) => { let lo = 0, hi = a.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid] < x) lo = mid + 1; else hi = mid; } return lo; };
+    const sign = st.key === "tov" ? -1 : 1;  // fewer turnovers is better
     for (const pool of Object.values(byPos)) {
       const n = pool.length;
+      const sorted = pool.map(r => sign * r[st.key]).sort((a, b) => a - b);
       for (const r of pool) {
         if (n < 2) { r.pctl[st.key] = null; continue; }
-        let below = 0, equal = 0;
-        for (const o of pool) {
-          if (o === r) continue;
-          const d = st.key === "tov" ? r[st.key] - o[st.key] : o[st.key] - r[st.key];
-          if (Math.abs(d) < 1e-9) equal++; else if (d < 0) below++;
-        }
+        const v = sign * r[st.key];
+        const below = lowerBound(sorted, v - 1e-9);
+        const equal = lowerBound(sorted, v + 1e-9) - below - 1;  // not counting himself
         r.pctl[st.key] = Math.round((below + equal / 2) / (n - 1) * 100);
       }
     }
