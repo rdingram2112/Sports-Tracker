@@ -3,6 +3,10 @@
 Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football** or **NFL**.
 
 
+
+## Back from a game
+
+Tapping a player or team inside a game popup (from Live, Matchups, a team schedule or Favorites) opens their page, and **Back** returns to the page you were on with that game's popup open again on the same tab (Game, Plays or Box score) and scrolled to where you were. Closing the popup yourself (✕ or tapping outside) clears this, so it won't pop back up later.
 ## Search
 
 The magnifying glass at the top of every tab (or `/` on a keyboard) searches every NBA, college basketball, NFL and college football team and player that has a page, and opens it. Matching ignores accents and punctuation and works on any part of a name ("shai", "gilgeous", "okst", "cowboys"). Whole-word matches rank above partial ones, then teams (the league you're on first), then players (pros before college, then by games played). The list comes from `data/search.json`, built by `scripts/build_search.py` at the end of each data update, and is downloaded only the first time you open search.

@@ -3124,6 +3124,37 @@ document.getElementById("gd-body").addEventListener("click", e => {
   box.scoringOnly = !box.scoringOnly;
   renderBox(box.data);
 });
+// Leaving the popup for a player or team page: the scores page's history entry remembers the open game (and tab and
+// scroll), so Back reopens it where you were.
+const BOX_LINKS = "button[data-profile], button[data-cfbkind], [data-bbteam], [data-cfbteam], [data-tid], a[href^='#']";
+dialog.addEventListener("click", e => {
+  if (!box.gameId || !e.target.closest(BOX_LINKS)) return;
+  const body = document.getElementById("gd-body");
+  history.replaceState({ ...(history.state || {}), box: { gameId: box.gameId, cfb: !!box.data?.cfb, tab: box.tab, all: box.all,
+    scroll: body.scrollTop } }, "", location.href);
+}, true);
+function reopenBoxFromHistory() {
+  const b = history.state?.box;
+  if (!b || dialog.open) return;
+  const { box: _, ...rest } = history.state;
+  history.replaceState(Object.keys(rest).length ? rest : null, "", location.href);  // once
+  if (b.cfb) openCfbBox(b.gameId); else openBox(b.gameId);
+  box.tab = b.tab;
+  // put the scroll back once the game has loaded; parts of it render a moment later, so hold the spot briefly
+  // (until you scroll yourself)
+  const body = document.getElementById("gd-body");
+  let pinnedSince = 0, touched = false;
+  const stop = () => { touched = true; };
+  ["wheel", "touchstart", "keydown"].forEach(ev => body.addEventListener(ev, stop, { once: true, passive: true }));
+  const until = Date.now() + 8000;
+  const t = setInterval(() => {
+    if (touched || box.gameId !== b.gameId || Date.now() > until || (pinnedSince && Date.now() - pinnedSince > 1500)) { clearInterval(t); return; }
+    if (!box.data || body.scrollHeight - body.clientHeight < (b.scroll || 0)) return;
+    if (!pinnedSince) pinnedSince = Date.now();
+    body.scrollTop = b.scroll || 0;
+  }, 100);
+}
+window.addEventListener("popstate", () => setTimeout(reopenBoxFromHistory, 0));
 // Tapping a player's name opens his page.
 document.getElementById("gd-body").addEventListener("click", e => {
   const b = e.target.closest("button[data-profile]");
