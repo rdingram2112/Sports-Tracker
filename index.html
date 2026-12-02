@@ -148,7 +148,7 @@ body {
   #players-box[data-group="eff"] .pwho { max-width: 80px; }
   #players-box[data-group="eff"] tr > :nth-child(2) { display: none; }
   #players-box[data-group="eff"] td { font-size: 13px; }
-  #players-box[data-group="eff"] th, #players-box[data-group="eff"] td { padding-inline: 3px; }
+  #players-box[data-group="eff"] th, #players-box[data-group="eff"] td { padding-inline: 2px; }
   #players-box[data-group="eff"] th button { font-size: 12px; letter-spacing: 0.02em; }
   #players-box th, #players-box td { padding-inline: 5px; }
   #players-box th:first-child, #players-box td:first-child { padding-left: 6px; }
@@ -361,7 +361,11 @@ tbody tr:hover td { background: var(--head-bg); }
 .sched-game { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: inherit; }
 .sched-game:hover, .sched-game:focus-visible { background: var(--row-hover); }
 .sched-game::after { content: " ›"; color: var(--muted); font-weight: 400; }
-@media (min-width: 761px) { #players-box th, #players-box td { padding-left: 4px; padding-right: 4px; } }
+@media (min-width: 761px) {
+  #players-box th, #players-box td { padding-left: 4px; padding-right: 4px; }
+  #players-box .pwho { max-width: 190px; }
+  #players-box .pname { white-space: normal; }  /* a long name wraps rather than widening the table */
+}
 .dc { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
 .dc { --dc-mid: color-mix(in srgb, var(--muted) 75%, var(--surface)); }
 .dc-h { margin: 6px 0 -2px; font: 700 12px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
