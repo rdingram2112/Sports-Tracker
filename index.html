@@ -1495,6 +1495,20 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .nt details { margin-top: 6px; font-size: 13px; }
 .nt summary { color: var(--muted); cursor: pointer; }
 @media (max-width: 600px) { .nt-chart { height: 180px; } }
+/* Injuries: matchup cards and the bottom of box scores */
+.inj { border-top: 1px solid var(--line); margin-top: 10px; padding: 9px 14px 2px; display: grid; gap: 7px; font-size: 13px; }
+.inj-team { display: grid; grid-template-columns: 38px 1fr; gap: 2px 8px; align-items: baseline; }
+.inj-team > b { font: 700 12px var(--font-body); letter-spacing: 0.03em; color: var(--muted); }
+.inj-list { display: flex; flex-wrap: wrap; gap: 3px 10px; min-width: 0; }
+.inj-p { display: inline-flex; align-items: baseline; gap: 5px; border: 0; background: none; padding: 0; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.inj-p:hover .inj-n { text-decoration: underline; }
+.inj-p small { color: var(--muted); font-size: 12px; }
+.inj-s { font: 700 10px/1 var(--font-body); letter-spacing: 0.04em; padding: 3px 5px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
+.inj-s.out { background: var(--bad-bg); color: var(--bad-fg); }
+.inj-none { color: var(--muted); }
+.gd-inj table td { white-space: normal; }
+.gd-inj table th:last-child, .gd-inj table td:last-child { text-align: left; }
+.gd-inj .inj-st { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -2320,6 +2334,7 @@ function bbMatchupCard(g, byTeam, total, netRank) {
     ${g.state !== "post" ? tvLine(g.tv) : ""}
     ${lineStrip(g)}
     ${statRows}${gpRow}
+    ${cardInjuries(g)}
   </article>`;
 }
 
@@ -2327,6 +2342,7 @@ function renderMatchups() {
   const daysEl = document.getElementById("days");
   const cardsEl = document.getElementById("cards");
   loadMxCalendar();
+  loadInjuries();
   const days = gameDays();
   if (!days.length) {
     daysEl.innerHTML = "";
@@ -2915,6 +2931,70 @@ const BOX_SUM = ["min", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pts", "reb", 
 const box = { gameId: null, timer: null, data: null, all: load("st.boxAll", false) === true };
 const boxCols = () => box.all ? [...BOX_BASIC, ...BOX_EXTRA] : BOX_BASIC;
 
+/* ---------- injuries ----------
+   The league report (ESPN, every team: status, injury, expected return) for upcoming games on Matchups, and each
+   game's own report (the summary's injuries) at the bottom of its box score. */
+const INJ_ORDER = { "Out": 0, "Suspension": 1, "Doubtful": 2, "Questionable": 3, "Day-To-Day": 4, "Probable": 5 };
+const injShort = st => ({ "Out": "OUT", "Suspension": "SUSP", "Doubtful": "DOUBT", "Questionable": "Q", "Day-To-Day": "DTD", "Probable": "PROB" })[st] || (st || "").toUpperCase().slice(0, 5);
+function parseInjury(i) {
+  const a = i.athlete || {};
+  const id = (/\/id\/(\d+)/.exec((a.links || []).map(l => l.href || "").join(" ")) || [])[1] || "";
+  const d = i.details || {};
+  const what = [d.side && d.type && !/^(other|illness|rest|personal)/i.test(d.type) ? d.side : "", d.type, d.detail].filter(Boolean).join(" ");
+  return { id, name: a.displayName || "", short: a.shortName || a.displayName || "", status: i.status || i.type?.description || "",
+    what: what || i.shortComment?.match(/\(([^)]+)\)/)?.[1] || "", ret: d.returnDate || "" };
+}
+const injSort = list => list.sort((x, y) => (INJ_ORDER[x.status] ?? 9) - (INJ_ORDER[y.status] ?? 9) || x.name.localeCompare(y.name));
+const retText = r => r ? `back ~${new Date(r + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
+const injPill = (p, withRet) => `<${p.id ? `button type="button" data-profile="${esc(p.id)}"` : "span"} class="inj-p"><span class="inj-s${p.status === "Out" || p.status === "Suspension" ? " out" : ""}">${esc(injShort(p.status))}</span><span class="inj-n">${esc(p.short)}</span>${p.what || (withRet && p.ret) ? `<small>${esc([p.what, withRet ? retText(p.ret) : ""].filter(Boolean).join(", "))}</small>` : ""}</${p.id ? "button" : "span"}>`;
+
+// League report, NBA: refreshed every 10 minutes while Matchups is open
+const injReport = { byTeam: null, at: 0, loading: false };
+function loadInjuries() {
+  if (BB !== "nba" || injReport.loading || (injReport.byTeam && Date.now() - injReport.at < 600e3)) return;
+  injReport.loading = true;
+  fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries", { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      if (!d) return;
+      const by = {};
+      for (const t of d.injuries || []) for (const i of t.injuries || []) {
+        const abbr = i.athlete?.team?.abbreviation;  // the player's current team (the grouping can lag a trade)
+        if (abbr) (by[abbr] ||= []).push(parseInjury(i));
+      }
+      for (const k in by) injSort(by[k]);
+      injReport.byTeam = by; injReport.at = Date.now();
+    })
+    .catch(() => {})
+    .finally(() => { injReport.loading = false; if (state.view === "matchups" && BB === "nba") renderMatchups(); });
+}
+function cardInjuries(g) {
+  if (BB !== "nba" || g.state === "post" || !injReport.byTeam) return "";
+  const line = abbr => {
+    const list = injReport.byTeam[abbr] || [];
+    return `<div class="inj-team"><b>${esc(abbr)}</b><div class="inj-list">${list.length ? list.map(p => injPill(p, false)).join("") : `<span class="inj-none">No injuries listed</span>`}</div></div>`;
+  };
+  return `<div class="inj" aria-label="Injury report">${line(g.away)}${line(g.home)}</div>`;
+}
+// A player in a matchup card's injury list opens his page
+document.getElementById("cards").addEventListener("click", e => {
+  const b = e.target.closest("button[data-profile]");
+  if (b) { e.stopPropagation(); openPlayer(b.dataset.profile); }
+});
+// A game's own report, for the box score popup
+// ESPN keeps only the current report, even for old games, so a finished game lists just the players on it who didn't
+// play in that game (someone hurt since then played, so he's left off).
+function boxInjuriesHtml(data, order) {
+  const done = data.state === "post";
+  const playedIds = abbr => new Set((data.teams.find(t => t.abbr === abbr)?.played || []).map(p => String(p.id)));
+  const teams = (data.injuries || []).map(t => done ? { ...t, list: t.list.filter(p => !playedIds(t.abbr).has(p.id)) } : t)
+    .sort((x, y) => order.indexOf(x.abbr) - order.indexOf(y.abbr));
+  if (!teams.length) return "";
+  return `<section class="gd-team gd-inj"><h3>Injuries</h3>${teams.map(t => `<div class="box-wrap"><table class="box"><thead><tr><th>${esc(t.abbr)}</th><th>Status</th><th>Injury</th></tr></thead><tbody>${
+    t.list.length ? t.list.map(p => `<tr><td>${p.id ? `<button type="button" class="ct-pl" data-profile="${esc(p.id)}">${esc(p.name)}</button>` : esc(p.name)}</td><td class="inj-st"><span class="inj-s${p.status === "Out" || p.status === "Suspension" ? " out" : ""}">${esc(injShort(p.status))}</span></td><td>${esc([p.what, retText(p.ret)].filter(Boolean).join(", ") || "—")}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="inj-none">None listed</td></tr>`}</tbody></table></div>`).join("")}<p class="pp-note">${done ? "Players on ESPN's injury report who didn't play in this game (the report is today's, so return dates are current)." : "ESPN's injury report."} Tap a player for his page.</p></section>`;
+}
+
 function parseBox(json) {
   const header = json.header?.competitions?.[0] || {};
   const st = header.status?.type || {};
@@ -2966,7 +3046,9 @@ function parseBox(json) {
     }
     return { abbr: block.team?.abbreviation, played, dnp };
   });
-  return { state: st.state, detail: st.shortDetail || st.detail || "", start: header.date, sides, teams, teamStats, plays, wpSeries, clockSpec,
+  // This game's injury report, by team
+  const injuries = (json.injuries || []).map(t => ({ abbr: t.team?.abbreviation || "", list: injSort((t.injuries || []).map(parseInjury)) }));
+  return { injuries,  state: st.state, detail: st.shortDetail || st.detail || "", start: header.date, sides, teams, teamStats, plays, wpSeries, clockSpec,
     winprob: wpSeries.length ? wpSeries[wpSeries.length - 1].p : null };
 }
 
@@ -3096,14 +3178,14 @@ function renderBox(data) {
   if (box.tab === "game") { body.innerHTML = bbGameTab(data); return; }
   if (box.tab === "drives") { body.innerHTML = bbPlaysTab(data); return; }
 
-  if (!started || !data.teams.some(t => t.played.length)) {
-    body.innerHTML = `<div class="gd-msg">The box score appears once the game tips off.</div>`;
-    return;
-  }
   // Away team first, like the score line.
   const order = [away?.abbr, home?.abbr];
+  if (!started || !data.teams.some(t => t.played.length)) {
+    body.innerHTML = `<div class="gd-msg">The box score appears once the game tips off.</div>` + boxInjuriesHtml(data, order);
+    return;
+  }
   const teams = [...data.teams].sort((x, y) => order.indexOf(x.abbr) - order.indexOf(y.abbr));
-  body.innerHTML = teams.map(teamBox).join("");
+  body.innerHTML = teams.map(teamBox).join("") + boxInjuriesHtml(data, order);
 }
 
 function loadBox(gameId, quiet) {
