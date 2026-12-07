@@ -201,11 +201,17 @@ def main():
             if not need_team:
                 time.sleep(0.2)
                 continue
-            rows = [parse_team(t) for t in box]
-            scores = {
-                c["team"]["abbreviation"]: int(c["score"])
-                for c in summary["header"]["competitions"][0]["competitors"]
-            }
+            # ESPN sometimes posts a box score without team totals (or a score) for a while: skip that game for now
+            # rather than stopping the whole update; it isn't saved, so the next run tries it again.
+            try:
+                rows = [parse_team(t) for t in box]
+                scores = {
+                    c["team"]["abbreviation"]: int(c["score"])
+                    for c in summary["header"]["competitions"][0]["competitors"]
+                }
+            except (KeyError, ValueError, TypeError) as exc:
+                print(f"  {ev['id']} {ev.get('shortName', '')}: incomplete box score ({exc}), skipped for now", file=sys.stderr)
+                continue
             for row in rows:
                 row["pts"] = scores[row["team"]]
             comp_teams = {c["team"]["abbreviation"]: c["team"] for c in ev["competitions"][0]["competitors"]}
