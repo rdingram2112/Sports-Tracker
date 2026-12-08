@@ -1509,6 +1509,30 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .gd-inj table td { white-space: normal; }
 .gd-inj table th:last-child, .gd-inj table td:last-child { text-align: left; }
 .gd-inj .inj-st { white-space: nowrap; }
+/* College basketball: projected NCAA tournament field (Standings > Bracketology) */
+.bx { display: grid; gap: 18px; }
+.bx-regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.bx-region h3, .bx h3 { margin: 0 0 8px; font: 700 20px var(--font-display); }
+.bx-games { display: grid; gap: 6px; }
+.bx-g { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.bx-t { display: grid; grid-template-columns: 24px 22px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; font-size: 14px; }
+.bx-t + .bx-t { border-top: 1px solid var(--line); }
+.bx-t .logo { width: 22px; height: 22px; }
+.bx-t[data-bbteam] { cursor: pointer; }
+.bx-t[data-bbteam]:hover .bx-nm { text-decoration: underline; }
+.bx-seed { display: inline-grid; place-items: center; width: 24px; height: 22px; border-radius: 7px; background: var(--surface-2); font: 700 12px var(--font-display); color: var(--muted); }
+.bx-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bx-nm small { font-weight: 500; color: var(--muted); margin-left: 5px; font-size: 11.5px; }
+.bx-meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bx-ffl { font: 700 10px/1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); padding: 7px 10px 0; border-top: 1px solid var(--line); }
+.bx-g > .bx-ffl:first-child { border-top: 0; }
+.bx-ffl + .bx-t { border-top: 0; }
+.bx-bubble { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.bx-bubble ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.bx-bubble ol li span { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.bx-bubble li[data-bbteam] { cursor: pointer; }
+.bx details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.bx .qblog td.tl { text-align: left; }
 </style>
 </head>
 <body>
@@ -5934,22 +5958,144 @@ function stLogo(src, id, college) {
   return `<span class="logo"><img class="logo-light" src="${esc(url)}" alt="" width="20" height="20" loading="lazy"><img class="logo-dark" src="${esc(url.replace("/500/", "/500-dark/"))}" alt="" width="20" height="20" loading="lazy"></span>`;
 }
 
+/* ---------- college basketball: projected NCAA tournament field (our own bracketology) ----------
+   From the NCAA's NET and this season's results, the way the selection committee works, roughly:
+   - automatic bids: each conference's leader (conference record, then NET); the actual champions once conference
+     tournaments decide them aren't read yet, so the leader stands in until then
+   - at-large bids: the best remaining teams by a résumé score (NET rank, with credit for Quad 1 wins and penalties
+     for Quad 3/4 losses), 68 teams in all
+   - an S-curve 1-68; the First Four are the last four at-large teams and the four weakest automatic bids
+   - regions by serpentine order down the S-curve, adjusted within each seed line to keep conference teams apart */
+const BX_REGIONS = ["East", "South", "Midwest", "West"];
+const BX_PAIRS = [[1, 16], [8, 9], [5, 12], [4, 13], [6, 11], [3, 14], [7, 10], [2, 15]];
+// Résumé score (lower is better): NET rank, minus 1.5 per Quad 1 win and 0.5 per Quad 2 win, plus 3 per Quad 3 loss
+// and 6 per Quad 4 loss.
+const bxScore = t => t.net - 1.5 * t.q[0][0] - 0.5 * t.q[1][0] + 3 * t.q[2][1] + 6 * t.q[3][1];
+let bxMemo = {};
+function bracketology() {
+  const d = state.data, net = bbt.net;
+  if (!d?.games || !net?.current) return null;
+  if (bxMemo.d === d && bxMemo.net === net) return bxMemo.out;
+  const teams = {};
+  for (const [abbr, t] of Object.entries(d.teams)) {
+    if (!t.d1 || !net.teams[abbr]?.rank) continue;
+    teams[abbr] = { abbr, name: t.short || t.name, conf: t.conf, net: net.teams[abbr].rank, w: 0, l: 0, cw: 0, cl: 0, q: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+  }
+  const byGame = {};
+  for (const g of d.games) (byGame[g.gameId] ||= []).push(g);
+  for (const pair of Object.values(byGame)) {
+    if (pair.length !== 2) continue;
+    for (const [me, op] of [[pair[0], pair[1]], [pair[1], pair[0]]]) {
+      const t = teams[me.team];
+      if (!t) continue;
+      const won = me.pts > op.pts;
+      won ? t.w++ : t.l++;
+      const o = teams[op.team];
+      if (!o) continue;  // non-Division I opponents count in the record only
+      if (o.conf === t.conf) won ? t.cw++ : t.cl++;
+      const quad = quadOf(o.net, me.neutral ? "neutral" : me.home ? "home" : "away");
+      if (quad) t.q[quad - 1][won ? 0 : 1]++;
+    }
+  }
+  const all = Object.values(teams);
+  for (const t of all) t.score = bxScore(t);
+  // automatic bids: each conference's leader
+  const byConf = {};
+  for (const t of all) (byConf[t.conf] ||= []).push(t);
+  const pct = t => t.cw + t.cl ? t.cw / (t.cw + t.cl) : 0;
+  const autos = Object.values(byConf).map(list => list.slice().sort((a, b) => pct(b) - pct(a) || (b.cw - b.cl) - (a.cw - a.cl) || a.net - b.net)[0]);
+  for (const t of autos) t.auto = true;
+  // at-large: the best of the rest
+  const rest = all.filter(t => !t.auto).sort((a, b) => a.score - b.score || a.net - b.net);
+  const nAt = 68 - autos.length;
+  const atLarge = rest.slice(0, nAt), out = rest.slice(nAt, nAt + 8);
+  // S-curve and the First Four
+  const field = [...autos, ...atLarge].sort((a, b) => a.score - b.score || a.net - b.net);
+  field.forEach((t, i) => { t.overall = i + 1; });
+  const lastIn = atLarge.slice(-4), weakAutos = autos.slice().sort((a, b) => b.score - a.score || b.net - a.net).slice(0, 4).reverse();
+  const ffPairs = [[lastIn[0], lastIn[1]], [lastIn[2], lastIn[3]], [weakAutos[0], weakAutos[1]], [weakAutos[2], weakAutos[3]]];
+  const pairOf = new Map();
+  ffPairs.forEach(pr => pr.forEach(t => pairOf.set(t, pr)));
+  const entries = [], placed = new Set();
+  for (const t of field) {
+    if (placed.has(t)) continue;
+    const pr = pairOf.get(t);
+    if (pr) { pr.forEach(x => placed.add(x)); entries.push({ teams: pr, ff: true }); }
+    else { placed.add(t); entries.push({ teams: [t] }); }
+  }
+  // seed lines (four entries each) into regions: serpentine, then the arrangement with the fewest conference clashes
+  const region = BX_REGIONS.map(() => []);
+  const perms = (a => { const out = []; const go = (rest, acc) => rest.length ? rest.forEach((x, i) => go(rest.filter((_, j) => j !== i), [...acc, x])) : out.push(acc); go(a, []); return out; })([0, 1, 2, 3]);
+  for (let line = 0; line < 16; line++) {
+    const four = entries.slice(line * 4, line * 4 + 4);
+    const snake = line % 2 ? [3, 2, 1, 0] : [0, 1, 2, 3];
+    let best = null;
+    for (const perm of perms) {
+      let clash = 0, moved = 0;
+      perm.forEach((r, i) => {
+        if (r !== snake[i]) moved++;
+        for (const e of region[r]) for (const x of e.teams) for (const y of four[i].teams) if (x.conf === y.conf) clash++;
+      });
+      const cost = clash * 10 + moved;
+      if (!best || cost < best.cost) best = { cost, perm };
+    }
+    best.perm.forEach((r, i) => { four[i].seed = line + 1; region[r].push(four[i]); });
+  }
+  const regions = BX_REGIONS.map((name, r) => {
+    const bySeed = Object.fromEntries(region[r].map(e => [e.seed, e]));
+    return { name, games: BX_PAIRS.map(([a, b]) => [bySeed[a], bySeed[b]]) };
+  });
+  bxMemo = { d, net, out: { regions, firstFour: ffPairs.map(pr => ({ seed: entries.find(e => e.teams === pr)?.seed, teams: pr, auto: pr[0].auto })), lastIn: lastIn.slice().reverse(), out, field, autos: autos.length, through: net.through } };
+  return bxMemo.out;
+}
+function bracketologyHtml(controls) {
+  if (!bbt.net) { loadNcaaNet(); return `<div class="st-controls">${controls}</div><div class="empty">Loading the NET…</div>`; }
+  if (!state.data?.games) return `<div class="st-controls">${controls}</div><div class="empty">Loading games…</div>`;
+  const b = bracketology();
+  if (!b) return `<div class="st-controls">${controls}</div><div class="empty">The NCAA hasn't released this season's NET yet (usually early December), so there's no projected field.</div>`;
+  const rec = t => `${t.w}-${t.l}`;
+  const q1 = t => `Q1 ${t.q[0][0]}-${t.q[0][1]}`;
+  const row = (seed, t) => `<div class="bx-t"${bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : ""}><span class="bx-seed">${seed}</span>${logo(t.abbr)}<span class="bx-nm">${esc(t.name)}${t.auto ? `<small>auto</small>` : ""}</span><span class="bx-meta">NET ${t.net} · ${rec(t)}</span></div>`;
+  // a First Four slot: both teams under one label (the winner plays here)
+  const slot = e => e.ff ? `<div class="bx-ffl">First Four winner</div>` + e.teams.map(t => row(e.seed, t)).join("") : row(e.seed, e.teams[0]);
+  const game = ([a, b2]) => `<div class="bx-g">${slot(a)}${slot(b2)}</div>`;
+  const li = t => `<li${bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : ""}>${esc(t.name)}<span>NET ${t.net} · ${rec(t)} · ${q1(t)}</span></li>`;
+  const through = new Date(b.through + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `<div class="st-controls">${controls}</div><div class="bx">
+    <p class="pp-note">Our projection of the 68-team field from the NCAA's NET (through ${esc(through)}) and this season's results, updated daily. ${b.autos} automatic bids go to each conference's leader (conference record, then NET) until conference tournaments decide them; the ${68 - b.autos} at-large bids and the seeds come from a résumé score: NET rank, with credit for Quad 1 wins and penalties for Quad 3 and 4 losses. Tap a team for its page.</p>
+    <section><h3>First Four</h3><div class="bx-games">${b.firstFour.map(f => `<div class="bx-g">${f.teams.map(t => row(f.seed, t)).join("")}</div>`).join("")}</div></section>
+    <div class="bx-regions">${b.regions.map(r => `<section class="bx-region"><h3>${r.name}</h3><div class="bx-games">${r.games.map(game).join("")}</div></section>`).join("")}</div>
+    <section><h3>Bubble</h3><div class="bx-bubble">
+      <div><strong>Last four in</strong><ol>${b.lastIn.map(li).join("")}</ol></div>
+      <div><strong>First four out</strong><ol>${b.out.slice(0, 4).map(li).join("")}</ol></div>
+      <div><strong>Next four out</strong><ol start="5">${b.out.slice(4, 8).map(li).join("")}</ol></div>
+    </div></section>
+    <details><summary>Full S-curve (1–68)</summary><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>#</th><th class="tl">Team</th><th>NET</th><th>Record</th><th>Q1</th><th>Q3/Q4 L</th><th>Bid</th></tr></thead><tbody>${
+      b.field.map(t => `<tr><td>${t.overall}</td><td class="tl"><span class="st-team"${bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : ""}>${logo(t.abbr)}<span class="st-nm">${esc(t.name)}</span></span></td><td>${t.net}</td><td>${rec(t)}</td><td>${t.q[0][0]}-${t.q[0][1]}</td><td>${t.q[2][1] + t.q[3][1]}</td><td>${t.auto ? "Auto" : "At-large"}</td></tr>`).join("")
+    }</tbody></table></div></details>
+  </div>`;
+}
+
 function renderStandings() {
   const sport = stSport();
   const src = ST_SOURCES[sport];
   const box = document.getElementById(isFbView(state.view) ? "fbst-body" : "bbst-body");
   document.getElementById(isFbView(state.view) ? "bbst-body" : "fbst-body").innerHTML = ""; // one set of menus at a time
   const lgName = { nba: "NBA", ncaab: "College basketball", nfl: "NFL", cfb: "College football" }[sport];
-  document.getElementById("headline").textContent = `${lgName} ${(stView.tab[sport] === "playoffs" && src.bracket) ? "projected playoffs" : src.rankings ? "standings & rankings" : "standings"}`;
+  document.getElementById("headline").textContent = `${lgName} ${(stView.tab[sport] === "playoffs" && src.bracket) ? "projected playoffs" : stView.tab[sport] === "bracketology" && sport === "ncaab" ? "bracketology" : src.rankings ? "standings & rankings" : "standings"}`;
   if (isFbView(state.view)) document.getElementById("season").textContent = lgName;
   document.getElementById("updated").textContent = "Straight from ESPN; refreshed whenever you open this page.";
   loadStandings(sport);
   const c = stView.cache[sport];
-  if (!c?.standings) { box.innerHTML = `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
+  const tabList = [["standings", "Standings"], ...(src.rankings ? [["rankings", "Rankings"]] : []), ...(sport === "cfb" ? [["top25", "Top 25"]] : []), ...(src.bracket ? [["playoffs", "Playoffs"]] : []), ...(sport === "ncaab" ? [["bracketology", "Bracketology"]] : [])];
+  const tab = tabList.some(([k]) => k === stView.tab[sport]) ? stView.tab[sport] : "standings";
+  const tabsHtml = () => `<div class="seg st-tabs" role="group" aria-label="Standings view">
+      ${tabList.map(([k, l]) => `<button type="button" data-sttab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>`;
+  // Bracketology comes from our own data, so it doesn't wait on ESPN's standings
+  if (tab === "bracketology" && sport === BB) { box.innerHTML = bracketologyHtml(tabsHtml()); return; }
+  if (!c?.standings) { box.innerHTML = (tabList.length > 1 ? `<div class="st-controls">${tabsHtml()}</div>` : "") + `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
 
   const college = sport === "ncaab" || sport === "cfb";
-  const tabList = [["standings", "Standings"], ...(src.rankings ? [["rankings", "Rankings"]] : []), ...(sport === "cfb" ? [["top25", "Top 25"]] : []), ...(src.bracket ? [["playoffs", "Playoffs"]] : [])];
-  const tab = tabList.some(([k]) => k === stView.tab[sport]) ? stView.tab[sport] : "standings";
   const apRank = {};
   const ap = c.rankings?.find(p => /^AP/i.test(p.name));
   for (const r of ap?.ranks || []) apRank[r.id] = r.rank;
@@ -5958,8 +6104,7 @@ function renderStandings() {
     return `<td class="tl"><span class="st-team"${link}>${stLogo(r.logo, r.id, college)}${badge && apRank[r.id] ? `<span class="rk">${apRank[r.id]}</span>` : ""}<span class="st-nm">${esc(r.name)}</span></span></td>`;
   };
 
-  let controls = tabList.length > 1 ? `<div class="seg st-tabs" role="group" aria-label="Standings view">
-      ${tabList.map(([k, l]) => `<button type="button" data-sttab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>` : "";
+  let controls = tabList.length > 1 ? tabsHtml() : "";
 
   let body = "";
   if (tab === "playoffs") {
@@ -6609,7 +6754,7 @@ function loadNcaaNet() {
   if (BB !== "ncaab" || bbt.net || bbt.netLoading) return;
   bbt.netLoading = true;
   fetch("data/ncaab/net.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
-    .then(d => { bbt.net = d || { teams: {}, current: false }; bbt.netLoading = false; if (["team", "matchups"].includes(state.view)) render(); });
+    .then(d => { bbt.net = d || { teams: {}, current: false }; bbt.netLoading = false; if (["team", "matchups", "standings"].includes(state.view)) render(); });
 }
 function loadBbTeamData(team) {
   loadNcaaNet();

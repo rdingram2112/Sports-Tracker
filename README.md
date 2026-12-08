@@ -6,6 +6,15 @@ Pick the sport with the menu at the top right: **NBA**, **College Basketball**, 
 
 
 
+
+## Bracketology (college basketball)
+
+Standings > **Bracketology** projects the 68-team NCAA tournament field from the NCAA's NET and this season's results, updated with the daily data:
+- **Automatic bids** (one per conference, 32): the conference leader by conference record, then NET. Conference tournament champions aren't read yet, so the leader stands in until they're decided.
+- **At-large bids** (36): the best remaining teams by a résumé score: NET rank, minus 1.5 per Quad 1 win and 0.5 per Quad 2 win, plus 3 per Quad 3 loss and 6 per Quad 4 loss (quadrants from the opponent's NET and the game site, as on team pages; games against non-Division I teams count only in the record).
+- **Seeding**: an S-curve 1–68 by the same score. The First Four are the last four at-large teams and the four weakest automatic bids.
+- **Regions** (East, South, Midwest, West): serpentine down the S-curve, then within each seed line the arrangement with the fewest same-conference teams in a region.
+The page shows the First Four, each region's first-round games (seed, NET, record), the bubble (last four in, first four out, next four out) and the full S-curve with Quad 1 records. It appears once the NCAA's NET for the season is out.
 ## Injuries (NBA)
 
 NBA Matchups cards for today's and upcoming games end with each team's current injury report from ESPN: status (OUT, DTD for day-to-day, SUSP, and Q / DOUBT / PROB when listed), the player and the injury, Out first. Basketball box scores end with an **Injuries** section: for a live or upcoming game, ESPN's report with expected return dates; for a finished game, only the players on the report who didn't play in it, because ESPN keeps just the current report (someone hurt since then played that night, so he's left off). Did-not-play reasons such as a coach's decision stay under each team's box score. Tap any player for his page.
