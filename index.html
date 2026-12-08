@@ -1561,17 +1561,13 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .bt-t[data-bbteam]:hover .bt-n { text-decoration: underline; }
 .bt-s { font: 700 11px var(--font-display); color: var(--muted); text-align: center; }
 .bt-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.bt-t.proj .bt-n { font-weight: 500; }
-.bt-t.out { color: var(--muted); }
-.bt-t.out .bt-n { font-weight: 500; }
+.bt-t.open { height: 22px; }
+.bt-who { color: var(--muted); font-size: 12px; margin-top: -6px; }
 .bt-ff { font-size: 10.5px; font-weight: 600; color: var(--accent); }
 .bt-mid { display: grid; gap: 10px; align-content: center; text-align: center; }
 .bt-mid h4 { margin: 0; font: 700 13px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .bt-mid .bt-g { text-align: left; }
 .bt-mid .bt-g::after, .bt-mid .bt-g::before { display: none; }
-.bt-champ { border: 2px solid var(--accent); border-radius: 10px; padding: 8px; background: var(--surface); }
-.bt-champ b { display: block; font: 700 18px var(--font-display); }
-.bt-champ small { color: var(--muted); font-size: 11.5px; }
 .bx-view { margin-bottom: 4px; }
 @media (max-width: 600px) { .bt-hint { display: block; } }
 .bt-hint { display: none; font-size: 12.5px; color: var(--muted); margin: -4px 0 4px; }
@@ -6090,53 +6086,36 @@ function bracketology() {
   bxMemo = { d, net, out: { regions, firstFour: ffPairs.map(pr => ({ seed: entries.find(e => e.teams === pr)?.seed, teams: pr, auto: pr[0].auto })), lastIn: lastIn.slice().reverse(), out, field, autos: autos.length, through: net.through } };
   return bxMemo.out;
 }
-// The full bracket: chalk (the higher team on our S-curve advances) from the first round to a champion.
+// The full bracket: the projected first-round matchups, with every later round left open.
 const bxView = { mode: load("st.bxView", "bracket") === "list" ? "list" : "bracket" };
 function bracketTreeHtml(b) {
-  const pick = e => e.ff ? (e.teams[0].overall < e.teams[1].overall ? e.teams[0] : e.teams[1]) : e.teams[0];
-  const better = (x, y) => (x.team.overall < y.team.overall ? x : y);
-  // a region's rounds: each slot { seed, team, ff (the First Four pair) }
-  const regionRounds = r => {
-    const r64 = r.games.map(([a, c]) => [{ seed: a.seed, team: pick(a), ff: a.ff ? a.teams : null }, { seed: c.seed, team: pick(c), ff: c.ff ? c.teams : null }]);
-    const rounds = [r64];
-    while (rounds[rounds.length - 1].length > 1) {
-      const prev = rounds[rounds.length - 1], next = [];
-      for (let i = 0; i < prev.length; i += 2) next.push([better(...prev[i]), better(...prev[i + 1])]);
-      rounds.push(next);
-    }
-    return { name: r.name, rounds, champ: better(...rounds[rounds.length - 1][0]) };
-  };
-  const regs = b.regions.map(regionRounds);
   // Final Four pairing by the 1 seeds' S-curve order: overall 1 v 4 (left), 2 v 3 (right)
-  const byOne = regs.slice().sort((x, y) => x.rounds[0][0][0].team.overall - y.rounds[0][0][0].team.overall);
-  const [tl, tr, br, bl] = byOne;  // TL = overall 1, TR = 2, BR = 3, BL = 4
-  const tRow = (sl, won, isProj) => {
-    const t = sl.team, link = bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : "";
-    const name = sl.ff ? `${sl.ff.map(x => x.abbr).join(" / ")}` : t.name;
-    const title = sl.ff ? `First Four: ${sl.ff.map(x => x.name).join(" vs ")}` : `${t.name} · NET ${t.net} · ${t.w}-${t.l}`;
-    return `<div class="bt-t${isProj ? " proj" : ""}${won === false ? " out" : ""}"${sl.ff ? "" : link} title="${esc(title)}"><span class="bt-s">${sl.seed}</span><span class="bt-n">${esc(name)}${sl.ff ? ` <span class="bt-ff">FF</span>` : ""}</span></div>`;
+  const oneOverall = r => Math.min(...(r.games[0][0].teams.map(t => t.overall)));
+  const [tl, tr, br, bl] = b.regions.slice().sort((x, y) => oneOverall(x) - oneOverall(y));
+  const tRow = e => {
+    const t = e.teams[0];
+    if (e.ff) return `<div class="bt-t" title="${esc(`First Four: ${e.teams.map(x => x.name).join(" vs ")}`)}"><span class="bt-s">${e.seed}</span><span class="bt-n">${esc(e.teams.map(x => x.abbr).join(" / "))} <span class="bt-ff">FF</span></span></div>`;
+    return `<div class="bt-t"${bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : ""} title="${esc(`${t.name} · NET ${t.net} · ${t.w}-${t.l}`)}"><span class="bt-s">${e.seed}</span><span class="bt-n">${esc(t.name)}</span></div>`;
   };
-  const game = (pair, proj) => {
-    const w = better(...pair);
-    return `<div class="bt-g">${pair.map(sl => tRow(sl, sl === w, proj)).join("")}</div>`;
+  const open = `<div class="bt-g"><div class="bt-t open"></div><div class="bt-t open"></div></div>`;
+  const firstRound = pair => `<div class="bt-g">${pair.map(tRow).join("")}</div>`;
+  const regionHtml = r => {
+    const cols = [8, 4, 2, 1].map((n, ri) => `<div class="bt-col">${
+      n > 1
+        ? Array.from({ length: n / 2 }, (_, k) => `<div class="bt-pair"><div class="bt-slot">${ri ? open : firstRound(r.games[2 * k])}</div><div class="bt-slot">${ri ? open : firstRound(r.games[2 * k + 1])}</div></div>`).join("")
+        : `<div class="bt-slot">${open}</div>`
+    }</div>`).join("");
+    return `<div class="bt-reg"><h4>${esc(r.name)}</h4><div class="bt-rounds">${cols}</div></div>`;
   };
-  const regionHtml = rg => `<div class="bt-reg"><h4>${esc(rg.name)}</h4><div class="bt-rounds">${rg.rounds.map((games, ri) => `<div class="bt-col">${
-    games.length > 1
-      ? Array.from({ length: games.length / 2 }, (_, k) => `<div class="bt-pair"><div class="bt-slot">${game(games[2 * k], ri > 0)}</div><div class="bt-slot">${game(games[2 * k + 1], ri > 0)}</div></div>`).join("")
-      : `<div class="bt-slot">${game(games[0], ri > 0)}</div>`
-  }</div>`).join("")}</div></div>`;
-  const semiL = [tl.champ, bl.champ], semiR = [tr.champ, br.champ];
-  const fL = better(...semiL), fR = better(...semiR), champ = better(fL, fR);
   const mid = `<div class="bt-mid">
-      <h4>Final Four</h4>${game(semiL, true)}
-      <h4>Championship</h4>${game([fL, fR], true)}
-      <div class="bt-champ"><small>Projected champion</small><b>${esc(champ.team.name)}</b><small>${champ.seed} seed · NET ${champ.team.net}</small></div>
-      <h4>Final Four</h4>${game(semiR, true)}
+      <h4>Final Four</h4><small class="bt-who">${esc(tl.name)} v ${esc(bl.name)}</small>${open}
+      <h4>National championship</h4>${open}
+      <h4>Final Four</h4><small class="bt-who">${esc(tr.name)} v ${esc(br.name)}</small>${open}
     </div>`;
   return `<p class="bt-hint">Scroll sideways to see the whole bracket.</p><div class="bt-wrap"><div class="bt">
       <div class="bt-side l">${regionHtml(tl)}${regionHtml(bl)}</div>${mid}<div class="bt-side r">${regionHtml(tr)}${regionHtml(br)}</div>
     </div></div>
-    <p class="pp-note">Past the first round this is chalk: the team higher on our S-curve advances every time, so it shows each team's projected path rather than a prediction of upsets. FF marks a First Four slot (the better-ranked team is carried forward). The overall No. 1 seed's region is top left and meets the No. 4 seed's region (bottom left) in the Final Four; No. 2 (top right) meets No. 3 (bottom right).</p>`;
+    <p class="pp-note">The projected first-round matchups; later rounds are left open. FF marks a First Four slot (hover or see the list below for both teams). The overall No. 1 seed's region is top left and meets the No. 4 seed's region (bottom left) in the Final Four; No. 2 (top right) meets No. 3 (bottom right).</p>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button[data-bxview]");
