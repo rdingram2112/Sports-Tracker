@@ -1533,6 +1533,48 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .bx-bubble li[data-bbteam] { cursor: pointer; }
 .bx details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .bx .qblog td.tl { text-align: left; }
+/* Bracketology: the full bracket (regions in the corners, rounds flowing to the Final Four in the middle) */
+.bt-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; margin: 0 -4px; }
+.bt { --cw: 128px; --cn: 9px; display: grid; grid-template-columns: auto 190px auto; gap: 0 6px; align-items: center; width: max-content; padding: 0 4px; }
+.bt-side { display: grid; gap: 22px; }
+.bt-reg h4 { margin: 0 0 4px; font: 700 17px var(--font-display); letter-spacing: 0.02em; }
+.bt-side.r .bt-reg h4 { text-align: right; }
+.bt-rounds { display: flex; height: 452px; }
+.bt-side.r .bt-rounds { flex-direction: row-reverse; }
+.bt-col { width: var(--cw); display: flex; flex-direction: column; }
+.bt-pair { flex: 1; display: flex; flex-direction: column; position: relative; }
+.bt-slot { flex: 1; display: flex; align-items: center; position: relative; padding: 0 var(--cn); }
+.bt-col:first-child .bt-slot { padding-left: 0; }
+.bt-side.r .bt-col:first-child .bt-slot { padding-left: var(--cn); padding-right: 0; }
+.bt-g { width: 100%; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-sm); }
+/* connectors: a stub out of each game, a vertical joining each pair, a stub into the next game */
+.bt-g::after { content: ""; position: absolute; top: 50%; right: calc(-1 * var(--cn) - 1px); width: var(--cn); border-top: 1px solid var(--muted); opacity: 0.45; }
+.bt-pair::after { content: ""; position: absolute; right: 0; top: 25%; bottom: 25%; border-right: 1px solid var(--muted); opacity: 0.45; }
+.bt-col + .bt-col .bt-g::before { content: ""; position: absolute; top: 50%; left: calc(-1 * var(--cn) - 1px); width: var(--cn); border-top: 1px solid var(--muted); opacity: 0.45; }
+.bt-side.r .bt-g::after { right: auto; left: calc(-1 * var(--cn) - 1px); }
+.bt-side.r .bt-pair::after { right: auto; left: 0; border-right: 0; border-left: 1px solid var(--muted); }
+.bt-side.r .bt-col + .bt-col .bt-g::before { left: auto; right: calc(-1 * var(--cn) - 1px); }
+.bt-col:last-child .bt-g::after { display: none; }
+.bt-t { display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 5px; height: 22px; padding: 0 6px; font-size: 12.5px; }
+.bt-t + .bt-t { border-top: 1px solid var(--line); }
+.bt-t[data-bbteam] { cursor: pointer; }
+.bt-t[data-bbteam]:hover .bt-n { text-decoration: underline; }
+.bt-s { font: 700 11px var(--font-display); color: var(--muted); text-align: center; }
+.bt-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bt-t.proj .bt-n { font-weight: 500; }
+.bt-t.out { color: var(--muted); }
+.bt-t.out .bt-n { font-weight: 500; }
+.bt-ff { font-size: 10.5px; font-weight: 600; color: var(--accent); }
+.bt-mid { display: grid; gap: 10px; align-content: center; text-align: center; }
+.bt-mid h4 { margin: 0; font: 700 13px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.bt-mid .bt-g { text-align: left; }
+.bt-mid .bt-g::after, .bt-mid .bt-g::before { display: none; }
+.bt-champ { border: 2px solid var(--accent); border-radius: 10px; padding: 8px; background: var(--surface); }
+.bt-champ b { display: block; font: 700 18px var(--font-display); }
+.bt-champ small { color: var(--muted); font-size: 11.5px; }
+.bx-view { margin-bottom: 4px; }
+@media (max-width: 600px) { .bt-hint { display: block; } }
+.bt-hint { display: none; font-size: 12.5px; color: var(--muted); margin: -4px 0 4px; }
 </style>
 </head>
 <body>
@@ -6048,6 +6090,62 @@ function bracketology() {
   bxMemo = { d, net, out: { regions, firstFour: ffPairs.map(pr => ({ seed: entries.find(e => e.teams === pr)?.seed, teams: pr, auto: pr[0].auto })), lastIn: lastIn.slice().reverse(), out, field, autos: autos.length, through: net.through } };
   return bxMemo.out;
 }
+// The full bracket: chalk (the higher team on our S-curve advances) from the first round to a champion.
+const bxView = { mode: load("st.bxView", "bracket") === "list" ? "list" : "bracket" };
+function bracketTreeHtml(b) {
+  const pick = e => e.ff ? (e.teams[0].overall < e.teams[1].overall ? e.teams[0] : e.teams[1]) : e.teams[0];
+  const better = (x, y) => (x.team.overall < y.team.overall ? x : y);
+  // a region's rounds: each slot { seed, team, ff (the First Four pair) }
+  const regionRounds = r => {
+    const r64 = r.games.map(([a, c]) => [{ seed: a.seed, team: pick(a), ff: a.ff ? a.teams : null }, { seed: c.seed, team: pick(c), ff: c.ff ? c.teams : null }]);
+    const rounds = [r64];
+    while (rounds[rounds.length - 1].length > 1) {
+      const prev = rounds[rounds.length - 1], next = [];
+      for (let i = 0; i < prev.length; i += 2) next.push([better(...prev[i]), better(...prev[i + 1])]);
+      rounds.push(next);
+    }
+    return { name: r.name, rounds, champ: better(...rounds[rounds.length - 1][0]) };
+  };
+  const regs = b.regions.map(regionRounds);
+  // Final Four pairing by the 1 seeds' S-curve order: overall 1 v 4 (left), 2 v 3 (right)
+  const byOne = regs.slice().sort((x, y) => x.rounds[0][0][0].team.overall - y.rounds[0][0][0].team.overall);
+  const [tl, tr, br, bl] = byOne;  // TL = overall 1, TR = 2, BR = 3, BL = 4
+  const tRow = (sl, won, isProj) => {
+    const t = sl.team, link = bbTeamLink(t.abbr) ? ` data-bbteam="${esc(t.abbr)}"` : "";
+    const name = sl.ff ? `${sl.ff.map(x => x.abbr).join(" / ")}` : t.name;
+    const title = sl.ff ? `First Four: ${sl.ff.map(x => x.name).join(" vs ")}` : `${t.name} · NET ${t.net} · ${t.w}-${t.l}`;
+    return `<div class="bt-t${isProj ? " proj" : ""}${won === false ? " out" : ""}"${sl.ff ? "" : link} title="${esc(title)}"><span class="bt-s">${sl.seed}</span><span class="bt-n">${esc(name)}${sl.ff ? ` <span class="bt-ff">FF</span>` : ""}</span></div>`;
+  };
+  const game = (pair, proj) => {
+    const w = better(...pair);
+    return `<div class="bt-g">${pair.map(sl => tRow(sl, sl === w, proj)).join("")}</div>`;
+  };
+  const regionHtml = rg => `<div class="bt-reg"><h4>${esc(rg.name)}</h4><div class="bt-rounds">${rg.rounds.map((games, ri) => `<div class="bt-col">${
+    games.length > 1
+      ? Array.from({ length: games.length / 2 }, (_, k) => `<div class="bt-pair"><div class="bt-slot">${game(games[2 * k], ri > 0)}</div><div class="bt-slot">${game(games[2 * k + 1], ri > 0)}</div></div>`).join("")
+      : `<div class="bt-slot">${game(games[0], ri > 0)}</div>`
+  }</div>`).join("")}</div></div>`;
+  const semiL = [tl.champ, bl.champ], semiR = [tr.champ, br.champ];
+  const fL = better(...semiL), fR = better(...semiR), champ = better(fL, fR);
+  const mid = `<div class="bt-mid">
+      <h4>Final Four</h4>${game(semiL, true)}
+      <h4>Championship</h4>${game([fL, fR], true)}
+      <div class="bt-champ"><small>Projected champion</small><b>${esc(champ.team.name)}</b><small>${champ.seed} seed · NET ${champ.team.net}</small></div>
+      <h4>Final Four</h4>${game(semiR, true)}
+    </div>`;
+  return `<p class="bt-hint">Scroll sideways to see the whole bracket.</p><div class="bt-wrap"><div class="bt">
+      <div class="bt-side l">${regionHtml(tl)}${regionHtml(bl)}</div>${mid}<div class="bt-side r">${regionHtml(tr)}${regionHtml(br)}</div>
+    </div></div>
+    <p class="pp-note">Past the first round this is chalk: the team higher on our S-curve advances every time, so it shows each team's projected path rather than a prediction of upsets. FF marks a First Four slot (the better-ranked team is carried forward). The overall No. 1 seed's region is top left and meets the No. 4 seed's region (bottom left) in the Final Four; No. 2 (top right) meets No. 3 (bottom right).</p>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-bxview]");
+  if (!b) return;
+  bxView.mode = b.dataset.bxview;
+  save("st.bxView", bxView.mode);
+  renderStandings();
+});
+
 function bracketologyHtml(controls) {
   if (!bbt.net) { loadNcaaNet(); return `<div class="st-controls">${controls}</div><div class="empty">Loading the NET…</div>`; }
   if (!state.data?.games) return `<div class="st-controls">${controls}</div><div class="empty">Loading games…</div>`;
@@ -6063,8 +6161,10 @@ function bracketologyHtml(controls) {
   const through = new Date(b.through + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `<div class="st-controls">${controls}</div><div class="bx">
     <p class="pp-note">Our projection of the 68-team field from the NCAA's NET (through ${esc(through)}) and this season's results, updated daily. ${b.autos} automatic bids go to each conference's leader (conference record, then NET) until conference tournaments decide them; the ${68 - b.autos} at-large bids and the seeds come from a résumé score: NET rank, with credit for Quad 1 wins and penalties for Quad 3 and 4 losses. Tap a team for its page.</p>
+    <div class="seg bx-view" role="group" aria-label="Bracket or list">${[["bracket", "Bracket"], ["list", "List"]].map(([k, l]) => `<button type="button" data-bxview="${k}" aria-pressed="${bxView.mode === k}">${l}</button>`).join("")}</div>
+    ${bxView.mode === "bracket" ? bracketTreeHtml(b) : ""}
     <section><h3>First Four</h3><div class="bx-games">${b.firstFour.map(f => `<div class="bx-g">${f.teams.map(t => row(f.seed, t)).join("")}</div>`).join("")}</div></section>
-    <div class="bx-regions">${b.regions.map(r => `<section class="bx-region"><h3>${r.name}</h3><div class="bx-games">${r.games.map(game).join("")}</div></section>`).join("")}</div>
+    ${bxView.mode === "list" ? `<div class="bx-regions">${b.regions.map(r => `<section class="bx-region"><h3>${r.name}</h3><div class="bx-games">${r.games.map(game).join("")}</div></section>`).join("")}</div>` : ""}
     <section><h3>Bubble</h3><div class="bx-bubble">
       <div><strong>Last four in</strong><ol>${b.lastIn.map(li).join("")}</ol></div>
       <div><strong>First four out</strong><ol>${b.out.slice(0, 4).map(li).join("")}</ol></div>
