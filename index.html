@@ -1900,9 +1900,10 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 <script>
 // matchup: also shown on matchup cards. groupStart: draws a divider before the column.
 const STATS = [
-  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true, matchup: true },
-  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true },
-  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false },
+  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true, get matchup() { return BB !== "ncaab"; } },
+  // college matchup cards show offense and defense instead of the net (the NCAA's NET orders "Most exciting")
+  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true, get matchup() { return BB === "ncaab"; } },
+  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false, get matchup() { return BB === "ncaab"; } },
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
   { key: "tpr", g: "shooting", label: "3P Rate", hint: "3PA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "tp", g: "shooting",  label: "3P%",  hint: "three-point", pct: true, higherBetter: true, matchup: true },
@@ -2371,8 +2372,13 @@ function renderMatchups() {
     cardsEl.innerHTML = `<div class="empty">${day.error ? "Couldn't reach ESPN for this day. Try again in a moment." : "Loading games…"}</div>`;
     return;
   }
-  const netRank = Object.fromEntries(rows.map(r => [r.team, r.netRank]));
-  const ordered = mx.sort === "fun" ? day.games.slice().sort((a, b) => mxScore(a, netRank, total + 50) - mxScore(b, netRank, total + 50)) : day.games;
+  // Most exciting: by the NCAA's NET in college once this season's is out, otherwise by this site's net-rating ranks
+  loadNcaaNet();
+  const ncaaNet = BB === "ncaab" && bbt.net?.current ? bbt.net : null;
+  const netRank = ncaaNet ? Object.fromEntries(Object.entries(ncaaNet.teams).map(([t, v]) => [t, v.rank]))
+    : Object.fromEntries(rows.map(r => [r.team, r.netRank]));
+  const worst = (ncaaNet ? Object.keys(ncaaNet.teams).length : total) + 50;  // unranked teams (non-Division I) count as worse than last
+  const ordered = mx.sort === "fun" ? day.games.slice().sort((a, b) => mxScore(a, netRank, worst) - mxScore(b, netRank, worst)) : day.games;
   const favSplitM = favFirst(BB, ordered, g => [{ abbr: g.away }, { abbr: g.home }]);
   const dayGamesAll = BB !== "ncaab" ? ordered : ordered.filter(g =>
     state.bbFilter === "top25" ? g.awayRank || g.homeRank : bbTeamOk(g.away) || bbTeamOk(g.home));
@@ -6598,12 +6604,15 @@ const quadOf = (rank, site) => {
   return rank <= c[0] ? 1 : rank <= c[1] ? 2 : rank <= c[2] ? 3 : 4;
 };
 
+// The NCAA's NET rankings (data/ncaab/net.json): team pages and college Matchups
+function loadNcaaNet() {
+  if (BB !== "ncaab" || bbt.net || bbt.netLoading) return;
+  bbt.netLoading = true;
+  fetch("data/ncaab/net.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(d => { bbt.net = d || { teams: {}, current: false }; bbt.netLoading = false; if (["team", "matchups"].includes(state.view)) render(); });
+}
 function loadBbTeamData(team) {
-  if (BB === "ncaab" && !bbt.net && !bbt.netLoading) {
-    bbt.netLoading = true;
-    fetch("data/ncaab/net.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
-      .then(d => { bbt.net = d || { teams: {}, current: false }; bbt.netLoading = false; if (state.view === "team") render(); });
-  }
+  loadNcaaNet();
   const id = bbTeamKey(team);
   if (!id || bbt.schedules[id]) return;
   bbt.schedules[id] = { loading: true };

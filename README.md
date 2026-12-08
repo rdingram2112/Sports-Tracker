@@ -107,7 +107,7 @@ Pick **NFL** in the sport menu. It has the same views as college football (the s
 Pick **College Basketball** in the sport menu. It has the same views as the NBA, for men's Division I (`#cbbstats`, `#cbbmatchups`, `#cbbplayers`, `#cbblive`, `#cbbplayer-<id>`):
 
 - **Team stats**: every Division I team's trailing stats over the last X games, ranked among all Division I teams (games against non-Division I opponents count toward a team's numbers, but those opponents aren't ranked). Green is top 25, red bottom 25. AP rankings show beside team names.
-- **Matchups**: any game day of the season, with records, lines and both teams' stats, by time or **Most exciting** (opponent-adjusted net-rating ranks).
+- **Matchups**: any game day of the season, with records, lines and both teams' stats, by time or **Most exciting** (ordered by the NCAA's NET once this season's is out, otherwise by this site's opponent-adjusted net-rating ranks; each card shows both teams' NET). College cards show adjusted offensive and defensive ratings (ORTG, DRTG) in place of the net rating.
 - **Players**: the same stats, periods and position percentile bars as the NBA.
 - **Player pages**: bio (position, class, hometown), the same Career / Game log switch (college career with percentiles among players at the same position each season, or this season's games), a **Percentiles** card like the NBA's (without D-RAPM and DBPM; same players and percentiles as the Players board), and a shot chart compared with every Division I shot this season.
 - **Live scores** with the same Game / Plays / Box score popup as the NBA (halves instead of quarters).
