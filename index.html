@@ -6172,6 +6172,12 @@ function renderStandings() {
       ${tabList.map(([k, l]) => `<button type="button" data-sttab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>`;
   // Bracketology comes from our own data, so it doesn't wait on ESPN's standings
   if (tab === "bracketology" && sport === BB) { box.innerHTML = bracketologyHtml(tabsHtml()); return; }
+  // The real College Football Playoff bracket (once it's set) also comes from our own data
+  if (tab === "playoffs" && sport === "cfb" && FB === "cfb") {
+    if (!cfb.data) loadCfb();
+    const real = cfpActual();
+    if (real) { box.innerHTML = `<div class="st-controls">${tabsHtml()}</div>` + renderCfpActual(real); return; }
+  }
   if (!c?.standings) { box.innerHTML = (tabList.length > 1 ? `<div class="st-controls">${tabsHtml()}</div>` : "") + `<div class="empty">${c?.error ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
 
   const college = sport === "ncaab" || sport === "cfb";
@@ -6728,7 +6734,7 @@ function bracketNfl(groups) {
 // Pieces shared by the bracket drawings: team rows, "winner of" slots and game boxes
 function treeParts() {
   const team = t => t
-    ? `<div class="cb-t"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.record || "")}</span></div>`
+    ? `<div class="cb-t${t.won === true ? " win" : t.won === false ? " lose" : ""}"><span class="bk-seed">${t.seed}</span>${stLogo(t.logo, t.id, true)}<span class="bk-nm">${esc(t.name)}${t.champ ? `<small class="bk-champ">${esc(t.champ)} champ</small>` : ""}</span><span class="bk-rec">${esc(t.score != null ? String(t.score) : t.record || "")}</span></div>`
     : `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">TBD</span></div>`;
   const slot = text => `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">${esc(text)}</span></div>`;
   const box = (label, a, b) => `<div class="cb-box"><div class="cb-label">${esc(label)}</div>${a}${b}</div>`;
@@ -6747,6 +6753,67 @@ function renderTree(tree, title) {
     <p class="pp-note cb-swipe">Swipe sideways to see the whole bracket.</p></section>`;
 }
 
+// College football: conference title-game winners this season ({ team id: conference short name }), from the
+// games the daily update saved (a game noted "... Championship" between two teams of the same conference)
+function cfbTitleWinners() {
+  const d = cfb.data;
+  if (!d?.weeks) return {};
+  const out = {};
+  for (const w of d.weeks) for (const g of w.games || []) {
+    if (g.state !== "post" || !/championship/i.test(g.note || "") || /playoff/i.test(g.note || "")) continue;
+    const a = g.away, h = g.home, ta = d.teams[a?.id], th = d.teams[h?.id];
+    if (!ta || !th || ta.conf !== th.conf) continue;
+    const win = Number(a.score) > Number(h.score) ? a : h;
+    out[win.id] = d.conferences?.[d.teams[win.id].conf]?.short || "";
+  }
+  return out;
+}
+// The real College Football Playoff once the field is set: ESPN's CFP games carry each team's seed (in "rank"),
+// and later rounds fill in as teams advance. Returns null until the first-round matchups are known.
+function cfpActual() {
+  const d = cfb.data;
+  const week = d?.weeks?.find(w => /^cfp$/i.test(w.label || ""));
+  if (!week) return null;
+  const games = week.games.slice().sort((x, y) => (x.start || "").localeCompare(y.start || ""));
+  const known = side => side?.id && !String(side.id).startsWith("-") && d.teams[side.id] && side.rank;
+  const first = games.filter(g => /first round/i.test(g.note || ""));
+  if (first.length < 4 || !first.every(g => known(g.away) && known(g.home))) return null;
+  const champs = cfbTitleWinners();
+  const tm = (side, g) => {
+    if (!known(side)) return null;
+    const t = d.teams[side.id], done = g.state === "post", live = g.state === "in";
+    const other = side === g.away ? g.home : g.away;
+    return { seed: side.rank, id: side.id, name: t.name, logo: t.logo, record: side.record || "", champ: champs[side.id] || "",
+      score: done || live ? side.score : null, won: done ? Number(side.score) > Number(other?.score) : null };
+  };
+  const bowl = g => (/at the (.+?)(?: Presented by| Classic|$)/i.exec(g.note || "") || [])[1]?.replace(/^(Vrbo|Goodyear|Chick-fil-A|Capital One|Allstate) /, "") || "";
+  return { games, first, quarters: games.filter(g => /quarterfinal/i.test(g.note || "")), semis: games.filter(g => /semifinal/i.test(g.note || "")),
+    final: games.find(g => /national championship/i.test(g.note || "")), tm, bowl };
+}
+function renderCfpActual(a) {
+  const t = treeParts();
+  const r1 = [[8, 9, 1], [5, 12, 4], [6, 11, 3], [7, 10, 2]];
+  const firstOf = (hi, lo) => a.first.find(g => [g.away.rank, g.home.rank].includes(hi) && [g.away.rank, g.home.rank].includes(lo));
+  const side = (g, which) => g ? a.tm(g[which], g) : null;
+  const boxOf = (label, g, slotA, slotB) => {
+    const home = side(g, "home"), away = side(g, "away");
+    return t.box(label, home ? t.team(home) : t.slot(slotA), away ? t.team(away) : t.slot(slotB));
+  };
+  const qf = r1.map(([hi, lo, bye]) => a.quarters.find(g => g.home?.rank === bye || g.away?.rank === bye));
+  const semi = [0, 1].map(i => {
+    const teams = [qf[i * 2], qf[i * 2 + 1]];  // the semifinal these two quarterfinals feed: the one holding their teams, else by date
+    const ids = g => [g?.home, g?.away].filter(x => x?.id && !String(x.id).startsWith("-") && cfb.data.teams[x.id]).map(x => x.id);  // real teams only (TBD is a placeholder, id -1 / -2)
+    return a.semis.find(g => ids(g).some(id => teams.some(q => ids(q).includes(id)))) || a.semis[i];
+  });
+  const tree = { rows: 4, cols: [
+    ["First round", r1.map(([hi, lo]) => { const g = firstOf(hi, lo); return t.box(`First round · at ${a.tm(g.home, g)?.name || ""}`, t.team(side(g, "home")), t.team(side(g, "away"))); }), "in0"],
+    ["Quarterfinals", r1.map(([hi, lo], i) => boxOf(`Quarterfinal${qf[i] && a.bowl(qf[i]) ? ` · ${a.bowl(qf[i])}` : ""}`, qf[i], `Winner ${hi}/${lo}`, `Winner ${hi}/${lo}`)), "in1"],
+    ["Semifinals", semi.map((g, i) => boxOf(`Semifinal${g && a.bowl(g) ? ` · ${a.bowl(g)}` : ""}`, g, `Quarterfinal ${i * 2 + 1} winner`, `Quarterfinal ${i * 2 + 2} winner`)), "in2"],
+    ["Championship", [boxOf("National Championship", a.final, "Semifinal 1 winner", "Semifinal 2 winner")], "in2"],
+  ] };
+  return renderTree(tree, "College Football Playoff") + `<p class="pp-note">The actual bracket, set by the committee: seeds 1–4 have byes and host the quarterfinals; first-round games are at the higher seed. Scores and winners fill in as games finish. "Champ" marks conference champions.</p>`;
+}
+
 function bracketCfp(groups, rankings, saved) {
   // Always the committee's rankings: ESPN's current list when it has them, otherwise the latest release the
   // daily update saved (some weeks the new AP poll is out before the committee's). Never the AP poll.
@@ -6755,11 +6822,16 @@ function bracketCfp(groups, rankings, saved) {
   if (!poll) return null;
   const rank = {};
   for (const r of poll.ranks) rank[r.id] = r;
-  // Projected champion of each conference: its leader (the better of the two division leaders where a conference has divisions)
-  const byConf = {};
+  // Champion of each conference: the title-game winner once that game is played, otherwise its leader (the better
+  // of the two division leaders where a conference has divisions)
+  const titles = cfbTitleWinners();
+  const byConf = {}, decided = new Set();
   for (const g of groups) {
     const conf = g.parentShort || g.short || g.name;
     if (/indep/i.test(conf) || !g.rows.length) continue;
+    const won = g.rows.find(r => titles[r.id] != null);
+    if (won) { byConf[conf] = won; decided.add(conf); continue; }
+    if (decided.has(conf)) continue;
     const lead = g.rows[0];
     const cur = byConf[conf];
     const better = (x, y) => (rank[x.id]?.rank ?? 99) - (rank[y.id]?.rank ?? 99) || recPct(y.conf) - recPct(x.conf) || recPct(y.record) - recPct(x.record);
@@ -6776,7 +6848,7 @@ function bracketCfp(groups, rankings, saved) {
   const field = [...autos, ...atLarge].sort(order).slice(0, 12)
     .map((r, i) => bkTeam(r, i + 1, { rank: rank[r.id]?.rank, champ: autoIds.has(r.id) ? r.champOf : "" }));
   return { cfp: true, field: Object.fromEntries(field.map(t => [t.seed, t])),
-    note: `The 12-team field if the season ended today: the five highest-ranked conference champions (each conference's current leader, marked) plus the seven highest-ranked other teams, seeded by the ${poll.full}${!live && poll.week ? ` (${poll.week}${poll.date ? `, released ${new Date(poll.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}; the newest the committee has put out)` : ""}. Seeds 1–4 get byes; first-round games are at the higher seed. No game results are projected.` };
+    note: `The 12-team field if the season ended today: the five highest-ranked conference champions (title-game winners once those are played, otherwise each conference's current leader; marked) plus the seven highest-ranked other teams, seeded by the ${poll.full}${!live && poll.week ? ` (${poll.week}${poll.date ? `, released ${new Date(poll.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}; the newest the committee has put out)` : ""}. Seeds 1–4 get byes; first-round games are at the higher seed. No game results are projected.` };
 }
 
 // The College Football Playoff drawn as a bracket: first round → quarterfinals → semifinals → title game
