@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_cfb import (RESULT_COLS, EPA_COLS, ADJ_COLS, PBP_KEYS, PBP_COLS, RATE_SPLITS, ADJ_RATE_COLS,  # noqa: E402
-                      SIT_COLS, box_numbers, adjust_for_opponents, betting_line, calendar_weeks, get_json, load, overall_record)
+                      SIT_COLS, TAO_COLS, box_numbers, adjust_for_opponents, betting_line, calendar_weeks, get_json, load, overall_record)
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 ATHLETE = "https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes"
@@ -430,6 +430,31 @@ CAREER_KINDS = {
 }
 
 
+def three_and_outs(pbp, gid_map, teams_by_abbr):
+    """{(ESPN game id, team id): [drives, three-and-outs]}: a three-and-out is a drive that ends in a punt without a
+    first down. Drives that just run out the half or the game aren't counted."""
+    drives = {}
+    for p in pbp:
+        team = teams_by_abbr.get(p.get("posteam") or "")
+        gid = gid_map.get(p.get("game_id"))
+        if not team or not gid or not p.get("fixed_drive"):
+            continue
+        d = drives.setdefault((gid, team, p["fixed_drive"]), {"result": "", "fd": 0.0})
+        d["result"] = p.get("fixed_drive_result") or d["result"]
+        try:
+            d["fd"] = max(d["fd"], float(p.get("drive_first_downs") or 0))
+        except ValueError:
+            pass
+    out = {}
+    for (gid, team, _), d in drives.items():
+        if not d["result"] or d["result"] == "End of half":
+            continue
+        c = out.setdefault((gid, team), [0, 0])
+        c[0] += 1
+        c[1] += d["result"] == "Punt" and d["fd"] == 0
+    return out
+
+
 def build_careers(kind, past, extra_bio, year, season_charting=None):
     """ESPN bio and career lines (refreshed weekly) plus our past-season EPA, like data/cfb/*careers.json."""
     cfg = CAREER_KINDS[kind]
@@ -687,18 +712,22 @@ def main():
     except Exception as exc:
         print(f"  honors failed: {exc}", file=sys.stderr)
 
+    tao = three_and_outs(pbp, gid_map, teams_by_abbr)
+    print(f"Three-and-outs: {sum(v[1] for v in tao.values())} of {sum(v[0] for v in tao.values())} drives")
     for r in results:
         gid, me, opp = r[0], r[3], r[4]
         sc = sit_cache.get(gid) or {}
         t3, rz = sc.get("third") or {}, sc.get("rz") or {}
         r.extend((t3.get(me) or [None, None]) + (rz.get(me) or [None, None]) + (t3.get(opp) or [None, None]) + (rz.get(opp) or [None, None]))
+        r.extend(tao.get((gid, me), [None, None]) + tao.get((gid, opp), [None, None]))  # drives and three-and-outs: offense, defense
     (DIR / "situational.json").write_text(json.dumps(sit_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "boxscores.json").write_text(json.dumps(box_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "lines.json").write_text(json.dumps(line_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "season.json").write_text(json.dumps({
         "season": year, "updated": now, "current": current, "poll": None, "ranks": {},
         "conferences": confs, "teams": dict(sorted(teams.items())), "weeks": out_weeks,
-        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS, "results": results,
+        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS,
+        "results": results,
     }, separators=(",", ":")))
     print(f"Saved data/nfl/season.json: {len(out_weeks)} weeks, {len(done)} completed games")
 

@@ -54,6 +54,7 @@ RATE_SPLITS = [("Succ", "N", 150), ("EarlyS", "EarlyN", 120), ("LateS", "LateN",
 ADJ_RATE_COLS = ["adjOff" + e for e, _, _ in RATE_SPLITS] + ["adjDef" + e for e, _, _ in RATE_SPLITS]
 # 3rd downs (from the box score, every play) and red-zone trips/touchdowns, offense then what the defense allowed
 SIT_COLS = ["offThirdC", "offThirdA", "offRzTd", "offRzN", "defThirdC", "defThirdA", "defRzTd", "defRzN"]
+TAO_COLS = ["offDrives", "off3o", "defDrives", "def3o"]  # drives and three-and-outs, offense and defense
 THIRD_CACHE = DIR / "thirddowns.json"
 PLAYS_CACHE = DIR / "playstats.json"
 QB_CACHE = DIR / "qbgames.json"
@@ -340,7 +341,8 @@ def fetch_play_stats(year, weeks, games_by_id, teams):
     wanted = {}
     for w in weeks:
         done = [g["id"] for g in w["games"] if g["state"] == "post" and g["id"] in games_by_id]
-        if not done or all(f"{gid}|{tid}" in cache and f"rz:{gid}|{tid}" in cache for gid in done for tid in games_by_id[gid]):
+        if not done or all(f"{gid}|{tid}" in cache and f"rz:{gid}|{tid}" in cache and f"tao:{gid}|{tid}" in cache
+                           for gid in done for tid in games_by_id[gid]):
             continue
         stype = "regular" if w["stype"] == 2 else "postseason"
         wanted[(stype, w["week"] if stype == "regular" else 1)] = True
@@ -358,10 +360,35 @@ def fetch_play_stats(year, weeks, games_by_id, teams):
             if tid:
                 cache[f"{gid}|{tid}"] = play_counts(ps)
                 cache[f"rz:{gid}|{tid}"] = red_zone(ps)
+                cache[f"tao:{gid}|{tid}"] = three_and_outs(ps)
         print(f"Play-by-play {stype} week {week}: {len(plays)} plays")
         time.sleep(0.5)
     PLAYS_CACHE.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
     return cache
+
+
+def three_and_outs(plays):
+    """[drives, three-and-outs] for one offense in one game: a three-and-out is a drive that ends in a punt without a
+    first down (a later play in the drive starting at 1st down). Drives that run out the half or the game don't count."""
+    drives = {}
+    for p in plays:
+        d = drives.setdefault(p.get("driveId"), {"snaps": [], "punt": False, "clock": False})
+        t = p.get("playType") or ""
+        if t in RUSH_TYPES | PASS_TYPES or t in FUMBLE_TYPES:
+            d["snaps"].append(p)
+        if "Punt" in t:
+            d["punt"] = True
+        if t in ("End of Half", "End of Game"):
+            d["clock"] = True
+    n = tao = 0
+    for d in drives.values():
+        if not d["snaps"] or (d["clock"] and not d["punt"]):
+            continue
+        n += 1
+        snaps = sorted(d["snaps"], key=lambda p: (p.get("period") or 0, -(p.get("clock") or {}).get("minutes", 0) * 60 - (p.get("clock") or {}).get("seconds", 0)))
+        first_down = any(p.get("down") == 1 for p in snaps[1:])
+        tao += d["punt"] and not first_down
+    return [n, tao]
 
 
 def red_zone(plays):
@@ -682,6 +709,7 @@ def main():
         t3 = third_cache.get(gid) or {}
         rz_me, rz_opp = pbp.get(f"rz:{gid}|{me}"), pbp.get(f"rz:{gid}|{opp}")
         r.extend((t3.get(me) or [None, None]) + (rz_me or [None, None]) + (t3.get(opp) or [None, None]) + (rz_opp or [None, None]))
+        r.extend((pbp.get(f"tao:{gid}|{me}") or [None, None]) + (pbp.get(f"tao:{gid}|{opp}") or [None, None]))  # drives, three-and-outs
     DIR.mkdir(parents=True, exist_ok=True)
     THIRD_CACHE.write_text(json.dumps(third_cache, separators=(",", ":"), sort_keys=True))
     BOX_CACHE.write_text(json.dumps(box_cache, separators=(",", ":"), sort_keys=True))
@@ -695,7 +723,7 @@ def main():
         "conferences": confs,
         "teams": dict(sorted(teams.items())),
         "weeks": out_weeks,
-        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS,
+        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS,
         "results": results,
     }, separators=(",", ":")))
     print(f"Saved {OUT}: {len(out_weeks)} weeks, {len(results) // 2} completed games "
