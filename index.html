@@ -915,6 +915,10 @@ button.ct-opp:hover .full { text-decoration: underline; }
   #cfbt-box[data-group^="succ"] td { font-size: 13px; }
   #cfbt-box[data-group^="succ"] th, #cfbt-box[data-group^="succ"] td { padding-inline: 3px; }
   #cfbt-box[data-group^="succ"] th button { font-size: 12px; letter-spacing: 0.02em; }
+  /* six columns with three-digit college ranks: a little tighter still, and the logo makes room */
+  #cfbt-box[data-group^="succ"] th, #cfbt-box[data-group^="succ"] td { padding-inline: 2px; }
+  #cfbt-box[data-group^="succ"] .rk, #cfbt-box[data-group^="succ"] td small { font-size: 10.5px; }
+  #cfbt-box[data-group^="succ"] .tteam .logo { display: none; }
 }
 .cfb-card .mhead { background: var(--head-bg); }
 .cfb-card .mhead .val { align-items: center; gap: 6px; padding-block: 6px; }
@@ -3910,7 +3914,7 @@ function loadCfb() {
     .then(d => {
       const c = Object.fromEntries(d.resultCols.map((k, i) => [k, i]));
       // EPA, success, sack, pressure and havoc columns, by name (offX/defX/adjOffX/adjDefX)
-      const extra = d.resultCols.filter(k => /^(off|def|adjOff|adjDef)[A-Z]/.test(k));
+      const extra = d.resultCols.filter(k => /^(off|def|adjOff|adjDef)[A-Z0-9]/.test(k));
       d.rows = d.results.map(r => {
         const row = { gameId: r[c.gameId], week: r[c.week], team: r[c.team], opp: r[c.opp], site: r[c.site], conf: r[c.confGame] === 1, pf: r[c.pf], pa: r[c.pa], yds: r[c.yds], oyds: r[c.oppYds] };
         for (const k of extra) row[k] = r[c[k]];
@@ -4243,7 +4247,7 @@ function renderCfbTeams() {
   const arrow = key => cfbt.sort === key ? (cfbt.dir === "best" ? "▲" : "▼") : "";
   document.getElementById("cfbt-head").innerHTML =
     `<th><span class="th-plain">Team</span></th><th><span class="th-plain">GP</span></th>` +
-    keys.map(key => `<th class="${cfbt.sort === key ? "on" : ""}"><button type="button" data-tsort="${key}">${CFBT_LABELS[key][0]} <span class="arrow">${arrow(key)}</span></button><small>${CFBT_LABELS[key][1]}${cfb.adj && !["basic", "sit"].includes(cfbt.group) ? " · adj." : ""}</small></th>`).join("");
+    keys.map(key => `<th class="${cfbt.sort === key ? "on" : ""}"><button type="button" data-tsort="${key}">${CFBT_LABELS[key][0]} <span class="arrow">${arrow(key)}</span></button><small>${CFBT_LABELS[key][1]}${cfb.adj && !["basic", "sit"].includes(cfbt.group) && !["o3o", "d3o"].includes(key) ? " · adj." : ""}</small></th>`).join("");
 
   const n = ts.total;
   const fmt = (st, v) => {
