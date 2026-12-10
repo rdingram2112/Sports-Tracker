@@ -3975,13 +3975,20 @@ for (const side of ["o", "d"]) {
     CFB_STATS.push({ key: side + x, label, higher: goodHigh, rate: true, side, sec, plays: pre + n, total: pre + x, adjTotal: adjPre + x });
   }
 }
+// A conference game: ESPN's flag, or two teams from the same conference (ESPN doesn't flag conference title games)
+function isConfGame(flag, team, opp) {
+  if (flag) return true;
+  const t = cfb.data?.teams;
+  const a = t?.[team]?.conf, b = t?.[opp]?.conf;
+  return !!a && a === b && !!cfb.data.conferences?.[a];
+}
 function cfbTeamStats(weekIdx) {
   const d = cfb.data;
   const isFbs = id => !!d.conferences[d.teams[id]?.conf];
   const byTeam = {};
   for (const r of d.rows) {
     if (r.week >= weekIdx) continue;
-    if (cfb.confOnly && !r.conf) continue;
+    if (cfb.confOnly && !isConfGame(r.conf, r.team, r.opp)) continue;
     (byTeam[r.team] ||= []).push(r);
   }
   const stats = {};
@@ -4697,7 +4704,7 @@ function qbPool() {
   for (const g of q.list) {
     const w = teamWindow[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
+    if (cfb.confOnly && !isConfGame(g.confGame, g.team, g.opp)) continue;
     const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0, car: 0, ryds: 0, rtd: 0 });
     a.gp++;
     for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd"]) a[k] += g[k] || 0;
@@ -4727,7 +4734,7 @@ function rbPool() {
   for (const g of q.list) {
     const w = win[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
+    if (cfb.confOnly && !isConfGame(g.confGame, g.team, g.opp)) continue;
     const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...RB_SUM.map(k => [k, 0])]));
     a.gp++;
     for (const k of RB_SUM) a[k] += g[k];
@@ -4763,7 +4770,7 @@ function wrPool(pos) {
     if (q.players[g.player]?.pos !== pos) continue;
     const w = win[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
+    if (cfb.confOnly && !isConfGame(g.confGame, g.team, g.opp)) continue;
     const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...WR_SUM.map(k => [k, 0])]));
     a.gp++;
     for (const k of WR_SUM) a[k] += g[k];
@@ -4802,7 +4809,7 @@ function dlPool(pos) {
   for (const g of q.list) {
     const w = win[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
-    if (cfb.confOnly && !g.confGame) continue;
+    if (cfb.confOnly && !isConfGame(g.confGame, g.team, g.opp)) continue;
     const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...DL_SUM.map(k => [k, 0])]));
     a.gp++;
     for (const k of DL_SUM) a[k] += g[k];
@@ -4840,7 +4847,7 @@ function dlPool(pos) {
 function cfbTeamWindows() {
   const teamGames = {};
   for (const r of cfb.data.rows) {
-    if (cfb.confOnly && !r.conf) continue;
+    if (cfb.confOnly && !isConfGame(r.conf, r.team, r.opp)) continue;
     (teamGames[r.team] ||= []).push(r);
   }
   const out = {};
