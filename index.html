@@ -1962,10 +1962,10 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 <script>
 // matchup: also shown on matchup cards. groupStart: draws a divider before the column.
 const STATS = [
-  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true, get matchup() { return BB !== "ncaab"; } },
-  // college matchup cards show offense and defense instead of the net (the NCAA's NET orders "Most exciting")
-  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true, get matchup() { return BB === "ncaab"; } },
-  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false, get matchup() { return BB === "ncaab"; } },
+  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true },
+  // matchup cards show offense and defense instead of the net (net rating, or the NCAA's NET in college, still orders "Most exciting")
+  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true, matchup: true },
+  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false, matchup: true },
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
   { key: "tpr", g: "shooting", label: "3P Rate", hint: "3PA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "tp", g: "shooting",  label: "3P%",  hint: "three-point", pct: true, higherBetter: true, matchup: true },
