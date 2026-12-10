@@ -3975,6 +3975,16 @@ for (const side of ["o", "d"]) {
     CFB_STATS.push({ key: side + x, label, higher: goodHigh, rate: true, side, sec, plays: pre + n, total: pre + x, adjTotal: adjPre + x });
   }
 }
+// College football conference menus: a conference, or the Power 4 / Group of 6 (independents are in neither)
+const CFB_P4 = ["SEC", "Big Ten", "ACC", "Big 12"];
+const confGroupOpts = () => FB === "cfb" ? [["p4", "Power 4"], ["g6", "Group of 6"]] : [];
+function inConf(sel, confId) {
+  if (sel === "all") return true;
+  const c = cfb.data?.conferences?.[confId];
+  if (sel === "p4") return !!c && CFB_P4.includes(c.short);
+  if (sel === "g6") return !!c && !CFB_P4.includes(c.short) && !/indep/i.test(c.short + " " + (c.name || ""));
+  return confId === sel;
+}
 // A conference game: ESPN's flag, or two teams from the same conference (ESPN doesn't flag conference title games)
 function isConfGame(flag, team, opp) {
   if (flag) return true;
@@ -4041,7 +4051,7 @@ function cfbFilterMatches(g) {
   if (!g.away || !g.home) return f === "all";
   if (f === "all") return true;
   if (f === "top25") return !!(g.away.rank || g.home.rank);
-  return d.teams[g.away.id]?.conf === f || d.teams[g.home.id]?.conf === f;
+  return inConf(f, d.teams[g.away.id]?.conf) || inConf(f, d.teams[g.home.id]?.conf);
 }
 
 function cfbCard(g, ts) {
@@ -4140,7 +4150,7 @@ function renderCfb() {
   // Game filter
   const sel = document.getElementById("cfb-filter");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().allGames], ...(LG().hasRank ? [["top25", "Top 25 games"]] : []), ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().allGames], ...(LG().hasRank ? [["top25", "Top 25 games"]] : []), ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (!opts.some(o => o[0] === cfb.filter)) cfb.filter = LG().hasRank ? "top25" : "all";
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfb.filter;
@@ -4158,7 +4168,7 @@ function renderCfb() {
   const favWeek = (week?.games || []).filter(g => isFav(FB, g.away) || isFav(FB, g.home));
   const games = (week?.games || []).filter(g => !favWeek.includes(g) && cfbFilterMatches(g));
   if (!games.length && !favWeek.length) {
-    box.innerHTML = `<div class="empty">No ${cfb.filter === "top25" ? "Top 25 " : ""}games in ${esc(week?.label || "this week")}${["all", "top25"].includes(cfb.filter) ? "" : " for this conference"}.</div>`;
+    box.innerHTML = `<div class="empty">No ${cfb.filter === "top25" ? "Top 25 " : ""}games in ${esc(week?.label || "this week")}${["all", "top25"].includes(cfb.filter) ? "" : ["p4", "g6"].includes(cfb.filter) ? ` for the ${cfb.filter === "p4" ? "Power 4" : "Group of 6"}` : " for this conference"}.</div>`;
     return;
   }
   const byDay = new Map();
@@ -4229,7 +4239,7 @@ function renderCfbTeams() {
   // Conference menu
   const sel = document.getElementById("cfbt-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().allTeams], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().allTeams], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbt.conf;
 
@@ -4244,7 +4254,7 @@ function renderCfbTeams() {
   if (!keys.includes(cfbt.sort)) { cfbt.sort = keys[0]; cfbt.dir = "best"; }
   const stat = key => CFB_STATS.find(x => x.key === key);
   let teams = Object.keys(ts.stats).filter(id => d.conferences[d.teams[id]?.conf]);
-  if (cfbt.conf !== "all") teams = teams.filter(id => d.teams[id].conf === cfbt.conf);
+  if (cfbt.conf !== "all") teams = teams.filter(id => inConf(cfbt.conf, d.teams[id].conf));
   const k = cfbt.sort;
   teams.sort((a, b) => {
     const ra = ts.stats[a][k + "Rank"] ?? 999, rb = ts.stats[b][k + "Rank"] ?? 999;
@@ -4364,10 +4374,10 @@ function renderCfbPlayers() {
 
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
-  let list = (cfbq.conf === "all" ? qbs : qbs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
+  let list = (cfbq.conf === "all" ? qbs : qbs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf))).filter(rookOk);
   const k = cfbq.sort;
   list.sort((a, b) => ((cfbq.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -4880,12 +4890,12 @@ function renderCfbRbs() {
   const n = rbs.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
   const stats = RB_STATS.filter(st => st.g === cfbr.group);
   if (!stats.some(st => st.key === cfbr.sort)) { cfbr.sort = { rush: "ypg", scrim: "scrPg", role: "share", eff: "epa", recv: "recYds" }[cfbr.group] || stats[0].key; cfbr.dir = "best"; }
-  let list = (cfbq.conf === "all" ? rbs : rbs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
+  let list = (cfbq.conf === "all" ? rbs : rbs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf))).filter(rookOk);
   const k = cfbr.sort;
   list.sort((a, b) => ((cfbr.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -5079,12 +5089,12 @@ function renderCfbWrs() {
   const n = wrs.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
   const stats = WR_STATS.filter(st => st.g === cfbw.group);
   if (!stats.some(st => st.key === cfbw.sort)) { cfbw.sort = { recv: "ypg", role: "tgtShare", eff: "epa" }[cfbw.group]; cfbw.dir = "best"; }
-  let list = (cfbq.conf === "all" ? wrs : wrs.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
+  let list = (cfbq.conf === "all" ? wrs : wrs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf))).filter(rookOk);
   const k = cfbw.sort;
   list.sort((a, b) => ((cfbw.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -5503,7 +5513,7 @@ function renderCfbLive() {
   // Filter: Top 25, all FBS, or one conference
   const sel = document.getElementById("cfblive-filter");
   const confs = cfb.data ? Object.entries(cfb.data.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short)) : [];
-  const opts = [...(LG().hasRank ? [["top25", "Top 25 games"]] : []), ["all", LG().allGames], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [...(LG().hasRank ? [["top25", "Top 25 games"]] : []), ["all", LG().allGames], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   if (!opts.some(o => o[0] === cfbLive.filter)) cfbLive.filter = LG().hasRank ? "top25" : "all";
   sel.value = cfbLive.filter;
@@ -5511,9 +5521,9 @@ function renderCfbLive() {
   if (!cfbLive.games) { cards.innerHTML = `<div class="empty">Loading scores…</div>`; return; }
   const f = cfbLive.filter;
   const favLive = cfbLive.games.filter(g => isFav(FB, g.away) || isFav(FB, g.home));
-  const games = cfbLive.games.filter(g => !favLive.includes(g) && (f === "all" || (f === "top25" ? g.away.rank || g.home.rank : g.away.conf === f || g.home.conf === f)));
+  const games = cfbLive.games.filter(g => !favLive.includes(g) && (f === "all" || (f === "top25" ? g.away.rank || g.home.rank : inConf(f, g.away.conf) || inConf(f, g.home.conf))));
   const counts = { in: games.filter(g => g.state === "in").length };
-  if (!games.length && !favLive.length) { cards.innerHTML = `<div class="empty">No ${f === "top25" ? "Top 25 " : ""}games ${cfbLive.label ? `in ${esc(cfbLive.label)}` : "this week"}${["all", "top25"].includes(f) ? "" : " for this conference"}.</div>`; return; }
+  if (!games.length && !favLive.length) { cards.innerHTML = `<div class="empty">No ${f === "top25" ? "Top 25 " : ""}games ${cfbLive.label ? `in ${esc(cfbLive.label)}` : "this week"}${["all", "top25"].includes(f) ? "" : ["p4", "g6"].includes(f) ? ` for the ${f === "p4" ? "Power 4" : "Group of 6"}` : " for this conference"}.</div>`; return; }
 
   const card = g => {
     const started = g.state !== "pre";
@@ -6501,9 +6511,9 @@ function renderRecruiting() {
   let body = "";
   if (rec.tab === "teams") {
     const confs = Object.entries(cfb.data?.conferences || {}).sort((a, b) => a[1].short.localeCompare(b[1].short));
-    if (confs.length && !confs.some(([id]) => id === rec.conf)) rec.conf = "all";
-    if (confs.length) controls += `<label class="cfb-filter"><span>Conference</span><select id="rec-conf"><option value="all">All</option>${confs.map(([id, c]) => `<option value="${esc(id)}"${id === rec.conf ? " selected" : ""}>${esc(c.short)}</option>`).join("")}</select></label>`;
-    const teams = rec.conf === "all" || !confs.length ? cy.teams : cy.teams.filter(t => cfb.data.teams[t.id]?.conf === rec.conf);
+    if (confs.length && !confs.some(([id]) => id === rec.conf) && !["p4", "g6"].includes(rec.conf)) rec.conf = "all";
+    if (confs.length) controls += `<label class="cfb-filter"><span>Conference</span><select id="rec-conf"><option value="all">All</option>${confGroupOpts().map(([v, l]) => `<option value="${v}"${v === rec.conf ? " selected" : ""}>${l}</option>`).join("")}${confs.map(([id, c]) => `<option value="${esc(id)}"${id === rec.conf ? " selected" : ""}>${esc(c.short)}</option>`).join("")}</select></label>`;
+    const teams = rec.conf === "all" || !confs.length ? cy.teams : cy.teams.filter(t => inConf(rec.conf, cfb.data.teams[t.id]?.conf));
     const note = `<p class="pp-note">${rec.conf !== "all" ? "RK is the national rank. " : ""}${cy.official ? "247Sports team rankings." : "247 hasn't finalized this class, so points are worked out here from each school's commits with 247's formula (each commit's rating minus 70, the best counting most). Checked against last year's final 247 points, it lands within a place or two near the top."} # is the number of commits (high school signees and commits); 5★-4★-3★ counts them by stars; Avg is the average rating (100 scale). Tap a school for its page.</p>`;
     body = !cy.teams.length
       ? `<div class="empty">No ${cy.year} commitments yet. ${cy.year > cycles[0].year ? "Next year's class fills in as the recruiting services rate it and players commit." : ""}</div>`
@@ -7414,7 +7424,7 @@ function renderCfbDls() {
   const n = dls.length;
   const sel = document.getElementById("cfbp-conf");
   const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confs.map(([id, c]) => [id, c.short])];
+  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
   sel.value = cfbq.conf;
   // College has no charting: no missed tackles or blitzes
@@ -7422,7 +7432,7 @@ function renderCfbDls() {
   const NFL_ONLY = ["missPct", "blitz", "fincPct", "cvTd", "cvAdot", "pen", "penYds", "tgtRate"];
   const stats = (isLb || isDb ? STATS_FOR.filter(st => st.g === grp && (FB === "nfl" || !NFL_ONLY.includes(st.key))) : STATS_FOR.filter(st => st.g === grp)).map(dlLabel);
   if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl", lbrun: "runStop", cov: "cvRtg", range: FB === "nfl" ? "missPct" : "press", dbcov: "cvRtg", ball: FB === "nfl" ? "fincPct" : "pd", dbtack: FB === "nfl" ? "missPct" : "tkl" }[grp]; cfbd.dir = "best"; }
-  let list = (cfbq.conf === "all" ? dls : dls.filter(x => d.teams[x.team]?.conf === cfbq.conf)).filter(rookOk);
+  let list = (cfbq.conf === "all" ? dls : dls.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf))).filter(rookOk);
   const k = cfbd.sort;
   list.sort((a, b) => ((cfbd.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
