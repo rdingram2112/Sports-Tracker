@@ -271,7 +271,7 @@ def main():
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     print(f"Added {new} games; {len(games) // 2} total in {OUT}")
     try:
-        write_assist_points(games, ast_fresh)
+        write_assist_points({g["gameId"] for g in games} | {r[0] for r in player_rows}, ast_fresh)
     except Exception as exc:  # points created is extra; never block the rest of the update
         print(f"  assist points: {exc}", file=sys.stderr)
 
@@ -318,21 +318,21 @@ def assist_points(summary):
     return out
 
 
-def write_assist_points(games, fresh, max_fetch=600):
+def write_assist_points(game_ids, fresh, max_fetch=600):
     """data/<league>/astpts.json: {"games": {game id: {player id: assist points}}}, for points created (points +
     points off assists) on the Players page. Games from this run come in `fresh`; older ones are filled in a few
     hundred a run from their play-by-play."""
     path = OUT.parent / "astpts.json"
     cache = json.loads(path.read_text()) if path.exists() else {"games": {}}
     cache["games"].update(fresh)
-    missing = sorted({str(g["gameId"]) for g in games} - set(cache["games"]))
+    keep = {str(g) for g in game_ids}  # every game with player lines (some lack team totals)
+    missing = sorted(keep - set(cache["games"]))
     for gid in missing[:max_fetch]:
         try:
             cache["games"][gid] = assist_points(get_json(f"{BASE}/summary?event={gid}"))
         except Exception as exc:
             print(f"  assist points {gid}: {exc}", file=sys.stderr)
         time.sleep(0.15)
-    keep = {str(g["gameId"]) for g in games}
     cache["games"] = {k: v for k, v in sorted(cache["games"].items()) if k in keep}
     path.write_text(json.dumps(cache, separators=(",", ":")))
     print(f"Assist points for {len(cache['games'])} of {len(keep)} games ({min(len(missing), max_fetch)} fetched this run)")

@@ -144,7 +144,7 @@ body {
   #players-box th button { font-size: 13px; letter-spacing: 0.03em; line-height: 1.1; text-align: right; justify-content: flex-end; }
   /* Efficiency on phones: five percentage columns, so drop the % sign (the headings say it) and GP */
   #players-box[data-group="eff"] .pc { display: none; }
-  #players-box[data-group="eff"] .shot { display: none; }  /* six shooting columns: the headshot makes room */
+  #players-box[data-group="eff"] .shot, #players-box[data-group="basic"] .shot { display: none; }  /* six columns: the headshot makes room */
   #players-box[data-group="eff"] .pwho { max-width: 80px; }
   #players-box[data-group="eff"] tr > :nth-child(2) { display: none; }
   #players-box[data-group="eff"] td { font-size: 13px; }
@@ -362,7 +362,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .sched-game:hover, .sched-game:focus-visible { background: var(--row-hover); }
 .sched-game::after { content: " ›"; color: var(--muted); font-weight: 400; }
 @media (min-width: 761px) {
-  #players-box th, #players-box td { padding-left: 4px; padding-right: 4px; }
+  #players-box th, #players-box td { padding-left: 3.5px; padding-right: 3.5px; }
   #players-box .pwho { max-width: 190px; }
   #players-box .pname { white-space: normal; }  /* a long name wraps rather than widening the table */
 }
