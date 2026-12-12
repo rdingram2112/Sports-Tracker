@@ -1959,7 +1959,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
     <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, offensive rebounds, free throw attempts, FT%, steals and blocks, and lowest defensive rating and turnovers. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
     <p>Offensive and defensive ratings are points scored and allowed per 100 possessions; net rating is the difference. Possessions are estimated as FGA + 0.44 × FTA − OREB + TOV, averaged between the two teams, so values can differ slightly from NBA.com's.</p>
     <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. Blowouts are dampened: a game's margin counts up to 25 points per 100 possessions, so running up the score on a weak team doesn't inflate a rating. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
-    <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB, FTA, TOV, STL and BLK are per-game averages. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
+    <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB% is offensive rebounds ÷ (the team's offensive rebounds + the opponent's defensive rebounds) across the window: the share of available rebounds off its own misses it got back. FTA, TOV, STL and BLK are per-game averages. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
   </div>
 </div>
 
@@ -1973,7 +1973,9 @@ const STATS = [
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
   { key: "tpr", g: "shooting", label: "3P Rate", hint: "3PA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "tp", g: "shooting",  label: "3P%",  hint: "three-point", pct: true, higherBetter: true, matchup: true },
-  { key: "oreb", g: "hustle", label: "OREB", hint: "per game", higherBetter: true, matchup: true },
+  // offensive rebound rate: offensive rebounds / (own offensive + opponent's defensive rebounds), the share of
+  // available rebounds off their own misses they got back
+  { key: "orebPct", g: "hustle", label: "OREB%", hint: "of available", pct: true, higherBetter: true, matchup: true },
   { key: "fta", g: "shooting", label: "FTA",  hint: "per game", higherBetter: true, matchup: true },
   { key: "ftp", g: "shooting", label: "FT%",  hint: "free throw", pct: true, higherBetter: true, matchup: true },
   { key: "tov", g: "hustle", label: "TOV",  hint: "per game", higherBetter: false, matchup: true },
@@ -2070,7 +2072,7 @@ const PSTATS = [
   { key: "ftp", g: "eff", label: "FT%", pct: true, calc: t => pctOf(t.ftm, t.fta), volume: ["fta", 2], shots: t => `${t.ftm}/${t.fta} FT` },
   { key: "pts", g: "basic", label: "PTS" },
   { key: "reb", g: "basic", label: "REB" },
-  { key: "oreb", g: "hustle", label: "OREB" },
+  { key: "orebPct", g: "hustle", label: "OREB%", pct: true, reb: true, volume: ["min", 10] },
   { key: "ast", g: "basic", label: "AST" },
   { key: "tov", g: "hustle", label: "TOV" },
   { key: "stl", g: "def", label: "STL" },
@@ -2168,7 +2170,7 @@ function aggregate(games, n) {
   return Object.entries(byTeam).filter(([team]) => BB !== "ncaab" || state.data.teams[team]?.d1).map(([team, list]) => {
     const slice = n > 0 ? list.slice(-n) : list;
     const t = { fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, tov: 0, pts: 0, stl: 0, blk: 0 };
-    let oppPts = 0, poss = 0, adjO = 0, adjD = 0;
+    let oppPts = 0, poss = 0, adjO = 0, adjD = 0, orb = 0, avail = 0, rebGames = 0;
     const log = [];
     for (const g of slice) {
       for (const k in t) t[k] += g[k];
@@ -2176,6 +2178,7 @@ function aggregate(games, n) {
       const p = (possOf(g) + possOf(opp)) / 2; // average both teams' estimates
       oppPts += opp.pts;
       poss += p;
+      if (g.orb != null && opp.drb != null) { orb += g.orb; avail += g.orb + opp.drb; rebGames++; }
       const a = adj?.[g.gameId + "|" + g.team];
       const ortgG = a?.o ?? g.pts / p * 100, drtgG = a?.d ?? opp.pts / p * 100;
       adjO += ortgG * p; adjD += drtgG * p;
@@ -2187,6 +2190,7 @@ function aggregate(games, n) {
         tpr: g.fga ? g.tpa / g.fga * 100 : 0,
         ftp: g.fta ? g.ftm / g.fta * 100 : 0,
         oreb: g.oreb, fta: g.fta, tov: g.tov, stl: g.stl, blk: g.blk,
+        orebPct: g.orb != null && opp.drb != null && g.orb + opp.drb ? g.orb / (g.orb + opp.drb) * 100 : null,
       });
     }
     const gp = slice.length;
@@ -2202,6 +2206,7 @@ function aggregate(games, n) {
       tpr: t.fga ? t.tpa / t.fga * 100 : 0,
       ftp: t.fta ? t.ftm / t.fta * 100 : 0,
       oreb: t.oreb / gp,
+      orebPct: rebGames === gp && avail ? orb / avail * 100 : null,
       fta: t.fta / gp,
       tov: t.tov / gp,
       stl: t.stl / gp,
@@ -2297,7 +2302,7 @@ function gameRows(r) {
     const d = new Date(g.date);
     const date = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     const win = g.pts > g.oppPts;
-    // Single-game counts (OREB, FTA, TOV, STL, BLK) are whole numbers.
+    // Single-game counts (FTA, TOV, STL, BLK) are whole numbers.
     const show = s => (s.pct || s.signed || s.key === "ortg" || s.key === "drtg") ? fmt(s, g[s.key]) : String(g[s.key]);
     const cells = STATS.map(s => `<td data-g="${s.g}" class="${s.groupStart ? "grp" : ""}">${show(s)}</td>`).join("");
     return `<tr class="game-row${i === r.log.length - 1 ? " last" : ""}">
@@ -2526,6 +2531,8 @@ function playerLeaders(opts = {}) {
       vals.low[st.key] = tot[st.volume[0]] / gp < st.volume[1];
     }
     if (BB === "nba") { const dv = bbDef.data?.players?.[pid]; vals.drapm = dv?.drapm ?? null; vals.dbpm = dv?.dbpm ?? null; }
+    vals.orebPct = orebPctOf(slice, state.players);
+    vals.low.orebPct = tot.min / gp < 10;
     list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, tot, ...vals });
   }
   // rTS%: how far his TS% is above (+) or below (−) the league's in the same games
@@ -2618,7 +2625,7 @@ function renderPlayers() {
   head.innerHTML =
     `<th><button type="button" data-psort="name">Player <span class="arrow">${arrow("name")}</span></button></th>` +
     `<th class="${state.psort === "gp" ? "on" : ""}"><button type="button" data-psort="gp">GP <span class="arrow">${arrow("gp")}</span></button><small>games</small></th>` +
-    pstatsShown().map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.season ? "season" : s.rel ? "vs league" : s.pct ? "shooting" : s.key === "min" && p36 ? "per game" : p36 ? "per 36" : per ? "per game" : "total"}</small></th>`).join("");
+    pstatsShown().map(s => `<th data-g="${s.g}" class="${state.psort === s.key ? "on" : ""}"><button type="button" data-psort="${s.key}">${s.label} <span class="arrow">${arrow(s.key)}</span></button><small>${s.season ? "season" : s.rel ? "vs league" : s.reb ? "of available" : s.pct ? "shooting" : s.key === "min" && p36 ? "per game" : p36 ? "per 36" : per ? "per game" : "total"}</small></th>`).join("");
 
   const q = state.pq.trim().toLowerCase();
   let shown = q
@@ -3584,7 +3591,7 @@ const PROFILE = [
   ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["rTS% (vs league)", "rts", v => signed(v, 1)]]],
   ["Shooting", [["3P%", "tp", v => v.toFixed(1) + "%"], ["3P rate", "tpr", v => v.toFixed(1) + "%", false, true], ["FT%", "ftp", v => v.toFixed(1) + "%"], ["FT rate", "ftr", v => v.toFixed(1) + "%"]]],
   ["Playmaking", [["Assists", "ast", v => v.toFixed(1)], ["Turnovers", "tov", v => v.toFixed(1), true], ["AST/TO", "asto", v => v.toFixed(2)]]],
-  ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1)], ["Off. rebounds", "oreb", v => v.toFixed(1)], ["Def. rebounds", "dreb", v => v.toFixed(1)]]],
+  ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1)], ["Off. rebound %", "orebPct", v => v.toFixed(1) + "%"], ["Def. rebounds", "dreb", v => v.toFixed(1)]]],
   ["Defense", [["D-RAPM", "drapm", v => signed(v, 1), false, false, true], ["DBPM", "dbpm", v => signed(v, 1), false, false, true], ["Steals", "stl", v => v.toFixed(1)], ["Blocks", "blk", v => v.toFixed(1)]]],
 ];
 const profileSpan = { days: [0, 7, 14, 30].includes(load("st.profileSpan", 0)) ? load("st.profileSpan", 0) : 0,
@@ -6899,20 +6906,39 @@ const bbTeamKey = abbr => { const t = state.data?.teams[abbr]; const id = t?.id 
 const bbTeamLink = abbr => BB === "nba" ? !!state.data?.teams[abbr] : !!state.data?.teams[abbr]?.d1;
 // Team page player table: time span, per game or totals, stat group (phones) and sort
 // Team page column order: counting stats, then shooting (short labels so Efficiency fits a phone)
-const BT_COLS = ["min", "usg", "pts", "reb", "ast", "oreb", "stl", "blk", "tov", "ts", "rts", "tpr", "tp", "ftr", "ftp"];
-const BT_SHORT = { ts: "TS%", rts: "rTS%", tpr: "3PR", ftr: "FTR" };
+const BT_COLS = ["min", "usg", "pts", "reb", "ast", "orebPct", "stl", "blk", "tov", "ts", "rts", "tpr", "tp", "ftr", "ftp"];
+const BT_SHORT = { ts: "TS%", rts: "rTS%", tpr: "3PR", ftr: "FTR", orebPct: "OREB%" };
 // Usage rate: the share of his team's plays he finished (a shot, free-throw trip or turnover) while on the floor.
 // USG% = 100 × (FGA + 0.44 × FTA + TOV) × (team minutes ÷ 5) ÷ (minutes × team's FGA + 0.44 × FTA + TOV),
 // with the team's totals added up over the same games he played.
 const USG_STAT = { key: "usg", g: "basic", label: "USG%", pct: true };
 const usgPlays = t => t.fga + 0.44 * t.fta + t.tov;
+// A player's offensive rebound rate over some games: his share of the available offensive rebounds while he was on
+// the floor = 100 × OREB × (team minutes ÷ 5) ÷ (minutes × (team OREB + opponent DREB)), team numbers over the
+// games he played. Needs 10+ minutes a game to be compared.
+function orebPctOf(rows, players) {
+  const { col } = players, tg = teamGameTotals(players), oppOf = gameOpp();
+  let oreb = 0, min = 0, tmMin = 0, avail = 0;
+  for (const r of rows) {
+    const k = r[col.gameId] + "|" + r[col.team], me = tg[k], op = tg[r[col.gameId] + "|" + oppOf[k]];
+    if (!me || !op) continue;
+    oreb += r[col.oreb] || 0; min += r[col.min] || 0; tmMin += me.min; avail += me.oreb + op.dreb;
+  }
+  return min && avail ? 100 * oreb * (tmMin / 5) / (min * avail) : null;
+}
+let gameOppMemo = { games: null, map: null };
+function gameOpp() {
+  if (gameOppMemo.games !== state.data?.games) gameOppMemo = { games: state.data?.games, map: Object.fromEntries((state.data?.games || []).map(g => [g.gameId + "|" + g.team, g.opp])) };
+  return gameOppMemo.map;
+}
 // Each team's totals per game ("gameId|team"), added up from its players' box-score lines.
 function teamGameTotals(players) {
   if (players.teamGame) return players.teamGame;
   const { byPlayer, col } = players, out = {};
   for (const rs of Object.values(byPlayer)) for (const r of rs) {
-    const t = out[r[col.gameId] + "|" + r[col.team]] ||= { min: 0, fga: 0, fta: 0, tov: 0 };
-    for (const k of ["min", "fga", "fta", "tov"]) t[k] += r[col[k]] || 0;
+    const t = out[r[col.gameId] + "|" + r[col.team]] ||= { min: 0, fga: 0, fta: 0, tov: 0, oreb: 0, dreb: 0 };
+    for (const k of ["min", "fga", "fta", "tov", "oreb"]) t[k] += r[col[k]] || 0;
+    t.dreb += (r[col.reb] || 0) - (r[col.oreb] || 0);
   }
   return players.teamGame = out;
 }
@@ -7168,7 +7194,7 @@ function renderBbTeam() {
       const tot = Object.fromEntries(PSUM.map(k => [k, mine.reduce((a, r) => a + (r[col[k]] || 0), 0)]));
       const gp = mine.length;
       const v = { pid, name: info[pid].name, pos: info[pid].pos, gp, tot };
-      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : st.rel ? null
+      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : st.rel ? null : st.reb ? orebPctOf(mine, state.players)
         : !gp ? null : p36 ? (st.key === "min" ? tot.min / gp : tot.min / gp >= PER36_MIN ? tot[st.key] / tot.min * 36 : null)  // per 36: 12+ min a game
         : per ? tot[st.key] / gp : tot[st.key];
       v.rts = v.ts == null || lgTsBt == null ? null : v.ts - lgTsBt;
@@ -7193,7 +7219,7 @@ function renderBbTeam() {
       list.map(p => `<tr><td><button type="button" class="ct-pl" data-profile="${esc(p.pid)}">${esc(p.name)}${p.pos ? `<small>${esc(p.pos)}</small>` : ""}</button></td><td class="${btp.sort === "gp" ? "on" : ""}">${p.gp}</td>${
         btStats.map(st => `<td data-g="${st.g}" class="${st.key === "pts" ? "pts " : ""}${btp.sort === st.key ? "on" : ""}">${cell(st, p[st.key])}</td>`).join("")}</tr>`).join("")
     }</tbody></table></div>` : `<div class="gd-msg">No games ${start ? "in this stretch" : "yet"}.</div>`) +
-      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${p36 ? `Per 36 minutes (minutes per game; players under ${PER36_MIN} minutes a game show —)` : per ? "Per game" : "Totals"}; percentages come from total makes and attempts. USG% (usage rate) is the share of the team's plays he finished with a shot, free throws or a turnover while on the floor. TS% (true shooting) is points per shot, counting free throws (a trip to the line is about 0.44 of a shot); rTS% is his TS% minus the league's in the same games (${lgTsBt == null ? "—" : lgTsBt.toFixed(1) + "%"}); 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
+      `<p class="pp-note">${start ? `Games since ${new Date(start + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} (${teamGp} team game${teamGp === 1 ? "" : "s"}). ` : `All ${teamGp} games. `}${p36 ? `Per 36 minutes (minutes per game; players under ${PER36_MIN} minutes a game show —)` : per ? "Per game" : "Totals"}; percentages come from total makes and attempts. USG% (usage rate) is the share of the team's plays he finished with a shot, free throws or a turnover while on the floor. OREB% is the share of available offensive rebounds he grabbed while on the floor (his team's offensive plus the opponent's defensive rebounds). TS% (true shooting) is points per shot, counting free throws (a trip to the line is about 0.44 of a shot); rTS% is his TS% minus the league's in the same games (${lgTsBt == null ? "—" : lgTsBt.toFixed(1) + "%"}); 3PR (3-point rate) and FTR (free-throw rate) are threes and free throws per shot. Tap a column to sort, or a player for his page.</p>`;
   }
 
   const bTabs = [["schedule", "Schedule"], ["stats", "Team stats"], ["players", "Players"]];

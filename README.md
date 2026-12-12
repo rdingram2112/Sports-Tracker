@@ -36,7 +36,7 @@ The magnifying glass at the top of every tab (or `/` on a keyboard) searches eve
 - **TS%** (players): points ÷ (2 × (FGA + 0.44 × FTA)), shooting efficiency counting free throws (a trip to the line is about 0.44 of a shot)
 - **rTS%** (players): TS% minus the league's TS% over the same games, in percentage points (+4.0 = four points better than average)
 - **3P%**: 3PM ÷ 3PA
-- **OREB**: offensive rebounds per game
+- **OREB%**: offensive rebounds ÷ (own offensive + opponent's defensive rebounds), from the players' box-score lines; for players, the share of available offensive rebounds while on the floor = OREB × (team minutes ÷ 5) ÷ (minutes × (team OREB + opponent DREB)), with a percentile for players averaging 10+ minutes
 - **FTA**: free throw attempts per game
 - **TOV**: turnovers per game (rank 1 = fewest)
 

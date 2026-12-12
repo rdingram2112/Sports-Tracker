@@ -242,6 +242,20 @@ def main():
             g["neutral"] = True
         elif g["gameId"] in neutral:
             g.pop("neutral", None)
+    # Offensive and defensive rebounds per team game, added up from the players' box-score lines (for OREB%:
+    # offensive rebounds / (own offensive + the opponent's defensive rebounds))
+    pc = {k: i for i, k in enumerate(PLAYER_COLS)}
+    reb = {}
+    for r in player_rows:
+        t = reb.setdefault((str(r[pc["gameId"]]), r[pc["team"]]), [0, 0])
+        t[0] += r[pc["oreb"]] or 0
+        t[1] += (r[pc["reb"]] or 0) - (r[pc["oreb"]] or 0)
+    for g in games:
+        o, d = reb.get((str(g["gameId"]), g["team"]), (None, None))
+        if o is None:
+            g.pop("orb", None), g.pop("drb", None)
+        else:
+            g["orb"], g["drb"] = o, d
     games.sort(key=lambda g: (g["date"], g["gameId"]))
     out = {
         "season": season["displayName"],
