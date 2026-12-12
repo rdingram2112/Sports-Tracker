@@ -159,6 +159,7 @@ def main():
             days.append(d)
 
     new = 0
+    ast_fresh = {}  # game id -> {player id: points off his assists}, from the summaries read this run
     neutral = {}  # game id -> played at a neutral site (every day's scoreboard is read each run, so old games get it too)
     for day in sorted(set(days)):
         sb = get_json(f"{BASE}/scoreboard?dates={day.replace('-', '')}{SB_QUERY}")
@@ -181,6 +182,7 @@ def main():
             if not need_team and not need_players and not need_shots:
                 continue
             summary = get_json(f"{BASE}/summary?event={ev['id']}")
+            ast_fresh[str(ev["id"])] = assist_points(summary)
             box = summary["boxscore"]["teams"]
             if len(box) != 2:
                 continue
@@ -268,6 +270,10 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     print(f"Added {new} games; {len(games) // 2} total in {OUT}")
+    try:
+        write_assist_points(games, ast_fresh)
+    except Exception as exc:  # points created is extra; never block the rest of the update
+        print(f"  assist points: {exc}", file=sys.stderr)
 
     game_order = {g["gameId"]: i for i, g in enumerate(games[::2])}
     player_rows.sort(key=lambda r: (game_order.get(r[0], 1e9), r[1], r[2]))
@@ -299,6 +305,37 @@ def main():
             import traceback
             traceback.print_exc()
             print(f"  defense: {exc}", file=sys.stderr)
+
+
+def assist_points(summary):
+    """{player id: points} produced by each player's assists in one game: every made shot in the play-by-play that
+    names an assister (the second participant) counts its point value for him."""
+    out = {}
+    for p in summary.get("plays") or []:
+        parts = [(x.get("athlete") or {}).get("id") for x in p.get("participants") or []]
+        if p.get("scoringPlay") and p.get("shootingPlay") and len(parts) >= 2 and parts[1]:
+            out[str(parts[1])] = out.get(str(parts[1]), 0) + (p.get("scoreValue") or 0)
+    return out
+
+
+def write_assist_points(games, fresh, max_fetch=600):
+    """data/<league>/astpts.json: {"games": {game id: {player id: assist points}}}, for points created (points +
+    points off assists) on the Players page. Games from this run come in `fresh`; older ones are filled in a few
+    hundred a run from their play-by-play."""
+    path = OUT.parent / "astpts.json"
+    cache = json.loads(path.read_text()) if path.exists() else {"games": {}}
+    cache["games"].update(fresh)
+    missing = sorted({str(g["gameId"]) for g in games} - set(cache["games"]))
+    for gid in missing[:max_fetch]:
+        try:
+            cache["games"][gid] = assist_points(get_json(f"{BASE}/summary?event={gid}"))
+        except Exception as exc:
+            print(f"  assist points {gid}: {exc}", file=sys.stderr)
+        time.sleep(0.15)
+    keep = {str(g["gameId"]) for g in games}
+    cache["games"] = {k: v for k, v in sorted(cache["games"].items()) if k in keep}
+    path.write_text(json.dumps(cache, separators=(",", ":")))
+    print(f"Assist points for {len(cache['games'])} of {len(keep)} games ({min(len(missing), max_fetch)} fetched this run)")
 
 
 def write_defense(games, player_rows, players, max_fetch=400):

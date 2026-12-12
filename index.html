@@ -1684,7 +1684,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
           <input id="p-search" type="search" placeholder="Find a player or team" autocomplete="off">
         </label>
         <span class="pqual" id="p-qual"></span>
-        <span class="pqual pnote">Bars are percentiles vs. the same position (G, F or C): fuller is better, green 80th and up, red 20th and below.</span>
+        <span class="pqual pnote">Bars are percentiles vs. the same position (G, F or C): fuller is better, green 80th and up, red 20th and below. PC (points created) is his points plus the points his assists produced.</span>
       </div>
       <div class="seg pgroup" role="group" aria-label="Stat group">
         <button type="button" data-pgroup="basic">Basics</button>
@@ -2071,6 +2071,8 @@ const PSTATS = [
   { key: "ftr", g: "eff", label: "FT Rate", pct: true, calc: t => pctOf(t.fta, t.fga), volume: ["fga", 5], shots: t => `${t.fta} FTA, ${t.fga} FGA` },
   { key: "ftp", g: "eff", label: "FT%", pct: true, calc: t => pctOf(t.ftm, t.fta), volume: ["fta", 2], shots: t => `${t.ftm}/${t.fta} FT` },
   { key: "pts", g: "basic", label: "PTS" },
+  // points created: his points plus the points his assists produced (play-by-play)
+  { key: "pc", g: "basic", label: "PC", ast: true },
   { key: "reb", g: "basic", label: "REB" },
   { key: "orebPct", g: "hustle", label: "OREB%", pct: true, reb: true, volume: ["min", 10] },
   { key: "ast", g: "basic", label: "AST" },
@@ -2465,14 +2467,17 @@ function loadPlayers() {
   if (state.players || state.playersLoading) return;
   state.playersLoading = true;
   const lg = BB;
-  fetch(`data/${BBL().dir}/players.json`, { cache: "no-cache" })
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(p => {
+  Promise.all([
+    fetch(`data/${BBL().dir}/players.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    // points off each player's assists, by game (for points created); optional
+    fetch(`data/${BBL().dir}/astpts.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null),
+  ])
+    .then(([p, ast]) => {
       // Group each player's game lines in date order (the file is already sorted by date).
       const col = Object.fromEntries(p.cols.map((c, i) => [c, i]));
       const byPlayer = {};
       for (const row of p.rows) (byPlayer[row[col.player]] ||= []).push(row);
-      const value = { info: p.players, byPlayer, col };
+      const value = { info: p.players, byPlayer, col, astPts: ast?.games || null };
       if (BB === lg) state.players = value; else if (bbStore[lg]) bbStore[lg].players = value;
     })
     .catch(() => { if (BB === lg) state.playersError = true; })
@@ -2532,6 +2537,8 @@ function playerLeaders(opts = {}) {
     }
     if (BB === "nba") { const dv = bbDef.data?.players?.[pid]; vals.drapm = dv?.drapm ?? null; vals.dbpm = dv?.dbpm ?? null; }
     vals.orebPct = orebPctOf(slice, state.players);
+    const ap = astPtsOf(slice, state.players);
+    vals.pc = ap == null ? null : mode === "p36" ? (tot.min ? (tot.pts + ap) / tot.min * 36 : null) : per ? (tot.pts + ap) / gp : tot.pts + ap;
     vals.low.orebPct = tot.min / gp < 10;
     list.push({ id: pid, name: p.name, pos: p.pos || "", team, gp, teamGp: teamGames[team] || 0, tot, ...vals });
   }
@@ -3588,7 +3595,7 @@ function renderGameLog(id) {
 // NBA player page: percentile card (Savant-style) for scoring, shooting, playmaking, rebounding and defense,
 // against every rotation player over the chosen stretch (season: 10+ games; shorter: 2+ games; 10+ minutes a game)
 const PROFILE = [
-  ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["rTS% (vs league)", "rts", v => signed(v, 1)]]],
+  ["Scoring", [["Points", "pts", v => v.toFixed(1)], ["Points created", "pc", v => v.toFixed(1)], ["True shooting", "ts", v => v.toFixed(1) + "%"], ["rTS% (vs league)", "rts", v => signed(v, 1)]]],
   ["Shooting", [["3P%", "tp", v => v.toFixed(1) + "%"], ["3P rate", "tpr", v => v.toFixed(1) + "%", false, true], ["FT%", "ftp", v => v.toFixed(1) + "%"], ["FT rate", "ftr", v => v.toFixed(1) + "%"]]],
   ["Playmaking", [["Assists", "ast", v => v.toFixed(1)], ["Turnovers", "tov", v => v.toFixed(1), true], ["AST/TO", "asto", v => v.toFixed(2)]]],
   ["Rebounding", [["Rebounds", "reb", v => v.toFixed(1)], ["Off. rebound %", "orebPct", v => v.toFixed(1) + "%"], ["Def. rebounds", "dreb", v => v.toFixed(1)]]],
@@ -6906,13 +6913,25 @@ const bbTeamKey = abbr => { const t = state.data?.teams[abbr]; const id = t?.id 
 const bbTeamLink = abbr => BB === "nba" ? !!state.data?.teams[abbr] : !!state.data?.teams[abbr]?.d1;
 // Team page player table: time span, per game or totals, stat group (phones) and sort
 // Team page column order: counting stats, then shooting (short labels so Efficiency fits a phone)
-const BT_COLS = ["min", "usg", "pts", "reb", "ast", "orebPct", "stl", "blk", "tov", "ts", "rts", "tpr", "tp", "ftr", "ftp"];
+const BT_COLS = ["min", "usg", "pts", "pc", "reb", "ast", "orebPct", "stl", "blk", "tov", "ts", "rts", "tpr", "tp", "ftr", "ftp"];
 const BT_SHORT = { ts: "TS%", rts: "rTS%", tpr: "3PR", ftr: "FTR", orebPct: "OREB%" };
 // Usage rate: the share of his team's plays he finished (a shot, free-throw trip or turnover) while on the floor.
 // USG% = 100 × (FGA + 0.44 × FTA + TOV) × (team minutes ÷ 5) ÷ (minutes × team's FGA + 0.44 × FTA + TOV),
 // with the team's totals added up over the same games he played.
 const USG_STAT = { key: "usg", g: "basic", label: "USG%", pct: true };
 const usgPlays = t => t.fga + 0.44 * t.fta + t.tov;
+// Points off a player's assists over some of his box-score rows (null if any of those games isn't in the file yet)
+function astPtsOf(rows, players) {
+  const a = players.astPts;
+  if (!a) return null;
+  let sum = 0;
+  for (const r of rows) {
+    const g = a[String(r[players.col.gameId])];
+    if (!g) return null;
+    sum += g[String(r[players.col.player])] || 0;
+  }
+  return sum;
+}
 // A player's offensive rebound rate over some games: his share of the available offensive rebounds while he was on
 // the floor = 100 × OREB × (team minutes ÷ 5) ÷ (minutes × (team OREB + opponent DREB)), team numbers over the
 // games he played. Needs 10+ minutes a game to be compared.
@@ -7194,7 +7213,7 @@ function renderBbTeam() {
       const tot = Object.fromEntries(PSUM.map(k => [k, mine.reduce((a, r) => a + (r[col[k]] || 0), 0)]));
       const gp = mine.length;
       const v = { pid, name: info[pid].name, pos: info[pid].pos, gp, tot };
-      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : st.rel ? null : st.reb ? orebPctOf(mine, state.players)
+      for (const st of PSTATS) v[st.key] = st.calc ? st.calc(tot) : st.rel ? null : st.reb ? orebPctOf(mine, state.players) : st.ast ? (ap => ap == null || !gp ? null : p36 ? (tot.min / gp >= PER36_MIN ? (tot.pts + ap) / tot.min * 36 : null) : per ? (tot.pts + ap) / gp : tot.pts + ap)(astPtsOf(mine, state.players))
         : !gp ? null : p36 ? (st.key === "min" ? tot.min / gp : tot.min / gp >= PER36_MIN ? tot[st.key] / tot.min * 36 : null)  // per 36: 12+ min a game
         : per ? tot[st.key] / gp : tot[st.key];
       v.rts = v.ts == null || lgTsBt == null ? null : v.ts - lgTsBt;
