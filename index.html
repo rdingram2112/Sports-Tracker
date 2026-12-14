@@ -6084,7 +6084,14 @@ const ST_SOURCES = {
   nfl: { path: "football/nfl", query: "?level=3", rankings: false, bracket: true, groups: "Division" },
   cfb: { path: "football/college-football", query: "?group=80", rankings: true, bracket: true, groups: "Conference" },
 };
-const stView = { cache: {}, tab: load("st.stTab", {}), conf: load("st.stConf", {}), poll: load("st.stPoll", {}) };
+const stView = { cache: {}, tab: load("st.stTab", {}), conf: load("st.stConf", {}), poll: load("st.stPoll", {}), nflView: load("st.nflView", "div") === "conf" ? "conf" : "div" };
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-nflview]");
+  if (!b) return;
+  stView.nflView = b.dataset.nflview;
+  save("st.nflView", stView.nflView);
+  renderStandings();
+});
 const stSport = () => isFbView(state.view) ? FB : BB;
 
 function loadStandings(sport) {
@@ -6376,7 +6383,17 @@ function renderStandings() {
       ${pick.others.length ? `<p class="pp-note">Others receiving votes: ${pick.others.map(o => `${esc(o.name)} ${Math.round(o.points)}`).join(", ")}.</p>` : ""}
       <p class="pp-note">${hasPts ? "PTS is poll points (first-place votes in parentheses). " : ""}Last shows movement from the previous poll.</p>`;
   } else {
-    const groups = c.standings;
+    let groups = c.standings;
+    // NFL: by division, or each conference 1-16 by playoff seed (seeds include the NFL's tiebreakers)
+    const nflConf = sport === "nfl" && stView.nflView === "conf";
+    if (sport === "nfl") {
+      controls += `<div class="seg" role="group" aria-label="Division or conference">${[["div", "Division"], ["conf", "Conference"]].map(([k, l]) => `<button type="button" data-nflview="${k}" aria-pressed="${(stView.nflView || "div") === k}">${l}</button>`).join("")}</div>`;
+      if (nflConf) {
+        const confs = [...new Set(groups.map(g => g.parentShort || g.parent).filter(Boolean))];
+        groups = confs.map(cf => ({ name: cf, rows: groups.filter(g => (g.parentShort || g.parent) === cf).flatMap(g => g.rows)
+          .sort((a, b) => (a.seed || 99) - (b.seed || 99) || recPct(b.record) - recPct(a.record)) }));
+      }
+    }
     const confPick = college ? (groups.some(g => g.name === stView.conf[sport]) ? stView.conf[sport] : "all") : "all";
     if (college) controls += `<label class="cfb-filter"><span>Conference</span><select id="st-conf"><option value="all">All conferences</option>${groups.map(g => `<option value="${esc(g.name)}"${g.name === confPick ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>`;
     const shown = confPick === "all" ? groups : groups.filter(g => g.name === confPick);
@@ -6387,10 +6404,11 @@ function renderStandings() {
       ncaab: [["CONF", r => r.conf], ["OVR", r => r.record], ["HOME", r => r.home, "dk"], ["AWAY", r => r.road, "dk"], ["DIFF", r => r.diff, "dk"], ["STRK", r => r.streak]],
     }[sport];
     body = shown.map(g => `<section class="st-group"><h3>${esc(g.name)}</h3><div class="qblog-wrap st-wrap"><table class="box st-table">
-      <thead><tr>${sport === "nba" ? `<th class="tl">#</th>` : ""}<th class="tl">Team</th>${cols.map(([h, , cls]) => `<th${cls ? ` class="${cls}"` : ""}>${h}</th>`).join("")}</tr></thead>
-      <tbody>${g.rows.map((r, i) => `<tr class="${sport === "nba" && (r.seed === 6 || r.seed === 10) ? "st-cut" : ""}">${sport === "nba" ? `<td class="st-rk tl">${r.seed || i + 1}</td>` : ""}${teamCell(r)}${cols.map(([, f, cls]) => `<td${cls ? ` class="${cls}"` : ""}>${esc(f(r) || "—")}</td>`).join("")}</tr>`).join("")}</tbody>
+      <thead><tr>${sport === "nba" || nflConf ? `<th class="tl">#</th>` : ""}<th class="tl">Team</th>${cols.map(([h, , cls]) => `<th${cls ? ` class="${cls}"` : ""}>${h}</th>`).join("")}</tr></thead>
+      <tbody>${g.rows.map((r, i) => `<tr class="${(sport === "nba" && (r.seed === 6 || r.seed === 10)) || (nflConf && r.seed === 7) ? "st-cut" : ""}">${sport === "nba" || nflConf ? `<td class="st-rk tl">${r.seed || i + 1}</td>` : ""}${teamCell(r)}${cols.map(([, f, cls]) => `<td${cls ? ` class="${cls}"` : ""}>${esc(f(r) || "—")}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div></section>`).join("") +
       (sport === "nba" ? `<p class="pp-note">Seeds 1–6 make the playoffs; 7–10 go to the play-in tournament (lines mark the cutoffs).</p>` : "") +
+      (nflConf ? `<p class="pp-note">Ranked by playoff seed, which includes the NFL's tiebreakers. Seeds 1–4 are the division leaders, 5–7 the wild cards; the line marks the playoff cutoff. DIV is the record within the team's division.</p>` : "") +
       (college ? `<p class="pp-note">CONF is the conference record (teams are listed in conference order); OVR is the overall record. Numbers beside names are AP rankings.</p>` : "");
   }
   box.innerHTML = `<div class="st-controls">${controls}</div>${body}`;
