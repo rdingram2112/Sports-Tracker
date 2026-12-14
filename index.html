@@ -5674,6 +5674,12 @@ function renderCfbBox(data) {
     teamRows += `<tr><td>${of(ra.td, ra.trips)}</td><th scope="row">Red zone TDs</th><td>${of(rh.td, rh.trips)}</td></tr>
       <tr><td>${of(ra.td + ra.fg, ra.trips)}</td><th scope="row">Red zone scores</th><td>${of(rh.td + rh.fg, rh.trips)}</td></tr>`;
   }
+  // Available yards % from the drives (both leagues)
+  if (data.drives?.length) {
+    const ya = availableYardsFromDrives(data.drives, away.id), yh = availableYardsFromDrives(data.drives, home.id);
+    const pct = y => y.avail ? `${Math.round(y.gained / y.avail * 100)}%` : "—";
+    if (ya.avail || yh.avail) teamRows += `<tr><td>${pct(ya)}</td><th scope="row">Available yards %</th><td>${pct(yh)}</td></tr>`;
+  }
   const teamTable = teamRows ? `<section class="gd-team"><h3>Team stats</h3><div class="box-wrap"><table class="box cfb-tstats">
     <thead><tr><th>${mini(away)}${esc(away.abbr)}</th><th></th><th>${esc(home.abbr)}${mini(home)}</th></tr></thead><tbody>${teamRows}</tbody></table></div></section>` : "";
 
@@ -5961,6 +5967,31 @@ function wpChart(data) {
       ${marks}
     </svg></div>
     <p class="pp-note">${data.state === "in" ? "Now" : "Final"}: ${esc(lead.abbr)} ${leadPct}%.${marks ? " Dots are scoring plays (tap one for the play)." : ""}${swing && swing.d >= 0.1 ? ` Biggest swing: ${Math.round(swing.d * 100)} points, ${swing.p.per > C.n ? "OT" : C.name(swing.p.per)} ${esc(swing.p.clock)}: ${esc(swing.p.text.slice(0, 90))}${swing.p.text.length > 90 ? "…" : ""}` : ""} Win probability from ESPN.</p></section>`;
+}
+
+// Available yards in one game from its drives: { gained, avail } for a team. A drive's available yards run from its
+// first snap to the end zone; a touchdown covers them all, a punt, field goal try or turnover ends at the final snap,
+// anything else (downs, safety) where the last play ended. Drives that run out the half or game, and the drive in
+// progress, aren't counted.
+function availableYardsFromDrives(drives, teamId) {
+  let gained = 0, avail = 0;
+  for (const dr of drives || []) {
+    if (dr.teamId !== teamId || dr.current) continue;
+    const res = String(dr.result || "").trim().toLowerCase();
+    if (!res || /end of (half|game|regulation)|end of \d/.test(res)) continue;
+    const snaps = dr.plays.filter(p => p.start.down > 0 && p.start.team === teamId && p.start.ytg != null);
+    if (!snaps.length) continue;
+    const start = snaps[0].start.ytg, last = snaps[snaps.length - 1];
+    const offTd = dr.plays.some(p => p.scoring && /^(passing|rushing) touchdown/i.test(p.type)) || /^(touchdown|td)$/.test(res);
+    let end;
+    if (offTd) end = 0;
+    else if (/punt|field goal|fg|interception|int|fumble|blocked/.test(res)) end = last.start.ytg;
+    else if (last.end.ytg == null) end = last.start.ytg;
+    else end = last.end.team === teamId ? last.end.ytg : 100 - last.end.ytg;  // downs, safety: where the last play ended
+    end = Math.max(0, Math.min(100, end));
+    gained += start - end; avail += start;
+  }
+  return { gained, avail };
 }
 
 // College red zone from the drives: trips inside the 20, touchdowns and scores (touchdown or field goal) per team
