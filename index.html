@@ -1889,6 +1889,10 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
           <span>Show</span>
           <select id="cfbp-conf"></select>
         </label>
+        <label class="cfb-filter" for="cfbp-team">
+          <span>Team</span>
+          <select id="cfbp-team"></select>
+        </label>
       </div>
       <div class="table-box" id="cfbp-box">
         <table class="ptable cfbt cfbp"><thead><tr id="cfbp-head"></tr></thead><tbody id="cfbp-rows"></tbody></table>
@@ -4000,7 +4004,8 @@ function switchLeague(lg) {
   if (st) ({ cfb, cfbt, cfbq, cq, cfbr, cfbw, cfbLive, cfbd } = st);
   else { cfb = newCfb(); cfbt = newCfbt(); cfbq = newCfbq(); cq = newCq(); cfbr = newCfbr(); cfbw = newCfbw(); cfbLive = newCfbLive(); cfbd = newCfbd(); }
   // menus that only rebuild when their option count changes
-  for (const id of ["cfb-filter", "cfb-week", "cfbt-conf", "cfbp-conf", "cfblive-filter"]) document.getElementById(id).innerHTML = "";
+  for (const id of ["cfb-filter", "cfb-week", "cfbt-conf", "cfbp-conf", "cfbp-team", "cfblive-filter"]) document.getElementById(id).innerHTML = "";
+  document.getElementById("cfbp-team").dataset.sig = "";
   ctShowAll.clear();
 }
 const NFL_CAREER_NOTE = "Season lines from ESPN, for every team he played for. EPA for past seasons is computed from nflverse play-by-play the same way as this season's (garbage time, when the offense's win probability is under 5% or over 95%, excluded). CPOE (completion % over expected, from nflverse's expected-completion model, garbage time excluded) is worked out the same way for every season; the career figure weights each season by its throws.";
@@ -4091,6 +4096,22 @@ for (const side of ["o", "d"]) {
 const CFB_P4 = ["SEC", "Big Ten", "ACC", "Big 12"];
 const CFB_P4_TEAMS = ["87"];  // Notre Dame: independent, but counted with the Power 4
 const confGroupOpts = () => FB === "cfb" ? [["p4", "Power 4"], ["g6", "Group of 6"]] : [];
+// The Players page's Show (conference) and Team menus: fills both and filters a pool by them
+function playerFilters(pool) {
+  const d = cfb.data, sel = document.getElementById("cfbp-conf"), tsel = document.getElementById("cfbp-team");
+  const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
+  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
+  if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  sel.value = cfbq.conf;
+  const teams = Object.entries(d.teams).filter(([id, t]) => d.conferences[t.conf] && inConf(cfbq.conf, t.conf, id))
+    .map(([id, t]) => [id, FB === "nfl" ? t.full || t.name : t.name]).sort((a, b) => a[1].localeCompare(b[1]));
+  if (cfbq.team !== "all" && !teams.some(([id]) => id === cfbq.team)) cfbq.team = "all";
+  const topts = [["all", "All teams"], ...teams];
+  const sig = topts.map(o => o[0]).join();
+  if (tsel.dataset.sig !== sig) { tsel.innerHTML = topts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(""); tsel.dataset.sig = sig; }
+  tsel.value = cfbq.team;
+  return pool.filter(x => cfbq.team !== "all" ? String(x.team) === cfbq.team : inConf(cfbq.conf, d.teams[x.team]?.conf, x.team)).filter(rookOk);
+}
 function inConf(sel, confId, teamId) {
   if (sel === "all") return true;
   const c = cfb.data?.conferences?.[confId];
@@ -4417,7 +4438,7 @@ document.getElementById("cfbt-head").addEventListener("click", e => {
 document.getElementById("cfbt-conf").addEventListener("change", e => { cfbt.conf = e.target.value; render(); });
 
 /* College football players: quarterbacks */
-const newCfbq = () => ({ data: null, loading: false, error: false, sort: "epa", dir: "best", conf: "all", open: null, stat: "yds" });
+const newCfbq = () => ({ data: null, loading: false, error: false, sort: "epa", dir: "best", conf: "all", team: "all", open: null, stat: "yds" });
 let cfbq = newCfbq();
 const QB_STATS = [
   { key: "yds", label: "YDS", hint: "passing", higher: true, fmt: v => v.toLocaleString() },
@@ -4486,12 +4507,7 @@ function renderCfbPlayers() {
   const qbs = qbPool();
   const n = qbs.length;
 
-  const sel = document.getElementById("cfbp-conf");
-  const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
-  if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-  sel.value = cfbq.conf;
-  let list = (cfbq.conf === "all" ? qbs : qbs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf, x.team))).filter(rookOk);
+  let list = playerFilters(qbs);
   const k = cfbq.sort;
   list.sort((a, b) => ((cfbq.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -4675,6 +4691,7 @@ document.getElementById("cfbp-head").addEventListener("click", e => {
   render();
 });
 document.getElementById("cfbp-conf").addEventListener("change", e => { cfbq.conf = e.target.value; render(); });
+document.getElementById("cfbp-team").addEventListener("change", e => { cfbq.team = e.target.value; render(); });
 /* College football running backs */
 const newCfbr = () => ({ data: null, loading: false, error: false, sort: "ypg", dir: "best",
   group: ["rush", "scrim", "role", "eff", "recv"].includes(load("st.cfbRbGroup", "rush")) ? load("st.cfbRbGroup", "rush") : "rush",
@@ -5002,14 +5019,9 @@ function renderCfbRbs() {
 
   const rbs = rbPool();
   const n = rbs.length;
-  const sel = document.getElementById("cfbp-conf");
-  const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
-  if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-  sel.value = cfbq.conf;
   const stats = RB_STATS.filter(st => st.g === cfbr.group);
   if (!stats.some(st => st.key === cfbr.sort)) { cfbr.sort = { rush: "ypg", scrim: "scrPg", role: "share", eff: "epa", recv: "recYds" }[cfbr.group] || stats[0].key; cfbr.dir = "best"; }
-  let list = (cfbq.conf === "all" ? rbs : rbs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf, x.team))).filter(rookOk);
+  let list = playerFilters(rbs);
   const k = cfbr.sort;
   list.sort((a, b) => ((cfbr.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -5201,14 +5213,9 @@ function renderCfbWrs() {
 
   const wrs = wrPool(pos);
   const n = wrs.length;
-  const sel = document.getElementById("cfbp-conf");
-  const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
-  if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-  sel.value = cfbq.conf;
   const stats = WR_STATS.filter(st => st.g === cfbw.group);
   if (!stats.some(st => st.key === cfbw.sort)) { cfbw.sort = { recv: "ypg", role: "tgtShare", eff: "epa" }[cfbw.group]; cfbw.dir = "best"; }
-  let list = (cfbq.conf === "all" ? wrs : wrs.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf, x.team))).filter(rookOk);
+  let list = playerFilters(wrs);
   const k = cfbw.sort;
   list.sort((a, b) => ((cfbw.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
@@ -7622,17 +7629,12 @@ function renderCfbDls() {
   const dls = dlPool(cfbpos.pos);
   const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
   const n = dls.length;
-  const sel = document.getElementById("cfbp-conf");
-  const confs = Object.entries(d.conferences).sort((x, y) => x[1].short.localeCompare(y[1].short));
-  const opts = [["all", LG().all], ...confGroupOpts(), ...confs.map(([id, c]) => [id, c.short])];
-  if (sel.options.length !== opts.length) sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-  sel.value = cfbq.conf;
   // College has no charting: no missed tackles or blitzes
   // College has no charting or penalty attribution: no coverage, depth, missed tackles, blitzes or flags
   const NFL_ONLY = ["missPct", "blitz", "fincPct", "cvTd", "cvAdot", "pen", "penYds", "tgtRate"];
   const stats = (isLb || isDb ? STATS_FOR.filter(st => st.g === grp && (FB === "nfl" || !NFL_ONLY.includes(st.key))) : STATS_FOR.filter(st => st.g === grp)).map(dlLabel);
   if (!stats.some(st => st.key === cfbd.sort)) { cfbd.sort = { rush: "press", run: "runStop", all: "tkl", lbrun: "runStop", cov: "cvRtg", range: FB === "nfl" ? "missPct" : "press", dbcov: "cvRtg", ball: FB === "nfl" ? "fincPct" : "pd", dbtack: FB === "nfl" ? "missPct" : "tkl" }[grp]; cfbd.dir = "best"; }
-  let list = (cfbq.conf === "all" ? dls : dls.filter(x => inConf(cfbq.conf, d.teams[x.team]?.conf, x.team))).filter(rookOk);
+  let list = playerFilters(dls);
   const k = cfbd.sort;
   list.sort((a, b) => ((cfbd.dir === "best" ? 1 : -1) * ((a[k + "Rank"] ?? 999) - (b[k + "Rank"] ?? 999))) || a.id.localeCompare(b.id));
 
