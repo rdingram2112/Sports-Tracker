@@ -577,6 +577,8 @@ tbody tr:hover td { background: var(--head-bg); }
 /* College football */
 .cfb { display: grid; gap: 18px; }
 .cfb > * { min-width: 0; }
+tr.unq td, tr.unq td b, tr.unq .pv { color: var(--muted); }
+tr.unq .shot img { opacity: 0.6; }
 .cfb-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .cfb-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
 .cfb-select, .cfb-filter select {
@@ -1893,6 +1895,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
           <span>Team</span>
           <select id="cfbp-team"></select>
         </label>
+        <label class="cfb-check" for="cfbp-allq"><input type="checkbox" id="cfbp-allq"> <span>Include players under the minimums</span></label>
       </div>
       <div class="table-box" id="cfbp-box">
         <table class="ptable cfbt cfbp"><thead><tr id="cfbp-head"></tr></thead><tbody id="cfbp-rows"></tbody></table>
@@ -4096,6 +4099,9 @@ for (const side of ["o", "d"]) {
 const CFB_P4 = ["SEC", "Big Ten", "ACC", "Big 12"];
 const CFB_P4_TEAMS = ["87"];  // Notre Dame: independent, but counted with the Power 4
 const confGroupOpts = () => FB === "cfb" ? [["p4", "Power 4"], ["g6", "Group of 6"]] : [];
+// "Include players under the minimums": unqualified players are listed (dimmed), ranked against qualified ones
+const allQ = { on: !!load("st.fbAllQ", false) };
+const qualVals = (pool, key) => pool.filter(x => x.q).map(x => x[key]).filter(v => v != null);
 // The Players page's Show (conference) and Team menus: fills both and filters a pool by them
 function playerFilters(pool) {
   const d = cfb.data, sel = document.getElementById("cfbp-conf"), tsel = document.getElementById("cfbp-team");
@@ -4110,6 +4116,7 @@ function playerFilters(pool) {
   const sig = topts.map(o => o[0]).join();
   if (tsel.dataset.sig !== sig) { tsel.innerHTML = topts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(""); tsel.dataset.sig = sig; }
   tsel.value = cfbq.team;
+  document.getElementById("cfbp-allq").checked = allQ.on;
   return pool.filter(x => cfbq.team !== "all" ? String(x.team) === cfbq.team : inConf(cfbq.conf, d.teams[x.team]?.conf, x.team)).filter(rookOk);
 }
 function inConf(sel, confId, teamId) {
@@ -4505,7 +4512,7 @@ function renderCfbPlayers() {
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA per dropback includes sacks; scrambles aren't counted. CPOE compares completions with what an average passer completes on the same throws. These aren't opponent-adjusted.`;
 
   const qbs = qbPool();
-  const n = qbs.length;
+  const n = qbs.filter(x => x.q).length;
 
   let list = playerFilters(qbs);
   const k = cfbq.sort;
@@ -4524,7 +4531,7 @@ function renderCfbPlayers() {
       return `<td class="${cfbq.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
     const open = cfbq.open === x.id;
-    const row = `<tr data-kind="qb" class="qrow prow${open ? " open" : ""}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${(x.comp / x.att * 100).toFixed(1)}%</span></div></div></button></td>
+    const row = `<tr data-kind="qb" class="qrow prow${open ? " open" : ""}${x.q ? "" : " unq"}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${(x.comp / x.att * 100).toFixed(1)}%</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
     return row;
   }).join("") || `<tr><td colspan="7" class="ploading">No qualified quarterbacks.</td></tr>`;
@@ -4692,6 +4699,7 @@ document.getElementById("cfbp-head").addEventListener("click", e => {
 });
 document.getElementById("cfbp-conf").addEventListener("change", e => { cfbq.conf = e.target.value; render(); });
 document.getElementById("cfbp-team").addEventListener("change", e => { cfbq.team = e.target.value; render(); });
+document.getElementById("cfbp-allq").addEventListener("change", e => { allQ.on = e.target.checked; save("st.fbAllQ", allQ.on); render(); });
 /* College football running backs */
 const newCfbr = () => ({ data: null, loading: false, error: false, sort: "ypg", dir: "best",
   group: ["rush", "scrim", "role", "eff", "recv"].includes(load("st.cfbRbGroup", "rush")) ? load("st.cfbRbGroup", "rush") : "rush",
@@ -4799,10 +4807,10 @@ function renderFbPctCard() {
   if (fbPctCache?.key === key && fbPctCache.data === src.data && fbPctCache.base === cfb.data) pool = fbPctCache.pool;
   else {
     // the pools read the Players page window: borrow it for a moment (all games, no conference filter, rookies or not)
-    const keep = [cfb.span, cfb.confOnly, rook.only];
-    cfb.span = span; cfb.confOnly = false; rook.only = false;
+    const keep = [cfb.span, cfb.confOnly, rook.only, allQ.on];
+    cfb.span = span; cfb.confOnly = false; rook.only = false; allQ.on = false;
     try { pool = pos === "QB" ? qbPool() : pos === "RB" ? rbPool() : pos === "WR" || pos === "TE" ? wrPool(pos) : dlPool(pos); }
-    finally { [cfb.span, cfb.confOnly, rook.only] = keep; }
+    finally { [cfb.span, cfb.confOnly, rook.only, allQ.on] = keep; }
     fbPctCache = { key, data: src.data, base: cfb.data, pool };
   }
   const me = pool.find(r => String(r.id) === String(id));
@@ -4852,9 +4860,9 @@ function qbPool() {
     a.team = g.team; // most recent team
   }
   const qbs = Object.entries(agg)
-    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att > 0 && (a.att >= 15 * (teamWindow[a.team]?.count || 0)
+    .filter(([pid, a]) => d.conferences[d.teams[a.team]?.conf] && a.att > 0 && ((a.q = a.att >= 15 * (teamWindow[a.team]?.count || 0)
       // NFL rookies: 15 attempts per game he played (30+ in all), so a rookie who took over midseason shows up
-      || (FB === "nfl" && rook.only && rook.ids?.has(String(pid)) && a.att >= 30 && a.att >= 15 * (a.gp || a.games || 1))))
+      || (FB === "nfl" && rook.only && rook.ids?.has(String(pid)) && a.att >= 30 && a.att >= 15 * (a.gp || a.games || 1))) || allQ.on))
     .map(([pid, a]) => ({
       id: pid, ...a,
       ypg: a.yds / a.gp,
@@ -4863,7 +4871,7 @@ function qbPool() {
     }));
   // Ranks among qualified quarterbacks; ties share the better rank.
   for (const st of QB_STATS) {
-    const vals = qbs.map(x => x[st.key]).filter(v => v != null);
+    const vals = qualVals(qbs, st.key);
     for (const x of qbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   return qbs;
@@ -4882,7 +4890,7 @@ function rbPool() {
     a.team = g.team;
   }
   const rbs = Object.entries(agg)
-    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.car >= 6 * (win[a.team]?.count || 0) && a.car > 0)
+    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.car > 0 && ((a.q = a.car >= 6 * (win[a.team]?.count || 0)) || allQ.on))
     .map(([pid, a]) => ({
       id: pid, ...a,
       ypg: a.ryds / a.gp, ypc: a.ryds / a.car,
@@ -4898,7 +4906,7 @@ function rbPool() {
       ypt: a.car + a.rec ? (a.ryds + a.recYds) / (a.car + a.rec) : null, totTd: a.rtd + a.recTd,
     }));
   for (const st of RB_STATS) {
-    const vals = rbs.map(x => x[st.key]).filter(v => v != null);
+    const vals = qualVals(rbs, st.key);
     for (const x of rbs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   return rbs;
@@ -4919,7 +4927,7 @@ function wrPool(pos) {
     a.team = g.team;
   }
   const wrs = Object.entries(agg)
-    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.tgt > 0 && a.tgt >= minTgt * (win[a.team]?.count || 0))
+    .filter(([, a]) => d.conferences[d.teams[a.team]?.conf] && a.tgt > 0 && ((a.q = a.tgt >= minTgt * (win[a.team]?.count || 0)) || allQ.on))
     .map(([pid, a]) => ({
       id: pid, ...a,
       ypg: a.recYds / a.gp,
@@ -4940,7 +4948,7 @@ function wrPool(pos) {
       yprr: a.routes >= 50 ? a.rtYds / a.routes : null,
     }));
   for (const st of WR_STATS) {
-    const vals = wrs.map(x => x[st.key]).filter(v => v != null);
+    const vals = qualVals(wrs, st.key);
     for (const x of wrs) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   return wrs;
@@ -4962,8 +4970,9 @@ function dlPool(pos) {
   const isPos = pid => q.players[pid]?.pos === pos;
   const tg = pid => win[agg[pid].team]?.count || 0;
   const dls = Object.entries(agg)
-    .filter(([pid, a]) => isPos(pid) && d.conferences[d.teams[a.team]?.conf] && a.gp >= 0.5 * tg(pid)
-      && (isDb ? (FB === "nfl" ? a.snaps >= 30 * tg(pid) : a.tkl >= 2 * tg(pid)) : isLb ? a.tkl >= 3 * tg(pid) : a.tkl + a.press >= 1.5 * tg(pid)))
+    .filter(([pid, a]) => isPos(pid) && d.conferences[d.teams[a.team]?.conf] && a.tkl + a.press + a.pd + a.int > 0
+      && ((a.q = a.gp >= 0.5 * tg(pid)
+      && (isDb ? (FB === "nfl" ? a.snaps >= 30 * tg(pid) : a.tkl >= 2 * tg(pid)) : isLb ? a.tkl >= 3 * tg(pid) : a.tkl + a.press >= 1.5 * tg(pid))) || allQ.on))
     .map(([pid, a]) => ({
       id: pid, ...a, sacks: Math.round(a.sacks * 10) / 10, pressPg: a.press / a.gp,
       stopPct: a.runTkl >= 8 ? a.runStop / a.runTkl * 100 : null, depth: a.runTkl >= 8 ? a.runYds / a.runTkl : null,
@@ -4982,7 +4991,7 @@ function dlPool(pos) {
     }));
   const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
   for (const st of STATS_FOR) {
-    const vals = dls.map(x => x[st.key]).filter(v => v != null);
+    const vals = qualVals(dls, st.key);
     for (const x of dls) if (x[st.key] != null) { x[st.key + "Rank"] = 1 + vals.filter(v => st.higher ? v > x[st.key] : v < x[st.key]).length; x[st.key + "Pct"] = pctOf2(vals, x[st.key], st.higher); }
   }
   return dls;
@@ -5021,7 +5030,7 @@ function renderCfbRbs() {
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA, success, explosive, stuff and highlight-yard numbers exclude garbage time; highlight yards are yards beyond what the line is credited with, per run of 4+ yards. These aren't opponent-adjusted.`;
 
   const rbs = rbPool();
-  const n = rbs.length;
+  const n = rbs.filter(x => x.q).length;
   const stats = RB_STATS.filter(st => st.g === cfbr.group);
   if (!stats.some(st => st.key === cfbr.sort)) { cfbr.sort = { rush: "ypg", scrim: "scrPg", role: "share", eff: "epa", recv: "recYds" }[cfbr.group] || stats[0].key; cfbr.dir = "best"; }
   let list = playerFilters(rbs);
@@ -5041,7 +5050,7 @@ function renderCfbRbs() {
       const v = x[st.key], rr = x[st.key + "Rank"];
       return `<td class="${cfbr.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
-    return `<tr data-kind="rb" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.car} car</span></div></div></button></td>
+    return `<tr data-kind="rb" class="qrow prow${x.q ? "" : " unq"}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.car} car</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
   }).join("") || `<tr><td colspan="7" class="ploading">No qualified running backs.</td></tr>`;
 }
@@ -5215,7 +5224,7 @@ function renderCfbWrs() {
   document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown${FB === "nfl" ? "" : ", from the play-by-play spots"} (aDOT is the average per target; AIR % is his share of the team's). WOPR (weighted opportunity rating) = 1.5 × target share + 0.7 × air-yards share: volume and depth together, about 0.7+ for a true No. 1, under 0.35 for a secondary role. RACR = receiving yards ÷ air yards: above 1 means he adds yards after the catch, below 1 that downfield targets often fall incomplete. YAC is yards after the catch.${FB === "nfl" ? " Y/RR (yards per route run) is receiving yards per route, the best single measure of how productive he is when he's out there; for wide receivers about 2.5+ is excellent, 1.9 average and under 1.3 weak (tight ends: 1.6+ excellent, 1.3 average). Routes are estimated, since route charting isn't public: his share of the team's offensive snaps times its dropbacks. Needs 50+ routes." : ""} EPA and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
 
   const wrs = wrPool(pos);
-  const n = wrs.length;
+  const n = wrs.filter(x => x.q).length;
   const stats = WR_STATS.filter(st => st.g === cfbw.group && (FB === "nfl" || !st.nflOnly));
   if (!stats.some(st => st.key === cfbw.sort)) { cfbw.sort = { recv: "ypg", role: "tgtShare", eff: "epa" }[cfbw.group]; cfbw.dir = "best"; }
   let list = playerFilters(wrs);
@@ -5235,7 +5244,7 @@ function renderCfbWrs() {
       const v = x[st.key], rr = x[st.key + "Rank"];
       return `<td class="${cfbw.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
-    return `<tr data-kind="wr" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.recYds.toLocaleString()} yds</span></div></div></button></td>
+    return `<tr data-kind="wr" class="qrow prow${x.q ? "" : " unq"}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${x.recYds.toLocaleString()} yds</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
   }).join("") || `<tr><td colspan="7" class="ploading">No qualified ${noun}.</td></tr>`;
 }
@@ -7631,7 +7640,7 @@ function renderCfbDls() {
 
   const dls = dlPool(cfbpos.pos);
   const STATS_FOR = isDb ? DB_STATS : isLb ? LB_STATS : DL_STATS;
-  const n = dls.length;
+  const n = dls.filter(x => x.q).length;
   // College has no charting: no missed tackles or blitzes
   // College has no charting or penalty attribution: no coverage, depth, missed tackles, blitzes or flags
   const NFL_ONLY = ["missPct", "blitz", "fincPct", "cvTd", "cvAdot", "pen", "penYds", "tgtRate"];
@@ -7654,7 +7663,7 @@ function renderCfbDls() {
       const v = x[st.key], rr = x[st.key + "Rank"];
       return `<td class="${cfbd.sort === st.key ? "on" : ""}"><span class="pv">${v == null ? "—" : st.fmt(v)}</span>${rankBadge(x, st.key)}</td>`;
     }).join("");
-    return `<tr data-kind="dl" class="qrow prow" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(isLb || isDb ? (x.snaps ? `${x.snaps} snaps` : cfbpos.pos) : p.pos || "DL")}</span></div></div></button></td>
+    return `<tr data-kind="dl" class="qrow prow${x.q ? "" : " unq"}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${esc(isLb || isDb ? (x.snaps ? `${x.snaps} snaps` : cfbpos.pos) : p.pos || "DL")}</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
   }).join("") || `<tr><td colspan="7" class="ploading">No qualified ${noun}.</td></tr>`;
 }
@@ -7987,6 +7996,7 @@ function render() {
     syncRookBar(); renderCfbPlayers();
     const note = document.getElementById("cfb-statnote");
     if (!note.textContent.startsWith(PCT_NOTE)) note.textContent = PCT_NOTE + note.textContent;
+    if (allQ.on) note.textContent += " Players under the minimums are grayed out; their ranks and bars compare them with the qualified players, and small samples swing a lot. Rates that need their own minimum (like stop % or Y/RR) still show — until reached.";
   }
   else if (state.view === "cfbqb") { renderCfbQb(); renderFbPctCard(); }
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
