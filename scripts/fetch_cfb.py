@@ -55,6 +55,7 @@ ADJ_RATE_COLS = ["adjOff" + e for e, _, _ in RATE_SPLITS] + ["adjDef" + e for e,
 # 3rd downs (from the box score, every play) and red-zone trips/touchdowns, offense then what the defense allowed
 SIT_COLS = ["offThirdC", "offThirdA", "offRzTd", "offRzN", "defThirdC", "defThirdA", "defRzTd", "defRzN"]
 TAO_COLS = ["offDrives", "off3o", "defDrives", "def3o"]  # drives and three-and-outs, offense and defense
+AY_COLS = ["offAyG", "offAyA", "defAyG", "defAyA"]  # available yards: gained and available, offense and defense
 THIRD_CACHE = DIR / "thirddowns.json"
 PLAYS_CACHE = DIR / "playstats.json"
 QB_CACHE = DIR / "qbgames.json"
@@ -342,7 +343,7 @@ def fetch_play_stats(year, weeks, games_by_id, teams):
     for w in weeks:
         done = [g["id"] for g in w["games"] if g["state"] == "post" and g["id"] in games_by_id]
         if not done or all(f"{gid}|{tid}" in cache and f"rz:{gid}|{tid}" in cache and f"tao:{gid}|{tid}" in cache
-                           for gid in done for tid in games_by_id[gid]):
+                           and f"ay:{gid}|{tid}" in cache for gid in done for tid in games_by_id[gid]):
             continue
         stype = "regular" if w["stype"] == 2 else "postseason"
         wanted[(stype, w["week"] if stype == "regular" else 1)] = True
@@ -361,6 +362,7 @@ def fetch_play_stats(year, weeks, games_by_id, teams):
                 cache[f"{gid}|{tid}"] = play_counts(ps)
                 cache[f"rz:{gid}|{tid}"] = red_zone(ps)
                 cache[f"tao:{gid}|{tid}"] = three_and_outs(ps)
+                cache[f"ay:{gid}|{tid}"] = available_yards(ps)
         print(f"Play-by-play {stype} week {week}: {len(plays)} plays")
         time.sleep(0.5)
     PLAYS_CACHE.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
@@ -389,6 +391,44 @@ def three_and_outs(plays):
         first_down = any(p.get("down") == 1 for p in snaps[1:])
         tao += d["punt"] and not first_down
     return [n, tao]
+
+
+def available_yards(plays):
+    """[yards gained, yards available] over one offense's drives in one game: a drive's available yards run from its
+    first snap to the end zone; a touchdown covers all of them, a punt, field goal try or turnover ends at the final
+    snap, anything else where the last play ended. Drives that run out the half or game don't count."""
+    drives = {}
+    for p in plays:
+        t = p.get("playType") or ""
+        d = drives.setdefault(p.get("driveId"), {"snaps": [], "kick": False, "td": False, "to": False, "clock": False})
+        if t in ("End of Half", "End of Game"):
+            d["clock"] = True
+        if p.get("yardsToGoal") is None:
+            continue
+        if t in RUSH_TYPES | PASS_TYPES or t in FUMBLE_TYPES or "Punt" in t or "Field Goal" in t:
+            d["snaps"].append(p)
+        if "Punt" in t or "Field Goal" in t:
+            d["kick"] = True
+        if t in ("Rushing Touchdown", "Passing Touchdown"):
+            d["td"] = True
+        if t in TURNOVER_TYPES or t == "Fumble Recovery (Opponent)":
+            d["to"] = True
+    gained = avail = 0.0
+    for d in drives.values():
+        if not d["snaps"] or (d["clock"] and not (d["kick"] or d["td"] or d["to"])):
+            continue
+        snaps = sorted(d["snaps"], key=lambda p: (p.get("period") or 0, -(p.get("clock") or {}).get("minutes", 0) * 60 - (p.get("clock") or {}).get("seconds", 0)))
+        start, last = snaps[0]["yardsToGoal"], snaps[-1]
+        if d["td"]:
+            end = 0
+        elif d["kick"] or d["to"]:
+            end = last["yardsToGoal"]
+        else:
+            end = last["yardsToGoal"] - (last.get("yardsGained") or 0)
+        end = max(0, min(100, end))
+        gained += start - end
+        avail += start
+    return [round(gained, 1), round(avail, 1)]
 
 
 def red_zone(plays):
@@ -710,6 +750,7 @@ def main():
         rz_me, rz_opp = pbp.get(f"rz:{gid}|{me}"), pbp.get(f"rz:{gid}|{opp}")
         r.extend((t3.get(me) or [None, None]) + (rz_me or [None, None]) + (t3.get(opp) or [None, None]) + (rz_opp or [None, None]))
         r.extend((pbp.get(f"tao:{gid}|{me}") or [None, None]) + (pbp.get(f"tao:{gid}|{opp}") or [None, None]))  # drives, three-and-outs
+        r.extend((pbp.get(f"ay:{gid}|{me}") or [None, None]) + (pbp.get(f"ay:{gid}|{opp}") or [None, None]))  # available yards
     DIR.mkdir(parents=True, exist_ok=True)
     THIRD_CACHE.write_text(json.dumps(third_cache, separators=(",", ":"), sort_keys=True))
     BOX_CACHE.write_text(json.dumps(box_cache, separators=(",", ":"), sort_keys=True))
@@ -723,7 +764,7 @@ def main():
         "conferences": confs,
         "teams": dict(sorted(teams.items())),
         "weeks": out_weeks,
-        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS,
+        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS + AY_COLS,
         "results": results,
     }, separators=(",", ":")))
     print(f"Saved {OUT}: {len(out_weeks)} weeks, {len(results) // 2} completed games "

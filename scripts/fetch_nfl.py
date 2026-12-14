@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_cfb import (RESULT_COLS, EPA_COLS, ADJ_COLS, PBP_KEYS, PBP_COLS, RATE_SPLITS, ADJ_RATE_COLS,  # noqa: E402
-                      SIT_COLS, TAO_COLS, box_numbers, adjust_for_opponents, betting_line, calendar_weeks, get_json, load, overall_record)
+                      SIT_COLS, TAO_COLS, AY_COLS, box_numbers, adjust_for_opponents, betting_line, calendar_weeks, get_json, load, overall_record)
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 ATHLETE = "https://site.api.espn.com/apis/common/v3/sports/football/nfl/athletes"
@@ -455,6 +455,51 @@ def three_and_outs(pbp, gid_map, teams_by_abbr):
     return out
 
 
+KICK_TYPES = {"punt", "field_goal"}
+SNAP_TYPES = {"pass", "run", "qb_kneel", "qb_spike", "punt", "field_goal", "no_play"}
+
+
+def available_yards(pbp, gid_map, teams_by_abbr):
+    """{(ESPN game id, team id): [yards gained, yards available]} over a team's drives: a drive's available yards are
+    the distance from where it started to the end zone; it gains what it covered (a touchdown covers all of it; a
+    punt, field goal try or turnover ends at the final snap). Drives that run out the half or game don't count."""
+    drives = {}
+    for p in pbp:
+        team = teams_by_abbr.get(p.get("posteam") or "")
+        gid = gid_map.get(p.get("game_id"))
+        if not team or not gid or not p.get("fixed_drive") or p.get("play_type") not in SNAP_TYPES:
+            continue
+        try:
+            ytg = float(p.get("yardline_100") or "nan")
+        except ValueError:
+            continue
+        if ytg != ytg:
+            continue
+        d = drives.setdefault((gid, team, p["fixed_drive"]), {"start": ytg, "last": None, "result": ""})
+        d["last"] = p
+        d["result"] = p.get("fixed_drive_result") or d["result"]
+    out = {}
+    for (gid, team, _), d in drives.items():
+        res, last = d["result"], d["last"]
+        if not res or res == "End of half" or last is None:
+            continue
+        snap = float(last.get("yardline_100") or d["start"])
+        if res == "Touchdown":
+            end = 0.0
+        elif res in ("Punt", "Field goal", "Missed field goal", "Turnover", "Opp touchdown") or last.get("play_type") in KICK_TYPES:
+            end = snap  # the final snap (a turnover's return isn't the offense's)
+        else:  # turnover on downs, safety: where the last play ended
+            try:
+                end = snap - float(last.get("yards_gained") or 0)
+            except ValueError:
+                end = snap
+        end = max(0.0, min(100.0, end))
+        c = out.setdefault((gid, team), [0.0, 0.0])
+        c[0] += d["start"] - end
+        c[1] += d["start"]
+    return {k: [round(v[0], 1), round(v[1], 1)] for k, v in out.items()}
+
+
 def build_careers(kind, past, extra_bio, year, season_charting=None):
     """ESPN bio and career lines (refreshed weekly) plus our past-season EPA, like data/cfb/*careers.json."""
     cfg = CAREER_KINDS[kind]
@@ -713,6 +758,7 @@ def main():
         print(f"  honors failed: {exc}", file=sys.stderr)
 
     tao = three_and_outs(pbp, gid_map, teams_by_abbr)
+    ayd = available_yards(pbp, gid_map, teams_by_abbr)
     print(f"Three-and-outs: {sum(v[1] for v in tao.values())} of {sum(v[0] for v in tao.values())} drives")
     for r in results:
         gid, me, opp = r[0], r[3], r[4]
@@ -720,13 +766,14 @@ def main():
         t3, rz = sc.get("third") or {}, sc.get("rz") or {}
         r.extend((t3.get(me) or [None, None]) + (rz.get(me) or [None, None]) + (t3.get(opp) or [None, None]) + (rz.get(opp) or [None, None]))
         r.extend(tao.get((gid, me), [None, None]) + tao.get((gid, opp), [None, None]))  # drives and three-and-outs: offense, defense
+        r.extend(ayd.get((gid, me), [None, None]) + ayd.get((gid, opp), [None, None]))  # available yards: offense, defense
     (DIR / "situational.json").write_text(json.dumps(sit_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "boxscores.json").write_text(json.dumps(box_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "lines.json").write_text(json.dumps(line_cache, separators=(",", ":"), sort_keys=True))
     (DIR / "season.json").write_text(json.dumps({
         "season": year, "updated": now, "current": current, "poll": None, "ranks": {},
         "conferences": confs, "teams": dict(sorted(teams.items())), "weeks": out_weeks,
-        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS,
+        "resultCols": RESULT_COLS + EPA_COLS + ADJ_COLS + PBP_COLS + ADJ_RATE_COLS + SIT_COLS + TAO_COLS + AY_COLS,
         "results": results,
     }, separators=(",", ":")))
     print(f"Saved data/nfl/season.json: {len(out_weeks)} weeks, {len(done)} completed games")
