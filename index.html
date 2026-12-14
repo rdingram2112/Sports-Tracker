@@ -1618,6 +1618,9 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .lw .lw-pl small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; }
 .lw .lw-rk { color: var(--muted); font-size: 12px; width: 1.6em; text-align: right; padding-right: 2px; }
 @media (max-width: 400px) { .lw .qblog th, .lw .qblog td { padding-inline: 4px; } .lw-pos button { padding-inline: 7px; } .lw .shot { width: 26px; height: 26px; } .lw .lw-p { gap: 6px; } }
+/* NBA nightly leaders */
+.lw .nl-split { display: block; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.lw .nl-split span { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1710,6 +1713,15 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
     </div>
   </section>
 
+  <section id="view-leaders" hidden>
+    <div class="lw">
+      <div class="lw-controls">
+        <label class="cfb-filter" for="nl-day"><span>Night</span><select id="nl-day"></select></label>
+      </div>
+      <div class="qblog-wrap" id="nl-body"></div>
+      <p class="pp-note" id="nl-note"></p>
+    </div>
+  </section>
   <section id="view-players" hidden>
     <div class="pview">
       <div class="controls">
@@ -2107,10 +2119,10 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs"];
+const VIEWS = ["team", "leaders", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
-  nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
+  nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
@@ -7888,6 +7900,7 @@ function render() {
   };
   headlines.live = "Live scores";
   headlines.player = "Player";
+  headlines.leaders = "NBA nightly leaders";
   headlines.cfb = `${LG().name} matchups`;
   headlines.cfbteams = `${LG().name} team stats`;
   headlines.cfbplayers = `${LG().name} ` + { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends", DL: "defensive linemen & edge rushers" }[cfbpos.pos];
@@ -7899,7 +7912,7 @@ function render() {
   headlines.cfbleaders = "NFL weekly leaders";
   headlines.favs = "Your teams";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "favs"].includes(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "favs"].includes(state.view);
   document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
@@ -7954,6 +7967,7 @@ function render() {
 
   if (state.view === "matchups") renderMatchups();
   else if (state.view === "players") renderPlayers();
+  else if (state.view === "leaders") renderNbaLeaders();
   else if (state.view === "live") renderLive();
   else if (state.view === "player") renderPlayerPage();
   else if (state.view === "cfb") renderCfb();
@@ -8137,6 +8151,57 @@ document.getElementById("lw-body").addEventListener("error", e => {
   e.target.remove();
 }, true);
 
+/* ---------- NBA nightly leaders: everyone who played on a chosen night, with his line and shooting splits ---------- */
+const NL_COLS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TOV"]];
+const nl = { day: null, sort: "pts", dir: "desc" };
+function renderNbaLeaders() {
+  const body = document.getElementById("nl-body"), note = document.getElementById("nl-note"), sel = document.getElementById("nl-day");
+  document.getElementById("updated").textContent = "Every player's line from one night of games.";
+  if (!state.players) { loadPlayers(); body.innerHTML = `<div class="gd-msg">${state.playersError ? "Couldn't load the player data." : "Loading…"}</div>`; return; }
+  const { byPlayer, col, info } = state.players;
+  const meta = {};
+  for (const g of state.data.games) meta[g.gameId + "|" + g.team] = { day: etDay(g.date), opp: g.opp, home: g.home, neutral: g.neutral };
+  const days = [...new Set(Object.values(meta).map(m => m.day))].sort();
+  if (!days.length) { body.innerHTML = `<div class="gd-msg">No games yet.</div>`; return; }
+  if (!days.includes(nl.day)) nl.day = days[days.length - 1];
+  const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const opts = days.slice().reverse().map(d => `<option value="${d}"${d === nl.day ? " selected" : ""}>${esc(fmtDay(d))}</option>`).join("");
+  if (sel.innerHTML !== opts) sel.innerHTML = opts;
+  sel.value = nl.day;
+
+  const rows = [];
+  for (const [pid, lines] of Object.entries(byPlayer)) for (const r of lines) {
+    const m = meta[r[col.gameId] + "|" + r[col.team]];
+    if (!m || m.day !== nl.day || !(r[col.min] > 0)) continue;
+    const v = k => r[col[k]] || 0;
+    rows.push({ pid, name: info[pid]?.name || pid, team: r[col.team], opp: m.opp, home: m.home, neutral: m.neutral,
+      pts: v("pts"), reb: v("reb"), ast: v("ast"), stl: v("stl"), blk: v("blk"), tov: v("tov"), min: v("min"),
+      fgm: v("fgm"), fga: v("fga"), tpm: v("tpm"), tpa: v("tpa"), ftm: v("ftm"), fta: v("fta") });
+  }
+  const sign = nl.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * (a[nl.sort] - b[nl.sort]) || b.pts - a.pts || b.min - a.min);
+  const arrow = k => k === nl.sort ? (nl.dir === "asc" ? " ▲" : " ▼") : "";
+  body.innerHTML = rows.length ? `<table class="box qblog"><thead><tr><th colspan="2">Player</th>${
+    NL_COLS.map(([k, l]) => `<th class="${k === nl.sort ? "on" : ""}"><button type="button" data-nlsort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
+    rows.map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="lw-pl"><span class="lw-p">${headshot(r.pid, r.name)}<span class="lw-who"><button type="button" data-nlplayer="${esc(r.pid)}">${esc(r.name)}</button><small>${esc(r.team)} ${r.home && !r.neutral ? "vs" : r.neutral ? "vs" : "@"} ${esc(r.opp)} · ${Math.round(r.min)} min</small><span class="nl-split"><span>${r.fgm}-${r.fga} FG</span> · <span>${r.tpm}-${r.tpa} 3PT</span> · <span>${r.ftm}-${r.fta} FT</span></span></span></span></td>${
+      NL_COLS.map(([k]) => `<td class="${k === nl.sort ? "on" : ""}">${r[k]}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+    : `<div class="gd-msg">No box scores for this night yet.</div>`;
+  const games = new Set(rows.map(r => [r.team, r.opp].sort().join("-"))).size;
+  note.textContent = `Everyone who played on ${fmtDay(nl.day)} (${games} game${games === 1 ? "" : "s"}), sorted by ${{ pts: "points", reb: "rebounds", ast: "assists", stl: "steals", blk: "blocks", tov: "turnovers" }[nl.sort]}. Shooting splits are made-attempted. Tap a column to sort by it, or a player for his page.`;
+}
+document.getElementById("view-leaders").addEventListener("click", e => {
+  const so = e.target.closest("button[data-nlsort]");
+  if (so) { const k = so.dataset.nlsort; nl.dir = k === nl.sort && nl.dir === "desc" ? "asc" : "desc"; nl.sort = k; renderNbaLeaders(); return; }
+  const pl = e.target.closest("button[data-nlplayer]");
+  if (pl) openPlayer(pl.dataset.nlplayer);
+});
+document.getElementById("nl-day").addEventListener("change", e => { nl.day = e.target.value; renderNbaLeaders(); });
+document.getElementById("nl-body").addEventListener("error", e => {
+  if (e.target.tagName !== "IMG" || !e.target.closest(".shot")) return;
+  e.target.parentNode.classList.add("noimg");
+  e.target.remove();
+}, true);
+
 const viewFromHash = () => {
   let h = location.hash.slice(1);
   if (h === "favs") return "favs";
@@ -8182,6 +8247,7 @@ function setView(v) {
   if (state.view === "team" && !state.bbTeam) state.view = "stats";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
+  if (state.view === "leaders" && BB !== "nba") state.view = "players";  // nightly leaders: NBA only
   save("st.lastSport", sportOf(state.view));
   let hash = state.view === "stats" ? "#stats" : state.view === "player" ? "#player-" + state.playerId
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
