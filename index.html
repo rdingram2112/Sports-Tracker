@@ -1602,7 +1602,13 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .lw { display: grid; gap: 12px; }
 .lw-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .lw-pos button { padding-inline: 10px; }
-.lw table { width: 100%; }
+.lw table { width: auto; min-width: 0; }
+.lw .qblog-wrap { width: fit-content; max-width: 100%; }  /* the box hugs the table */  /* as wide as its content, so the columns sit close together */
+.lw .qblog th, .lw .qblog td { padding-inline: 9px; }
+.lw .lw-p { display: flex; align-items: center; gap: 8px; }
+.lw .lw-who { min-width: 0; }
+.lw .shot { width: 30px; height: 30px; }
+.lw .shot.noimg::before { font-size: 11px; }
 .lw th button { all: unset; cursor: pointer; font: inherit; color: inherit; }
 .lw th.on, .lw td.on { color: var(--accent); }
 .lw td.lw-pl { text-align: left; white-space: normal; }
@@ -1611,7 +1617,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .lw .lw-pl button:hover { text-decoration: underline; }
 .lw .lw-pl small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; }
 .lw .lw-rk { color: var(--muted); font-size: 12px; width: 1.6em; text-align: right; padding-right: 2px; }
-@media (max-width: 400px) { .lw .qblog th, .lw .qblog td { padding-inline: 4px; } .lw-pos button { padding-inline: 7px; } }
+@media (max-width: 400px) { .lw .qblog th, .lw .qblog td { padding-inline: 4px; } .lw-pos button { padding-inline: 7px; } .lw .shot { width: 26px; height: 26px; } .lw .lw-p { gap: 6px; } }
 </style>
 </head>
 <body>
@@ -8036,7 +8042,8 @@ document.fonts?.ready.then(() => { if (state.data) updateFit(); });
 // Columns per position: [key, label, value(row), format]; the first is the default sort (most first)
 const LW_POS = {
   QB: { src: () => cfbq, kind: "qb", keep: (r, q) => r.att > 0, cols: [
-    ["yds", "YDS", r => r.yds], ["ca", "C/ATT", r => r.comp, (v, r) => `${r.comp}/${r.att}`], ["td", "TD", r => r.td], ["int", "INT", r => r.int, null, true],
+    ["yds", "YDS", r => r.yds], ["ca", "C/ATT", r => r.comp, (v, r) => `${r.comp}/${r.att}`],
+    ["cpoe", "CPOE", r => r.cpAtt ? (r.cpComp - r.cpExp) / r.cpAtt * 100 : null, v => signed(v, 1)], ["td", "TD", r => r.td], ["int", "INT", r => r.int, null, true],
     ["ryds", "RUSH", r => r.ryds || 0]] },
   RB: { src: () => cfbr, kind: "rb", keep: () => true, cols: [
     ["ryds", "YDS", r => r.ryds], ["car", "CAR", r => r.car], ["rtd", "TD", r => r.rtd], ["rec", "REC", r => r.rec], ["recYds", "REC YDS", r => r.recYds]] },
@@ -8054,6 +8061,7 @@ const LW_POS = {
 const lw = { week: null, pos: LW_POS[load("st.lwPos", "QB")] ? load("st.lwPos", "QB") : "QB", sort: null, dir: "desc" };
 function renderNflLeaders() {
   const body = document.getElementById("lw-body"), note = document.getElementById("lw-note"), wsel = document.getElementById("lw-week");
+  document.getElementById("updated").textContent = "Every player's stat line for one week, by position.";
   document.querySelectorAll(".lw-pos button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lwpos === lw.pos)));
   const P = LW_POS[lw.pos], S = P.src();
   if (!cfb.data) loadCfb();
@@ -8079,7 +8087,9 @@ function renderNflLeaders() {
     P.cols.map(([k, label]) => `<th class="${k === key ? "on" : ""}"><button type="button" data-lwsort="${k}">${label}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
     rows.map((r, i) => {
       const pid = String(r.player), name = q.players[pid]?.name || pid, link = /^\d+$/.test(pid);
-      return `<tr><td class="lw-rk">${i + 1}</td><td class="lw-pl">${link ? `<button type="button" data-lwplayer="${esc(pid)}">${esc(name)}</button>` : esc(name)}<small>${esc(abbr(r.team))} ${site(r)} ${esc(abbr(r.opp))}</small></td>${
+      const shot = `<span class="shot" data-init="${initials(name)}">${link ? `<img src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${encodeURIComponent(pid)}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="30" height="30">` : ""}</span>`;
+      const who = `<span class="lw-who">${link ? `<button type="button" data-lwplayer="${esc(pid)}">${esc(name)}</button>` : esc(name)}<small>${esc(abbr(r.team))} ${site(r)} ${esc(abbr(r.opp))}</small></span>`;
+      return `<tr><td class="lw-rk">${i + 1}</td><td class="lw-pl"><span class="lw-p">${link ? shot : shot.replace('class="shot"', 'class="shot noimg"')}${who}</span></td>${
         P.cols.map(([k, , v, f]) => { const x = v(r); return `<td class="${k === key ? "on" : ""}">${x == null ? "—" : f ? f(x, r) : Number.isInteger(x) ? x : x.toFixed(1)}</td>`; }).join("")}</tr>`;
     }).join("")}</tbody></table>` : `<div class="gd-msg">No ${lw.pos} stats for this week yet.</div>`;
   note.textContent = `Everyone at ${lw.pos} who played in ${d.weeks[lw.week]?.label || "this week"}, sorted by ${col[1].toLowerCase()}. Tap a column to sort by it, or a player for his page.${lw.pos === "DE" ? " DE includes every defensive lineman and edge rusher." : ""}${lw.pos === "QB" ? " RUSH is rushing yards." : ""}`;
@@ -8094,6 +8104,11 @@ document.getElementById("view-cfbleaders").addEventListener("click", e => {
   if (pl) location.hash = fbHash(`${LW_POS[lw.pos].kind}-${pl.dataset.lwplayer}`);
 });
 document.getElementById("lw-week").addEventListener("change", e => { lw.week = Number(e.target.value); renderNflLeaders(); });
+document.getElementById("lw-body").addEventListener("error", e => {
+  if (e.target.tagName !== "IMG" || !e.target.closest(".shot")) return;
+  e.target.parentNode.classList.add("noimg");
+  e.target.remove();
+}, true);
 
 const viewFromHash = () => {
   let h = location.hash.slice(1);
