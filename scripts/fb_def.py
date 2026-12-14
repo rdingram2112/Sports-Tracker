@@ -14,9 +14,12 @@ Sources: NFL from nflverse play-by-play (every tackler, sack, hit, TFL, forced f
 play). College box-score totals from CollegeFootballData (tackles, sacks, TFL, breakups, hurries, interceptions);
 stops and forced fumbles from the play text, which names the tacklers ("(#95 M.Hines; #9 D.Sears)").
 
-Positions: defensive linemen (DE, DT, NT, DL) plus linebackers who rush the passer a lot (at least 0.8
-pressures per game played this season, and pressures at least 30% of their tackles, which leaves out off-ball
-linebackers who blitz), labeled EDGE, since many 3-4 outside linebackers are listed as LB.
+Positions: defensive linemen are split into EDGE (edge rushers) and DL (interior: tackles and nose tackles).
+NFL uses PFF's position (ED or DI, in nflverse's player file), then NFL Next Gen Stats', then DE/DT. College
+uses DE/DT from the roster; players listed only as DL count as edge rushers under 275 lb (that cutoff matches
+the DE/DT labels about 93% of the time). Linebackers who rush the passer a lot (at least 0.8 pressures per game
+played this season, and pressures at least 30% of their tackles, which leaves out off-ball linebackers who
+blitz) are EDGE too, since many 3-4 outside linebackers are listed as LB.
 """
 import json
 import re
@@ -38,14 +41,28 @@ CB_POSITIONS = {"CB", "DB"}
 S_POSITIONS = {"S", "FS", "SS", "SAF"}
 EDGE_PRESS_PER_GAME = 0.8
 EDGE_PRESS_PER_TACKLE = 0.3  # off-ball linebackers blitz too, but make far more tackles than pressures
+EDGE_MAX_WEIGHT = 275  # college linemen listed only as DL: lighter ones play on the edge
+
+
+def college_edge(pos, weight):
+    """True for an edge rusher, False for an interior lineman, from a college roster's position and weight."""
+    if pos in ("DE", "EDGE"):
+        return True
+    if pos in ("DT", "NT"):
+        return False
+    try:
+        return float(weight) < EDGE_MAX_WEIGHT
+    except (TypeError, ValueError):
+        return False
 
 
 def _blank():
     return dict.fromkeys(STAT_KEYS, 0)
 
 
-def _rows(stats, meta, players, position_of, with_lb=False):
-    """stats {(gid, pid, team): {...}} -> {"cols", "players", "rows"} for DL and EDGE players."""
+def _rows(stats, meta, players, position_of, with_lb=False, edge_of=None):
+    """stats {(gid, pid, team): {...}} -> {"cols", "players", "rows"} for DL and EDGE players.
+    edge_of(pid): True if a defensive lineman plays on the edge."""
     games, press, tkl = {}, {}, {}
     for (gid, pid, team), v in stats.items():
         games[pid] = games.get(pid, 0) + 1
@@ -55,7 +72,7 @@ def _rows(stats, meta, players, position_of, with_lb=False):
     for (gid, pid, team), v in stats.items():
         pos = position_of(pid)
         if pos in DL_POSITIONS:
-            label = "DL"
+            label = "EDGE" if edge_of and edge_of(pid) else "DL"
         elif (pos in LB_POSITIONS and games[pid] and press[pid] / games[pid] >= EDGE_PRESS_PER_GAME
               and press[pid] >= EDGE_PRESS_PER_TACKLE * tkl[pid]):
             label = "EDGE"
@@ -80,7 +97,7 @@ def _rows(stats, meta, players, position_of, with_lb=False):
 
 # ---------- NFL ----------
 
-def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, extra=None, pos_of=None):
+def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, extra=None, pos_of=None, edge_of=None):
     """extra: {(gid, player id): {snaps, cvTgt, ...}} from Pro Football Reference's charting, merged into each game.
     pos_of: {player id: position} from the weekly snap counts, which say CB or S where nflverse often just says DB."""
     def pid_list(p, cols):
@@ -141,7 +158,7 @@ def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, e
     for (gid, pid, team), v in stats.items():
         for k, x in (extra or {}).get((gid, pid), {}).items():
             v[k] = x
-    return _rows(stats, meta, names, lambda pid: (pos_of or {}).get(pid) or pos.get(pid, ""), with_lb=True)
+    return _rows(stats, meta, names, lambda pid: (pos_of or {}).get(pid) or pos.get(pid, ""), with_lb=True, edge_of=edge_of)
 
 
 def nfl_charting(year, read_csv, base, gid_map, id_of_pfr, positions=None):
@@ -344,7 +361,9 @@ def cfb_build(year, weeks, games_by_id, teams, results_meta, key, rb_cache_path,
             "runTkl": pb[0], "runStop": pb[1], "runYds": pb[2], "passTkl": pb[3], "passStop": pb[4]}
         names[pid] = b.get("name") or pid
     pos = {pid: (r.get("pos") or "").upper() for pid, r in roster_data.items()}
-    out = _rows(stats, results_meta, names, lambda pid: pos.get(pid, ""), with_lb=True)
+    edge = {pid: college_edge(pos[pid], r.get("weight")) for pid, r in roster_data.items()}
+    out = _rows(stats, results_meta, names, lambda pid: "DL" if pos.get(pid) == "EDGE" else pos.get(pid, ""), with_lb=True,
+                edge_of=lambda pid: edge.get(pid, False))
     out_path.write_text(json.dumps(out, separators=(",", ":")))
     print(f"Saved {len(out['rows'])} defensive line games for {len(out['players'])} DL and edge rushers")
     return out

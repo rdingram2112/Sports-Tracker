@@ -162,6 +162,24 @@ def highlight(gain):
     return 0.5 * min(gain - 4, 6) + max(gain - 10, 0) if gain >= 4 else 0.0
 
 
+def nfl_edge_of(players):
+    """edge_of(our player id) for defensive linemen: PFF's position (ED or DI), else Next Gen Stats', else DE/DT."""
+    import fb_def
+    edge = {}
+    for p in players:
+        pff, ngs, pos = p.get("pff_position"), p.get("ngs_position"), p.get("position")
+        if pff in ("ED", "DI"):
+            e = pff == "ED"
+        elif ngs in ("EDGE", "INTERIOR_LINE"):
+            e = ngs == "EDGE"
+        elif pos in ("DE", "DT", "NT"):
+            e = pos == "DE"
+        else:
+            e = fb_def.college_edge(pos, p.get("weight"))
+        edge[p.get("espn_id") or p.get("gsis_id")] = e
+    return lambda pid: edge.get(pid, False)
+
+
 class Ids:
     """nflverse player ids -> our ids (ESPN's when known, so photos and bios work), names and positions."""
 
@@ -711,11 +729,12 @@ def main():
     players_path = DIR / "nflverse_players.json"
     plist = load(players_path, {})
     stale = not plist.get("fetched") or (date.today() - date.fromisoformat(plist["fetched"])).days > 6
-    if stale or any("pfr_id" not in p for p in plist.get("players", [])[:5]):
+    if stale or any("pff_position" not in p for p in plist.get("players", [])[:5]):
         try:
             rows = read_csv(f"{NFLVERSE}/players/players.csv")
             plist = {"fetched": date.today().isoformat(),
-                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position", "rookie_season", "pfr_id")}
+                     "players": [{k: p.get(k, "") for k in ("gsis_id", "espn_id", "display_name", "position", "rookie_season", "pfr_id",
+                                                        "pff_position", "ngs_position", "weight")}
                                  for p in rows if p.get("gsis_id") and (p.get("last_season") or "0") >= str(FIRST_PAST_SEASON)]}
             players_path.write_text(json.dumps(plist, separators=(",", ":")))
         except Exception as exc:
@@ -736,7 +755,8 @@ def main():
     snap_pos = {}
     charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr, snap_pos)
     fb_def.nfl_penalties(pbp, gid_map, ids, charting, num)
-    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting, snap_pos)
+    dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting, snap_pos,
+                          nfl_edge_of(plist.get("players", [])))
     (DIR / "dls.json").write_text(json.dumps(dls, separators=(",", ":")))
     print(f"Saved {len(dls['rows'])} defender-games for {len(dls['players'])} DL, edge rushers, linebackers and DBs")
     past = past_epa(ids, DIR / "pastepa.json", year)

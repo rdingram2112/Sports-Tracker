@@ -81,14 +81,14 @@ class Roster:
 
 
 def fetch_roster(year, key, cfbd_get, teams, norm_name):
-    """{athleteId: {team (ESPN id), pos, jersey, name}} from CollegeFootballData's season roster."""
+    """{athleteId: {team (ESPN id), pos, jersey, name, weight}} from CollegeFootballData's season roster."""
     by_name = {norm_name(t["name"]): tid for tid, t in teams.items()}
     out = {}
     for r in cfbd_get(f"/roster?year={year}", key):
         tid = by_name.get(norm_name(r.get("team")))
         if not tid or r.get("id") is None:
             continue
-        out[str(r["id"])] = {"team": tid, "pos": r.get("position"), "jersey": r.get("jersey"),
+        out[str(r["id"])] = {"team": tid, "pos": r.get("position"), "jersey": r.get("jersey"), "weight": r.get("weight"),
                              "name": f"{r.get('firstName') or ''} {r.get('lastName') or ''}".strip()}
     return out
 
@@ -199,7 +199,8 @@ def build(year, weeks, games_by_id, teams, results_meta, key, cache_path, out_pa
                  ("teamRush", {}), ("pbpGames", [])):
         cache.setdefault(k, v)
     if key:
-        stale = not cache["rosterFetched"] or (date.today() - date.fromisoformat(cache["rosterFetched"])).days > 7
+        stale = (not cache["rosterFetched"] or (date.today() - date.fromisoformat(cache["rosterFetched"])).days > 7
+                 or not any("weight" in r for r in list(cache["roster"].values())[:20]))  # rosters saved before weights
         if stale:
             try:
                 cache["roster"] = fetch_roster(year, key, cfbd_get, teams, norm_name)
