@@ -1176,11 +1176,21 @@ button.ct-opp:hover .full { text-decoration: underline; }
 .bb-pbp li:first-child { border-top: 0; }
 .bb-pf { display: flex; justify-content: flex-end; }
 .cfb-tstats td.bb-edge { font-weight: 700; }
+.sp-vid { flex: none; align-self: center; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; text-decoration: none; margin-right: 8px; padding-left: 2px; }
+.sp-vid:hover { filter: brightness(1.1); }
+.hl-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.hl-list li + li { border-top: 1px solid var(--line); }
+.hl-list a { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; color: var(--fg); text-decoration: none; font-size: 14px; }
+.hl-list a:hover .hl-t { text-decoration: underline; }
+.hl-play { color: var(--accent); font-size: 13px; }
+.hl-d { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .sp-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
 .sp-q { padding: 6px 12px; font: 700 12px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--head-bg); border-top: 1px solid var(--line); }
 .sp-q:first-child { border-top: 0; }
 .sp { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-top: 1px solid var(--line); }
 .sp-q + .sp { border-top: 0; }
+.sp:has(.sp-vid) { grid-template-columns: 34px 1fr auto auto; }
+.sp .sp-vid { margin-right: 0; }
 .sp-badge { display: inline-grid; place-items: center; height: 22px; border-radius: 6px; font: 700 11px var(--font-display); letter-spacing: 0.06em; background: var(--surface-2); color: var(--muted); margin-top: 1px; }
 .sp-badge.sp-td { background: var(--good-bg); color: var(--good-fg); }
 .sp-badge.sp-fg { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
@@ -5698,7 +5708,39 @@ function parseCfbBox(json) {
     drives: parseDrives(json, sides), winprob: wp == null ? null : wp, wpSeries: wpSeries(json),
     scoring: (json.scoringPlays || []).map(p => ({ text: String(p.text || "").trim(), period: p.period?.number || null, clock: p.clock?.displayValue || "",
       team: String(p.team?.id || ""), away: p.awayScore, home: p.homeScore, kind: p.scoringType?.abbreviation || p.type?.abbreviation || "",
-      kindName: p.scoringType?.displayName || p.type?.text || "" })) };
+      kindName: p.scoringType?.displayName || p.type?.text || "" })),
+    // ESPN's highlight clips for the game (oldest first by clip id); scoring plays get matched to them by the players named
+    videos: (json.videos || []).map(v => ({ title: String(v.headline || "").trim(), href: v.links?.web?.href || "", dur: v.duration || 0,
+      id: Number((/\/id\/(\d+)/.exec(v.links?.web?.href || "") || [])[1]) || 0 })).filter(v => v.href && /^https:\/\/(www\.)?espn\.com\//.test(v.href)).sort((a, b) => a.id - b.id) };
+}
+
+// Match highlight clips to scoring plays: a clip goes to the scoring play whose scorer (the name before the yardage
+// in the play text) it names; when the clip title gives a yardage ("34-yard"), the play's must match. Recaps and
+// full-game highlights aren't matched to a play. Earliest unmatched play first. Returns { play index: clip }.
+const CLIP_STOP = new Set(["yd", "yds", "yard", "pass", "from", "run", "rush", "kick", "field", "goal", "two", "point", "conversion", "the", "for", "and", "touchdown", "td", "safety", "return", "punt", "fumble", "interception", "blocked", "good", "failed", "attempt", "pat"]);
+function clipMatches(scoring, videos) {
+  const words = t => (String(t || "").match(/[A-Z][a-zA-Z'.-]{1,}/g) || []).map(w => w.toLowerCase().replace(/[.']/g, "")).filter(w => w.length > 2 && !CLIP_STOP.has(w));
+  const plays = scoring.map(p => {
+    const name = String(p.text || "").split(/\s\d/)[0].trim().split(/\s+/).filter(w => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
+    return { last: (name[name.length - 1] || "").toLowerCase().replace(/[.']/g, ""), all: new Set(words(p.text)),
+      yds: Number((/(\d+) Yd/i.exec(p.text) || [])[1]) || null };
+  });
+  const out = {}, used = new Set();
+  for (const v of videos) {
+    if (/highlights|recap/i.test(v.title)) continue;
+    if (v.dur > 65 && !/\btd\b|touchdown|score|yard|field goal|end zone|to the house/i.test(v.title)) continue;  // a long clip that doesn't describe a score: a recap
+    const vw = new Set(words(v.title));
+    const vy = Number((/(\d+)[- ]yard/i.exec(v.title) || [])[1]) || null;
+    let best = -1, bestScore = 0;
+    plays.forEach((p, i) => {
+      if (used.has(i) || !p.last || !vw.has(p.last)) return;          // must name the scorer
+      if (vy && p.yds && vy !== p.yds) return;                           // a stated yardage must agree
+      const score = 2 + (vy && p.yds === vy ? 5 : 0) + [...p.all].filter(w => vw.has(w)).length;
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) { out[best] = v; used.add(best); }
+  }
+  return out;
 }
 
 // Which of our player pages an ESPN athlete id has, if any
@@ -5907,16 +5949,21 @@ function renderGameTab(data) {
     <div class="lp-text">${esc(lastPlay.text)}</div>${lastPlay.scoring ? `<div class="pl-score">${esc(away.abbr)} ${lastPlay.away ?? ""} – ${esc(home.abbr)} ${lastPlay.home ?? ""}</div>` : ""}</div></section>` : "";
   // Scoring plays, by quarter
   const sc = data.scoring || [];
+  const clips = clipMatches(sc, data.videos || []);
+  const clipLink = v => `<a class="sp-vid" href="${esc(v.href)}" target="_blank" rel="noopener" title="${esc(v.title)}" aria-label="Watch on ESPN: ${esc(v.title)}">▶</a>`;
   const qName = n => n > 4 ? (n === 5 ? "Overtime" : `Overtime ${n - 4}`) : ["1st", "2nd", "3rd", "4th"][n - 1] + " quarter";
   let lastQ = null;
-  const scoringHtml = sc.length ? sc.map(p => {
+  const scoringHtml = sc.length ? sc.map((p, i) => {
     const t = sideOf(p.team);
     const qh = p.period !== lastQ ? `<li class="sp-q">${qName(p.period || 1)}</li>` : "";
     lastQ = p.period;
     const badge = /TD|touchdown/i.test(p.kind + p.kindName) ? "TD" : /FG|field goal/i.test(p.kind + p.kindName) ? "FG" : /safety|SF/i.test(p.kind + p.kindName) ? "SAF" : (p.kind || "").slice(0, 3);
-    return `${qh}<li class="sp"><span class="sp-badge sp-${badge.toLowerCase()}">${esc(badge)}</span><div class="sp-main"><div class="sp-top">${mini(t)}<b>${esc(t.abbr)}</b><span>${esc(p.clock)}</span></div><div class="sp-text">${esc(p.text)}</div></div><div class="sp-score"><span>${esc(away.abbr)} ${p.away ?? ""}</span><span>${esc(home.abbr)} ${p.home ?? ""}</span></div></li>`;
+    return `${qh}<li class="sp"><span class="sp-badge sp-${badge.toLowerCase()}">${esc(badge)}</span><div class="sp-main"><div class="sp-top">${mini(t)}<b>${esc(t.abbr)}</b><span>${esc(p.clock)}</span></div><div class="sp-text">${esc(p.text)}</div></div>${clips[i] ? clipLink(clips[i]) : ""}<div class="sp-score"><span>${esc(away.abbr)} ${p.away ?? ""}</span><span>${esc(home.abbr)} ${p.home ?? ""}</span></div></li>`;
   }).join("") : `<li class="sp-none">No scoring yet.</li>`;
-  const scoringSec = `<section class="gd-team"><h3>Scoring plays</h3><ol class="sp-list">${scoringHtml}</ol></section>`;
+  const vids = data.videos || [];
+  const mmss = d => d ? `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, "0")}` : "";
+  const scoringSec = `<section class="gd-team"><h3>Scoring plays</h3><ol class="sp-list">${scoringHtml}</ol>${Object.keys(clips).length ? `<p class="pp-note">▶ opens ESPN's clip of the play.</p>` : ""}</section>` +
+    (vids.length ? `<section class="gd-team"><h3>Highlights</h3><ul class="hl-list">${vids.slice().reverse().map(v => `<li><a href="${esc(v.href)}" target="_blank" rel="noopener"><span class="hl-play">▶</span><span class="hl-t">${esc(v.title)}</span><span class="hl-d">${mmss(v.dur)}</span></a></li>`).join("")}</ul><p class="pp-note">Clips open on ESPN.</p></section>` : "");
   const field = data.state === "in" ? `<div class="fl-wrap">${fieldSvg(data, s)}<div class="fl-key"><span><i class="k-los"></i>Line of scrimmage</span><span><i class="k-fd"></i>First down</span><span><i class="k-drive"></i>This drive</span></div></div>` : "";
 
   // A short team-stats summary (the Box score tab has the full list); the better side in bold
