@@ -5665,20 +5665,22 @@ function renderCfbBox(data) {
   }
   // Team stats side by side
   const ta = data.teamStats[away.id] || {}, th = data.teamStats[home.id] || {};
-  let teamRows = CFB_BOX_TEAM.filter(([k]) => ta[k] != null || th[k] != null)
-    .map(([k, label]) => `<tr><td>${esc(ta[k] ?? "—")}</td><th scope="row">${label}</th><td>${esc(th[k] ?? "—")}</td></tr>`).join("");
+  // Available yards % from the drives (both leagues), right after total yards
+  let ayRow = "";
+  if (data.drives?.length) {
+    const ya = availableYardsFromDrives(data.drives, away.id), yh = availableYardsFromDrives(data.drives, home.id);
+    const pct = y => y.avail ? `${Math.round(y.gained / y.avail * 100)}%` : "—";
+    if (ya.avail || yh.avail) ayRow = `<tr><td>${pct(ya)}</td><th scope="row">Available yards %</th><td>${pct(yh)}</td></tr>`;
+  }
+  const boxRows = CFB_BOX_TEAM.filter(([k]) => ta[k] != null || th[k] != null);
+  let teamRows = (boxRows.some(([k]) => k === "Total Yards") ? "" : ayRow) + boxRows
+    .map(([k, label]) => `<tr><td>${esc(ta[k] ?? "—")}</td><th scope="row">${label}</th><td>${esc(th[k] ?? "—")}</td></tr>${k === "Total Yards" ? ayRow : ""}`).join("");
   // College box scores have no red-zone line, so count it from the drives
   if (FB === "cfb" && data.drives?.length) {
     const ra = redZoneFromDrives(data.drives, away.id), rh = redZoneFromDrives(data.drives, home.id);
     const of = (x, n) => n ? `${x} of ${n}` : "0 of 0";
     teamRows += `<tr><td>${of(ra.td, ra.trips)}</td><th scope="row">Red zone TDs</th><td>${of(rh.td, rh.trips)}</td></tr>
       <tr><td>${of(ra.td + ra.fg, ra.trips)}</td><th scope="row">Red zone scores</th><td>${of(rh.td + rh.fg, rh.trips)}</td></tr>`;
-  }
-  // Available yards % from the drives (both leagues)
-  if (data.drives?.length) {
-    const ya = availableYardsFromDrives(data.drives, away.id), yh = availableYardsFromDrives(data.drives, home.id);
-    const pct = y => y.avail ? `${Math.round(y.gained / y.avail * 100)}%` : "—";
-    if (ya.avail || yh.avail) teamRows += `<tr><td>${pct(ya)}</td><th scope="row">Available yards %</th><td>${pct(yh)}</td></tr>`;
   }
   const teamTable = teamRows ? `<section class="gd-team"><h3>Team stats</h3><div class="box-wrap"><table class="box cfb-tstats">
     <thead><tr><th>${mini(away)}${esc(away.abbr)}</th><th></th><th>${esc(home.abbr)}${mini(home)}</th></tr></thead><tbody>${teamRows}</tbody></table></div></section>` : "";
