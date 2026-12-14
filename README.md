@@ -18,10 +18,6 @@ The page has a **Bracket / List** switch. Bracket draws the full tournament: the
 ## Injuries (NBA)
 
 NBA Matchups cards for today's and upcoming games end with each team's current injury report from ESPN: status (OUT, DTD for day-to-day, SUSP, and Q / DOUBT / PROB when listed), the player and the injury, Out first. Basketball box scores end with an **Injuries** section: for a live or upcoming game, ESPN's report with expected return dates; for a finished game, only the players on the report who didn't play in it, because ESPN keeps just the current report (someone hurt since then played that night, so he's left off). Did-not-play reasons such as a coach's decision stay under each team's box score. Tap any player for his page.
-
-## Highlight clips (NFL and college football)
-
-Football game popups use ESPN's highlight clips for the game. Scoring plays that have a clip get a ▶ button that opens it on ESPN: a clip is matched to the scoring play whose scorer its title names (the name before the yardage in the play text), and when the title gives a yardage ("34-yard") the play's must agree, so a player with two scores gets the right one. Recaps and full-game highlights aren't matched to a play. Every clip for the game, recaps and non-scoring plays included, is listed under **Highlights** below the scoring plays. ESPN doesn't post a clip for every score, so some plays have no ▶.
 ## Rolling net rating
 
 Basketball team pages (NBA and college) open their **Team stats** tab with a chart of net rating over the season: each game's net rating (points scored minus allowed per 100 possessions; opponent- and venue-adjusted in college, like the team ratings) as a faint dot, and the average of the last 5 games as a line from game 5 on, shaded green above zero and red below. Hover or tap for a game's date, opponent, score, its net rating and the 5-game average; arrow keys step through games, and "Show as a table" lists every game.
