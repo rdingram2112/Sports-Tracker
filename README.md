@@ -38,6 +38,8 @@ The magnifying glass at the top of every tab (or `/` on a keyboard) searches eve
 - **3P%**: 3PM ÷ 3PA
 - **PC** (points created, players): points + the points his assists produced (each assisted basket's 2 or 3, from ESPN's play-by-play, saved per game in `data/<league>/astpts.json`)
 - **OREB%**: offensive rebounds ÷ (own offensive + opponent's defensive rebounds), from the players' box-score lines; for players, the share of available offensive rebounds while on the floor = OREB × (team minutes ÷ 5) ÷ (minutes × (team OREB + opponent DREB)), with a percentile for players averaging 10+ minutes
+- **FT rate** = FTA ÷ FGA and **TOV%** = turnovers per 100 possessions (teams: these replace FTA and TOV per game, so with eFG% and OREB% the team table shows the four factors as rates); **Pace** = possessions per game (ranked fastest first, no good/bad color)
+- **Defense** (teams): Opp eFG%, Forced TOV% (opponent turnovers per 100 possessions) and Opp FT rate, plus steals and blocks per game. On phones it's its own group; on wider screens an Offense / Defense switch picks ratings + shooting + ball control or ratings + defense
 - **FTA**: free throw attempts per game
 - **TOV**: turnovers per game (rank 1 = fewest)
 

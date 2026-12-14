@@ -130,6 +130,13 @@ body {
 .wrap > * { min-width: 0; } /* let the wide table scroll inside its box */
 /* Team stats on phones: one stat group at a time, rank under the value */
 .seg.tgroup, .seg.pgroup { display: none; }
+/* Team stats on wider screens: offense (ratings, shooting, ball control) or defense (ratings and the opponents' factors) */
+.seg.tside { display: none; }
+@media (min-width: 761px) {
+  .seg.tside { display: inline-flex; justify-self: start; margin-bottom: 10px; }
+  #stats-box[data-side="off"] [data-g="defense"],
+  #stats-box[data-side="def"] [data-g="shooting"], #stats-box[data-side="def"] [data-g="hustle"] { display: none; }
+}
 @media (max-width: 760px) {
   #view-stats { display: grid; gap: 12px; }
   #view-stats > * { min-width: 0; }
@@ -164,7 +171,12 @@ body {
   #players-box .pchart { width: auto; position: static; padding-inline: 10px; }
   #stats-box[data-group="ratings"] [data-g]:not([data-g="ratings"]),
   #stats-box[data-group="shooting"] [data-g]:not([data-g="shooting"]),
-  #stats-box[data-group="hustle"] [data-g]:not([data-g="hustle"]) { display: none; }
+  #stats-box[data-group="hustle"] [data-g]:not([data-g="hustle"]),
+  #stats-box[data-group="defense"] [data-g]:not([data-g="defense"]) { display: none; }
+  /* five or six columns with three-digit college ranks */
+  #stats-box[data-group="shooting"] th, #stats-box[data-group="shooting"] td,
+  #stats-box[data-group="defense"] th, #stats-box[data-group="defense"] td { padding-inline: 2px; }
+  #stats-box[data-group="shooting"] .rank, #stats-box[data-group="defense"] .rank { font-size: 10px; padding: 0 2px; }
   #stats-box th.grp, #stats-box td.grp { border-left: 0; }
   #stats-box .cell { flex-direction: column; align-items: flex-end; gap: 1px; }
   #stats-box .rank { min-width: 0; font-size: 11px; padding: 0 4px; }
@@ -1657,6 +1669,11 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
       <button type="button" data-tgroup="ratings">Ratings</button>
       <button type="button" data-tgroup="shooting">Shooting</button>
       <button type="button" data-tgroup="hustle">Hustle</button>
+      <button type="button" data-tgroup="defense">Defense</button>
+    </div>
+    <div class="seg tside" role="group" aria-label="Offense or defense">
+      <button type="button" data-tside="off">Offense</button>
+      <button type="button" data-tside="def">Defense</button>
     </div>
     <div class="table-box" id="stats-box">
       <table>
@@ -1967,10 +1984,10 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 
   <div class="notes" id="notes-team">
     <p>Click a team in Team stats to see each game in the selected window, most recent first.</p>
-    <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, offensive rebounds, free throw attempts, FT%, steals and blocks, and lowest defensive rating and turnovers. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
+    <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, OREB%, FT rate, FT%, forced turnovers, steals and blocks, and lowest defensive rating, turnover rate, opponent eFG% and opponent FT rate. Pace ranks fastest first; it's context, not good or bad. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
     <p>Offensive and defensive ratings are points scored and allowed per 100 possessions; net rating is the difference. Possessions are estimated as FGA + 0.44 × FTA − OREB + TOV, averaged between the two teams, so values can differ slightly from NBA.com's.</p>
     <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. Blowouts are dampened: a game's margin counts up to 25 points per 100 possessions, so running up the score on a weak team doesn't inflate a rating. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
-    <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB% is offensive rebounds ÷ (the team's offensive rebounds + the opponent's defensive rebounds) across the window: the share of available rebounds off its own misses it got back. FTA, TOV, STL and BLK are per-game averages. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
+    <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB% is offensive rebounds ÷ (the team's offensive rebounds + the opponent's defensive rebounds) across the window: the share of available rebounds off its own misses it got back. FT rate = FTA ÷ FGA (getting to the line), and TOV% is turnovers per 100 possessions; together with eFG% and OREB% these are the "four factors". Pace is possessions per game. The Defense group shows the opponents' side: Opp eFG%, Forced TOV% (opponent turnovers per 100 possessions) and Opp FT rate, plus steals and blocks per game. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
   </div>
 </div>
 
@@ -1981,17 +1998,23 @@ const STATS = [
   // matchup cards show offense and defense instead of the net (net rating, or the NCAA's NET in college, still orders "Most exciting")
   { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true, matchup: true },
   { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false, matchup: true },
+  // pace: possessions per game (context, so neither end is "better"; ranked fastest first)
+  { key: "pace", g: "ratings", label: "PACE", hint: "poss. / game", higherBetter: true, neutral: true },
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
   { key: "tpr", g: "shooting", label: "3P Rate", hint: "3PA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "tp", g: "shooting",  label: "3P%",  hint: "three-point", pct: true, higherBetter: true, matchup: true },
   // offensive rebound rate: offensive rebounds / (own offensive + opponent's defensive rebounds), the share of
   // available rebounds off their own misses they got back
   { key: "orebPct", g: "hustle", label: "OREB%", hint: "of available", pct: true, higherBetter: true, matchup: true },
-  { key: "fta", g: "shooting", label: "FTA",  hint: "per game", higherBetter: true, matchup: true },
+  { key: "ftRate", g: "shooting", label: "FT Rate", hint: "FTA ÷ FGA", pct: true, higherBetter: true, matchup: true },
   { key: "ftp", g: "shooting", label: "FT%",  hint: "free throw", pct: true, higherBetter: true, matchup: true },
-  { key: "tov", g: "hustle", label: "TOV",  hint: "per game", higherBetter: false, matchup: true },
-  { key: "stl", g: "hustle", label: "STL",  hint: "per game", higherBetter: true, matchup: true, groupStart: true },
-  { key: "blk", g: "hustle", label: "BLK",  hint: "per game", higherBetter: true, matchup: true },
+  { key: "tovPct", g: "hustle", label: "TOV%", hint: "per 100 poss.", pct: true, higherBetter: false, matchup: true },
+  // defense: the opponents' four factors (rebounding is OREB%'s other side), plus steals and blocks
+  { key: "oppEfg", g: "defense", label: "Opp eFG%", hint: "allowed", pct: true, higherBetter: false, matchup: true, groupStart: true },
+  { key: "forcedTov", g: "defense", label: "Forced TOV%", hint: "per 100 poss.", pct: true, higherBetter: true, matchup: true },
+  { key: "oppFtr", g: "defense", label: "Opp FT Rate", hint: "allowed", pct: true, higherBetter: false },
+  { key: "stl", g: "defense", label: "STL",  hint: "per game", higherBetter: true, matchup: true },
+  { key: "blk", g: "defense", label: "BLK",  hint: "per game", higherBetter: true, matchup: true },
 ];
 const PRESETS = [5, 10, 15, 0];
 
@@ -2184,6 +2207,7 @@ function aggregate(games, n) {
     const slice = n > 0 ? list.slice(-n) : list;
     const t = { fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, tov: 0, pts: 0, stl: 0, blk: 0 };
     let oppPts = 0, poss = 0, adjO = 0, adjD = 0, orb = 0, avail = 0, rebGames = 0;
+    const o = { fgm: 0, fga: 0, tpm: 0, fta: 0, tov: 0 };  // opponents' totals, for the defensive factors
     const log = [];
     for (const g of slice) {
       for (const k in t) t[k] += g[k];
@@ -2191,6 +2215,7 @@ function aggregate(games, n) {
       const p = (possOf(g) + possOf(opp)) / 2; // average both teams' estimates
       oppPts += opp.pts;
       poss += p;
+      for (const k in o) o[k] += opp[k] || 0;
       if (g.orb != null && opp.drb != null) { orb += g.orb; avail += g.orb + opp.drb; rebGames++; }
       const a = adj?.[g.gameId + "|" + g.team];
       const ortgG = a?.o ?? g.pts / p * 100, drtgG = a?.d ?? opp.pts / p * 100;
@@ -2203,6 +2228,9 @@ function aggregate(games, n) {
         tpr: g.fga ? g.tpa / g.fga * 100 : 0,
         ftp: g.fta ? g.ftm / g.fta * 100 : 0,
         oreb: g.oreb, fta: g.fta, tov: g.tov, stl: g.stl, blk: g.blk,
+        ftRate: g.fga ? g.fta / g.fga * 100 : 0, tovPct: p ? g.tov / p * 100 : 0, pace: p,
+        oppEfg: opp.fga ? (opp.fgm + 0.5 * opp.tpm) / opp.fga * 100 : 0, forcedTov: p ? opp.tov / p * 100 : 0,
+        oppFtr: opp.fga ? opp.fta / opp.fga * 100 : 0,
         orebPct: g.orb != null && opp.drb != null && g.orb + opp.drb ? g.orb / (g.orb + opp.drb) * 100 : null,
       });
     }
@@ -2222,6 +2250,13 @@ function aggregate(games, n) {
       orebPct: rebGames === gp && avail ? orb / avail * 100 : null,
       fta: t.fta / gp,
       tov: t.tov / gp,
+      // the four factors as rates (per shot or per 100 possessions), and the opponents' side of them
+      ftRate: t.fga ? t.fta / t.fga * 100 : 0,
+      tovPct: poss ? t.tov / poss * 100 : 0,
+      pace: poss / gp,
+      oppEfg: o.fga ? (o.fgm + 0.5 * o.tpm) / o.fga * 100 : 0,
+      forcedTov: poss ? o.tov / poss * 100 : 0,
+      oppFtr: o.fga ? o.fta / o.fga * 100 : 0,
       stl: t.stl / gp,
       blk: t.blk / gp,
       log: log.reverse(), // most recent first
@@ -2249,10 +2284,10 @@ const fmt = (s, v) => {
   if (s.signed) { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1); }
   return v.toFixed(1);
 };
-const rankClass = (rank, total) => rank <= BBL().band ? "good" : rank > total - BBL().band ? "bad" : "";
+const rankClass = (rank, total, s) => s?.neutral ? "" : rank <= BBL().band ? "good" : rank > total - BBL().band ? "bad" : "";
 const statCell = (s, r, total) => {
   const rank = r[s.key + "Rank"];
-  return `<span class="cell">${fmt(s, r[s.key])}<span class="rank ${rankClass(rank, total)}">(${rank})</span></span>`;
+  return `<span class="cell">${fmt(s, r[s.key])}<span class="rank ${rankClass(rank, total, s)}">(${rank})</span></span>`;
 };
 const logo = (abbr, alt = "", url = "") => {
   if (BB === "ncaab") {
@@ -2282,6 +2317,8 @@ function dayLabel(iso) {
 /* ---------- team stats view ---------- */
 function renderStats() {
   document.getElementById("stats-box").dataset.group = state.tgroup;
+  document.getElementById("stats-box").dataset.side = state.tside;
+  document.querySelectorAll(".tside button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tside === state.tside)));
   document.querySelectorAll(".tgroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tgroup === state.tgroup)));
   const all = currentRows();
   const total = all.length;
@@ -2315,8 +2352,8 @@ function gameRows(r) {
     const d = new Date(g.date);
     const date = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     const win = g.pts > g.oppPts;
-    // Single-game counts (FTA, TOV, STL, BLK) are whole numbers.
-    const show = s => (s.pct || s.signed || s.key === "ortg" || s.key === "drtg") ? fmt(s, g[s.key]) : String(g[s.key]);
+    // Single-game counts (STL, BLK) are whole numbers.
+    const show = s => (s.pct || s.signed || ["ortg", "drtg", "pace"].includes(s.key)) ? fmt(s, g[s.key]) : String(g[s.key]);
     const cells = STATS.map(s => `<td data-g="${s.g}" class="${s.groupStart ? "grp" : ""}">${show(s)}</td>`).join("");
     return `<tr class="game-row${i === r.log.length - 1 ? " last" : ""}">
       <td><div class="game-info"><span class="gdate">${date}</span><span class="vs">${g.home ? "vs" : "@"}</span>${logo(g.opp)}<span class="gopp">${g.opp}</span><span class="result result-inline ${win ? "w" : "l"}">${win ? "W" : "L"} ${g.pts}–${g.oppPts}</span></div></td>
@@ -7226,7 +7263,7 @@ function renderBbTeam() {
 
   // Team stats summary with Division I ranks
   const statsHtml = me ? `${netTrendHtml(me, college)}<div class="qblog-wrap"><table class="box qblog bt-stats"><thead><tr><th>Season</th><th>Value</th><th>${college ? "D-I" : "NBA"} rank</th></tr></thead><tbody>${
-    STATS.map(s => { const r = me[s.key + "Rank"]; const band = college ? 25 : 5; const cls = r <= band ? "rk-good" : r > d1 - band ? "rk-bad" : "";
+    STATS.map(s => { const r = me[s.key + "Rank"]; const band = college ? 25 : 5; const cls = s.neutral ? "" : r <= band ? "rk-good" : r > d1 - band ? "rk-bad" : "";
       return `<tr><td>${esc(s.label)}<small>${esc(s.hint || "")}</small></td><td class="pts">${fmt(s, me[s.key])}</td><td><span class="ct-r ${cls}">${ordinal(r)}</span></td></tr>`; }).join("")
   }</tbody></table></div><p class="pp-note">All ${me.gp} games this season, ranked among ${d1} ${college ? "Division I" : "NBA"} teams.</p>` : `<div class="gd-msg">No games yet.</div>`;
 
@@ -8191,13 +8228,21 @@ document.getElementById("days").addEventListener("click", e => {
 });
 
 state.n = load("st.n", 10);
-state.tgroup = ["ratings", "shooting", "hustle"].includes(load("st.tgroup", "ratings")) ? load("st.tgroup", "ratings") : "ratings";
+state.tside = load("st.tside", "off") === "def" ? "def" : "off";
+state.tgroup = ["ratings", "shooting", "hustle", "defense"].includes(load("st.tgroup", "ratings")) ? load("st.tgroup", "ratings") : "ratings";
 state.pgroup = ["basic", "eff", "hustle", "def"].includes(load("st.pgroup", "basic")) ? load("st.pgroup", "basic") : "basic";
 document.querySelector(".pgroup").addEventListener("click", e => {
   const b = e.target.closest("button[data-pgroup]");
   if (!b) return;
   state.pgroup = b.dataset.pgroup;
   save("st.pgroup", state.pgroup);
+  render();
+});
+document.querySelector(".tside").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tside]");
+  if (!b) return;
+  state.tside = b.dataset.tside;
+  save("st.tside", state.tside);
   render();
 });
 document.querySelector(".tgroup").addEventListener("click", e => {
