@@ -1621,6 +1621,12 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 /* NBA nightly leaders */
 .lw .nl-split { display: block; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .lw .nl-split span { white-space: nowrap; }
+@media (max-width: 400px) {
+  /* eight stat columns: the photo makes room on small phones */
+  #nl-body .shot { display: none; }
+  #nl-body .qblog th, #nl-body .qblog td { padding-inline: 3px; font-size: 12.5px; }
+  #nl-body .lw-rk { padding-right: 0; }
+}
 </style>
 </head>
 <body>
@@ -8152,7 +8158,7 @@ document.getElementById("lw-body").addEventListener("error", e => {
 }, true);
 
 /* ---------- NBA nightly leaders: everyone who played on a chosen night, with his line and shooting splits ---------- */
-const NL_COLS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TOV"]];
+const NL_COLS = [["pts", "PTS"], ["pc", "PC"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TOV"], ["fgp", "FG%"]];
 const nl = { day: null, sort: "pts", dir: "desc" };
 function renderNbaLeaders() {
   const body = document.getElementById("nl-body"), note = document.getElementById("nl-note"), sel = document.getElementById("nl-day");
@@ -8174,20 +8180,22 @@ function renderNbaLeaders() {
     const m = meta[r[col.gameId] + "|" + r[col.team]];
     if (!m || m.day !== nl.day || !(r[col.min] > 0)) continue;
     const v = k => r[col[k]] || 0;
-    rows.push({ pid, name: info[pid]?.name || pid, team: r[col.team], opp: m.opp, home: m.home, neutral: m.neutral,
+    const astPts = state.players.astPts?.[String(r[col.gameId])];  // points off his assists that game (play-by-play)
+    rows.push({ pc: astPts ? v("pts") + (astPts[String(pid)] || 0) : null, fgp: v("fga") ? v("fgm") / v("fga") * 100 : null, pid, name: info[pid]?.name || pid, team: r[col.team], opp: m.opp, home: m.home, neutral: m.neutral,
       pts: v("pts"), reb: v("reb"), ast: v("ast"), stl: v("stl"), blk: v("blk"), tov: v("tov"), min: v("min"),
       fgm: v("fgm"), fga: v("fga"), tpm: v("tpm"), tpa: v("tpa"), ftm: v("ftm"), fta: v("fta") });
   }
   const sign = nl.dir === "asc" ? 1 : -1;
-  rows.sort((a, b) => sign * (a[nl.sort] - b[nl.sort]) || b.pts - a.pts || b.min - a.min);
+  // players with no value (no shots for FG%) go last either way
+  rows.sort((a, b) => ((a[nl.sort] == null) - (b[nl.sort] == null)) || sign * ((a[nl.sort] ?? 0) - (b[nl.sort] ?? 0)) || b.pts - a.pts || b.min - a.min);
   const arrow = k => k === nl.sort ? (nl.dir === "asc" ? " ▲" : " ▼") : "";
   body.innerHTML = rows.length ? `<table class="box qblog"><thead><tr><th colspan="2">Player</th>${
     NL_COLS.map(([k, l]) => `<th class="${k === nl.sort ? "on" : ""}"><button type="button" data-nlsort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
     rows.map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="lw-pl"><span class="lw-p">${headshot(r.pid, r.name)}<span class="lw-who"><button type="button" data-nlplayer="${esc(r.pid)}">${esc(r.name)}</button><small>${esc(r.team)} ${r.home && !r.neutral ? "vs" : r.neutral ? "vs" : "@"} ${esc(r.opp)} · ${Math.round(r.min)} min</small><span class="nl-split"><span>${r.fgm}-${r.fga} FG</span> · <span>${r.tpm}-${r.tpa} 3PT</span> · <span>${r.ftm}-${r.fta} FT</span></span></span></span></td>${
-      NL_COLS.map(([k]) => `<td class="${k === nl.sort ? "on" : ""}">${r[k]}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+      NL_COLS.map(([k]) => `<td class="${k === nl.sort ? "on" : ""}">${r[k] == null ? "—" : k === "fgp" ? r[k].toFixed(1) : r[k]}</td>`).join("")}</tr>`).join("")}</tbody></table>`
     : `<div class="gd-msg">No box scores for this night yet.</div>`;
   const games = new Set(rows.map(r => [r.team, r.opp].sort().join("-"))).size;
-  note.textContent = `Everyone who played on ${fmtDay(nl.day)} (${games} game${games === 1 ? "" : "s"}), sorted by ${{ pts: "points", reb: "rebounds", ast: "assists", stl: "steals", blk: "blocks", tov: "turnovers" }[nl.sort]}. Shooting splits are made-attempted. Tap a column to sort by it, or a player for his page.`;
+  note.textContent = `Everyone who played on ${fmtDay(nl.day)} (${games} game${games === 1 ? "" : "s"}), sorted by ${{ pts: "points", pc: "points created", reb: "rebounds", ast: "assists", stl: "steals", blk: "blocks", tov: "turnovers", fgp: "FG%" }[nl.sort]}. PC (points created) is his points plus the points his assists produced. Shooting splits are made-attempted. Tap a column to sort by it, or a player for his page.`;
 }
 document.getElementById("view-leaders").addEventListener("click", e => {
   const so = e.target.closest("button[data-nlsort]");
