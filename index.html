@@ -6124,7 +6124,11 @@ function parseStandings(json, sport) {
         diff: v("pointdifferential") || v("differential"), avgDiff: v("differential"),
       };
     });
+    // ESPN sends the teams in no reliable order, so sort them ourselves
+    const wins = r => Number(String(r || "").split("-")[0]) || 0;
     if (sport === "nba") rows.sort((a, b) => (a.seed || 99) - (b.seed || 99));
+    else if (sport === "nfl") rows.sort((a, b) => recPct(b.record) - recPct(a.record) || (a.seed || 99) - (b.seed || 99));
+    else rows.sort((a, b) => recPct(b.conf) - recPct(a.conf) || wins(b.conf) - wins(a.conf) || recPct(b.record) - recPct(a.record) || wins(b.record) - wins(a.record));
     groups.push({ name: (node.name || "").replace(/ Conference$/, ""), short: node.shortName || node.abbreviation || node.name, parent, parentShort, rows });
   };
   walk(json);
