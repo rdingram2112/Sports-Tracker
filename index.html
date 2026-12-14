@@ -4765,7 +4765,7 @@ const FB_PROFILE = {
   WR: [
     ["Volume", [["Yards / game", r => r.ypg, fbF1], ["Targets / game", fbPg("tgt"), fbF1], ["Catches / game", fbPg("rec"), fbF1], ["TD / game", fbPg("recTd"), fbF2]]],
     ["Role", [["Target share", r => r.tgtShare, fbPc], ["Air-yard share", r => r.airShare, fbPc], ["WOPR", r => r.wopr, fbF2], ["aDOT", r => r.adot, fbF1, false, true]]],
-    ["Efficiency", [["Catch %", r => r.catchPct, fbPc], ["Yards / target", r => r.ypt, fbF1], ["RACR", r => r.racr, fbF2], ["YAC / catch", r => r.yacPer, fbF1], ["EPA / target", r => r.epa, v => fbSg(v, 2)]]],
+    ["Efficiency", [["Catch %", r => r.catchPct, fbPc], ["Yards / target", r => r.ypt, fbF1], ["RACR", r => r.racr, fbF2], ["YAC / catch", r => r.yacPer, fbF1], ["EPA / target", r => r.epa, v => fbSg(v, 2)], ["Yards / route", r => r.yprr, fbF2]]],
   ],
   DL: [
     ["Pass rush", [["Pressures / game", r => r.pressPg, fbF2], ["Sacks / game", fbPg("sacks"), fbF2], ["Sack % of pressures", r => r.sackPct, fbPc]]],
@@ -4915,6 +4915,7 @@ function wrPool(pos) {
     const a = (agg[g.player] ||= Object.fromEntries([["team", g.team], ["gp", 0], ...WR_SUM.map(k => [k, 0])]));
     a.gp++;
     for (const k of WR_SUM) a[k] += g[k];
+    if (g.routes != null) { a.routes = (a.routes || 0) + g.routes; a.rtYds = (a.rtYds || 0) + g.recYds; }
     a.team = g.team;
   }
   const wrs = Object.entries(agg)
@@ -4935,6 +4936,8 @@ function wrPool(pos) {
         racr: a.air > 0 ? a.tyds / (a.air / a.airN * a.tgt) : null,
       } : { wopr: null, racr: null }),
       ...(a.n >= Math.max(10, a.tgt * 0.5) ? { epa: a.epa / a.n, succ: a.succ / a.n * 100 } : { epa: null, succ: null }),
+      // Yards per route run (NFL): receiving yards over estimated routes, in games with snap counts; 50+ routes
+      yprr: a.routes >= 50 ? a.rtYds / a.routes : null,
     }));
   for (const st of WR_STATS) {
     const vals = wrs.map(x => x[st.key]).filter(v => v != null);
@@ -5169,7 +5172,7 @@ const WR_STATS = [
   { key: "racr", g: "eff", label: "RACR", hint: "yds ÷ air yds", higher: true, fmt: v => v.toFixed(2) },
   { key: "yacPer", g: "eff", label: "YAC", hint: "per catch", higher: true, fmt: v => v.toFixed(1) },
   { key: "epa", g: "eff", label: "EPA/TGT", short: "EPA", hint: "per target", higher: true, fmt: v => signed(v, 2) },
-  { key: "succ", g: "eff", label: "SUCCESS", short: "SUCC", hint: "per target", higher: true, fmt: pctFmt },
+  { key: "yprr", g: "eff", label: "YDS/RR", short: "Y/RR", hint: "per route", higher: true, fmt: v => v.toFixed(2), nflOnly: true },
 ];
 const WR_SUM = ["rec", "recYds", "recTd", "car", "ryds", "rtd", "tgt", "cat", "tyds", "rz", "airN", "air", "yacN", "yac",
   "n", "epa", "succ", "expl", "teamTgt", "teamAir"];
@@ -5209,11 +5212,11 @@ function renderCfbWrs() {
   syncCfbStatBar();
   const win = cfbTeamWindows();
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
-  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown${FB === "nfl" ? "" : ", from the play-by-play spots"} (aDOT is the average per target; AIR % is his share of the team's). WOPR (weighted opportunity rating) = 1.5 × target share + 0.7 × air-yards share: volume and depth together, about 0.7+ for a true No. 1, under 0.35 for a secondary role. RACR = receiving yards ÷ air yards: above 1 means he adds yards after the catch, below 1 that downfield targets often fall incomplete. YAC is yards after the catch. EPA, success and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
+  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. Air yards are how far past the line of scrimmage the ball was caught or thrown${FB === "nfl" ? "" : ", from the play-by-play spots"} (aDOT is the average per target; AIR % is his share of the team's). WOPR (weighted opportunity rating) = 1.5 × target share + 0.7 × air-yards share: volume and depth together, about 0.7+ for a true No. 1, under 0.35 for a secondary role. RACR = receiving yards ÷ air yards: above 1 means he adds yards after the catch, below 1 that downfield targets often fall incomplete. YAC is yards after the catch.${FB === "nfl" ? " Y/RR (yards per route run) is receiving yards per route, the best single measure of how productive he is when he's out there; for wide receivers about 2.5+ is excellent, 1.9 average and under 1.3 weak (tight ends: 1.6+ excellent, 1.3 average). Routes are estimated, since route charting isn't public: his share of the team's offensive snaps times its dropbacks. Needs 50+ routes." : ""} EPA and 20+ catches exclude garbage time. These aren't opponent-adjusted.`;
 
   const wrs = wrPool(pos);
   const n = wrs.length;
-  const stats = WR_STATS.filter(st => st.g === cfbw.group);
+  const stats = WR_STATS.filter(st => st.g === cfbw.group && (FB === "nfl" || !st.nflOnly));
   if (!stats.some(st => st.key === cfbw.sort)) { cfbw.sort = { recv: "ypg", role: "tgtShare", eff: "epa" }[cfbw.group]; cfbw.dir = "best"; }
   let list = playerFilters(wrs);
   const k = cfbw.sort;

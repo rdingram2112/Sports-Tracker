@@ -180,6 +180,41 @@ def nfl_edge_of(players):
     return lambda pid: edge.get(pid, False)
 
 
+def add_routes(wrs, plays_by_game, teams_by_abbr, year, gid_map, id_of_pfr):
+    """Adds "routes" to each receiver-game: an estimate of routes run, his share of the team's offensive snaps
+    times the team's dropbacks (real route charting isn't public; receivers run a route on nearly every dropback
+    they're on the field for, tight ends a little less). None when the game has no snap counts yet."""
+    drops = {}
+    for gid, plays in plays_by_game.items():
+        for p in plays:
+            if p.get("play_type") in ("pass", "run") and flag(p.get("qb_dropback")):
+                t = teams_by_abbr.get(p.get("posteam"))
+                if t:
+                    drops[(gid, t)] = drops.get((gid, t), 0) + 1
+    snaps, team_snaps = {}, {}
+    try:
+        for r in read_csv(f"{NFLVERSE}/snap_counts/snap_counts_{year}.csv"):
+            gid, team = gid_map.get(r.get("game_id")), teams_by_abbr.get(r.get("team"))
+            if not gid or not team:
+                continue
+            n = int(float(r.get("offense_snaps") or 0))
+            team_snaps[(gid, team)] = max(team_snaps.get((gid, team), 0), n)
+            pid = id_of_pfr.get(r.get("pfr_player_id"))
+            if pid:
+                snaps[(gid, pid)] = n
+    except Exception as exc:
+        print(f"  snap counts (routes): {exc}", file=sys.stderr)
+    wrs["cols"] = wrs["cols"] + ["routes"]
+    have = 0
+    for row in wrs["rows"]:
+        gid, pid, team = row[0], row[2], row[3]
+        n, total, d = snaps.get((gid, pid)), team_snaps.get((gid, team)), drops.get((gid, team))
+        est = round(n / total * d, 1) if n is not None and total and d is not None else None
+        have += est is not None
+        row.append(est)
+    print(f"Routes estimated for {have} of {len(wrs['rows'])} receiver-games")
+
+
 class Ids:
     """nflverse player ids -> our ids (ESPN's when known, so photos and bios work), names and positions."""
 
@@ -746,12 +781,13 @@ def main():
     print(f"Saved {len(rookies)} rookies")
     meta = {(r[0], r[3]): (r[1], r[4], r[5]) for r in results}
     qbs, rbs, wrs = player_games(plays_by_game, ids, meta, teams_by_abbr)
+    # Pro Football Reference ids -> ours, for its charting (coverage, missed tackles) and snap counts
+    id_of_pfr = {p["pfr_id"]: (p.get("espn_id") or p["gsis_id"]) for p in plist.get("players", []) if p.get("pfr_id")}
+    add_routes(wrs, plays_by_game, teams_by_abbr, year, gid_map, id_of_pfr)
     for name, d in (("qbs", qbs), ("rbs", rbs), ("wrs", wrs)):
         (DIR / f"{name}.json").write_text(json.dumps(d, separators=(",", ":")))
         print(f"Saved {len(d['rows'])} {name[:-1].upper()}-games for {len(d['players'])} players")
     import fb_def
-    # Pro Football Reference ids -> ours, for its charting (coverage, missed tackles) and snap counts
-    id_of_pfr = {p["pfr_id"]: (p.get("espn_id") or p["gsis_id"]) for p in plist.get("players", []) if p.get("pfr_id")}
     snap_pos = {}
     charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr, snap_pos)
     fb_def.nfl_penalties(pbp, gid_map, ids, charting, num)
