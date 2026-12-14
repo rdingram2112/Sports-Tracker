@@ -8046,11 +8046,16 @@ const LW_POS = {
     ["cpoe", "CPOE", r => r.cpAtt ? (r.cpComp - r.cpExp) / r.cpAtt * 100 : null, v => signed(v, 1)], ["td", "TD", r => r.td], ["int", "INT", r => r.int, null, true],
     ["ryds", "RUSH", r => r.ryds || 0]] },
   RB: { src: () => cfbr, kind: "rb", keep: () => true, cols: [
-    ["ryds", "YDS", r => r.ryds], ["car", "CAR", r => r.car], ["rtd", "TD", r => r.rtd], ["rec", "REC", r => r.rec], ["recYds", "REC YDS", r => r.recYds]] },
+    ["ryds", "YDS", r => r.ryds], ["car", "CAR", r => r.car], ["rtd", "TD", r => r.rtd], ["rec", "REC", r => r.rec], ["recYds", "REC YDS", r => r.recYds],
+    ["scrm", "SCRM", r => (r.ryds || 0) + (r.recYds || 0)]] },
   WR: { src: () => cfbw, kind: "wr", keep: (r, q) => q.players[r.player]?.pos === "WR", cols: [
-    ["recYds", "YDS", r => r.recYds], ["rec", "REC", r => r.rec], ["tgt", "TGT", r => r.tgt], ["recTd", "TD", r => r.recTd]] },
+    ["recYds", "YDS", r => r.recYds], ["rec", "REC", r => r.rec], ["tgt", "TGT", r => r.tgt], ["recTd", "TD", r => r.recTd],
+    ["tgtShare", "TGT%", r => r.teamTgt ? r.tgt / r.teamTgt * 100 : null, v => v.toFixed(0) + "%"],
+    ["airShare", "AIR%", r => r.teamAir > 0 && r.airN ? Math.max(0, r.air) / r.teamAir * 100 : null, v => v.toFixed(0) + "%"]] },
   TE: { src: () => cfbw, kind: "wr", keep: (r, q) => q.players[r.player]?.pos === "TE", cols: [
-    ["recYds", "YDS", r => r.recYds], ["rec", "REC", r => r.rec], ["tgt", "TGT", r => r.tgt], ["recTd", "TD", r => r.recTd]] },
+    ["recYds", "YDS", r => r.recYds], ["rec", "REC", r => r.rec], ["tgt", "TGT", r => r.tgt], ["recTd", "TD", r => r.recTd],
+    ["tgtShare", "TGT%", r => r.teamTgt ? r.tgt / r.teamTgt * 100 : null, v => v.toFixed(0) + "%"],
+    ["airShare", "AIR%", r => r.teamAir > 0 && r.airN ? Math.max(0, r.air) / r.teamAir * 100 : null, v => v.toFixed(0) + "%"]] },
   DE: { src: () => cfbd, kind: "dl", keep: (r, q) => ["DL", "EDGE"].includes(q.players[r.player]?.pos), cols: [
     ["sacks", "SACK", r => r.sacks], ["hits", "HITS", r => r.hits], ["tfl", "TFL", r => r.tfl], ["tkl", "TKL", r => r.tkl]] },
   LB: { src: () => cfbd, kind: "dl", keep: (r, q) => q.players[r.player]?.pos === "LB", cols: [
@@ -8092,7 +8097,7 @@ function renderNflLeaders() {
       return `<tr><td class="lw-rk">${i + 1}</td><td class="lw-pl"><span class="lw-p">${link ? shot : shot.replace('class="shot"', 'class="shot noimg"')}${who}</span></td>${
         P.cols.map(([k, , v, f]) => { const x = v(r); return `<td class="${k === key ? "on" : ""}">${x == null ? "—" : f ? f(x, r) : Number.isInteger(x) ? x : x.toFixed(1)}</td>`; }).join("")}</tr>`;
     }).join("")}</tbody></table>` : `<div class="gd-msg">No ${lw.pos} stats for this week yet.</div>`;
-  note.textContent = `Everyone at ${lw.pos} who played in ${d.weeks[lw.week]?.label || "this week"}, sorted by ${col[1].toLowerCase()}. Tap a column to sort by it, or a player for his page.${lw.pos === "DE" ? " DE includes every defensive lineman and edge rusher." : ""}${lw.pos === "QB" ? " RUSH is rushing yards." : ""}`;
+  note.textContent = `Everyone at ${lw.pos} who played in ${d.weeks[lw.week]?.label || "this week"}, sorted by ${col[1].toLowerCase()}. Tap a column to sort by it, or a player for his page.${lw.pos === "DE" ? " DE includes every defensive lineman and edge rusher." : ""}${lw.pos === "QB" ? " RUSH is rushing yards." : ""}${lw.pos === "RB" ? " SCRM is scrimmage yards (rushing + receiving)." : ""}${lw.pos === "WR" || lw.pos === "TE" ? " TGT% and AIR% are his share of the team's targets and air yards that game." : ""}`;
 }
 document.getElementById("view-cfbleaders").addEventListener("click", e => {
   const pos = e.target.closest("button[data-lwpos]");
