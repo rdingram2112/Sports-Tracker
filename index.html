@@ -5292,7 +5292,7 @@ document.addEventListener("click", e => {
 // ---- College football team pages (#cfbteam-<id>) ----
 const ctShowAll = new Set();
 const CT_ROWS = [
-  ["Points / game", "ppg", "oppg"], ["Yards / game", "ypg", "oypg"],
+  ["Points / game", "ppg", "oppg"], ["Yards / game", "ypg", "oypg"], ["Available yards %", "oAy", "dAy"],
   ["3rd down %", "o3rd", "d3rd"], ["Red zone TD %", "oRz", "dRz"],
   ["EPA / play", "oEpa", "dEpa"], ["EPA / dropback", "oPass", "dPass"], ["EPA / rush", "oRush", "dRush"],
   ["Success rate", "oSucc", "dSucc"], ["Early downs", "oEarlyS", "dEarlyS"], ["Late downs", "oLateS", "dLateS"],
@@ -5371,7 +5371,7 @@ function renderCfbTeamPage() {
     <thead><tr><th>Per game</th><th>Offense</th><th>Defense</th></tr></thead>
     <tbody>${CT_ROWS.map(([label, o, dk]) => `<tr><td>${label}</td>${cell(o)}${cell(dk)}</tr>`).join("")}</tbody></table>`
     : `<div class="gd-msg">No games yet${cfb.confOnly ? ` in ${LG().conf} play` : ""}.</div>`;
-  document.getElementById("ct-ov-note").textContent = `Ranks are among all ${n} ${LG().league} teams. Offense sack, pressure and havoc rates are what the offense allowed (lower is better). 3rd down and red zone count every play and aren't opponent-adjusted; red zone TD % is touchdowns per trip inside the opponent's 20${FB === "nfl" ? " (ESPN's count)" : " (from play-by-play: drives that ran a play inside the 20)"}. Change the games counted with "Stats from" above.`;
+  document.getElementById("ct-ov-note").textContent = `Ranks are among all ${n} ${LG().league} teams. Offense sack, pressure and havoc rates are what the offense allowed (lower is better). Available yards % is the share of the yards from where each drive started to the end zone that the offense covered (defense: what it allowed, lower is better). 3rd down, red zone and available yards count every play and aren't opponent-adjusted; red zone TD % is touchdowns per trip inside the opponent's 20${FB === "nfl" ? " (ESPN's count)" : " (from play-by-play: drives that ran a play inside the 20)"}. Change the games counted with "Stats from" above.`;
 
   // Schedule: every game this season
   const sched = [];
