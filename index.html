@@ -9293,6 +9293,15 @@ function savantColor(p) {
   const [a, b, t] = p < 50 ? [blue, gray, p / 50] : [gray, red, (p - 50) / 50];
   return `rgb(${lerp(a[0], b[0], t)},${lerp(a[1], b[1], t)},${lerp(a[2], b[2], t)})`;
 }
+// a table cell shaded the way Savant shades its yearly tables: pale near average, deep at the ends; lighter still
+// for seasons under the qualifying minimum
+function savantCell(p, qualified) {
+  if (p == null) return "";
+  const a = Math.min(1, Math.abs(p - 50) / 50) * (qualified ? 0.9 : 0.45);
+  if (a < 0.06) return "";
+  const rgb = savantColor(p).slice(4, -1);
+  return ` style="background:rgba(${rgb},${a.toFixed(2)})${a > 0.55 ? ";color:#fff;font-weight:600" : ""}" title="${ordinal(p)} percentile${qualified ? "" : " (not qualified)"}"`;
+}
 const MLB_CARD = {
   hit: [["Hitting", [["wrcp", "wRC+"], ["xwoba", "xwOBA"], ["xba", "xBA"], ["xslg", "xSLG"], ["iso", "ISO"]]],
     ["Quality of contact", [["ev", "Avg exit velocity"], ["ev90", "EV90"], ["brl", "Barrel %"], ["hh", "Hard-hit %"], ["bat", "Bat speed"], ["squp", "Squared-up %"]]],
@@ -9357,11 +9366,23 @@ function mlbCareerHtml(kind, id) {
   const tot = k => rows.reduce((a, r) => a + (r[ix[k]] || 0), 0);
   const totals = kind === "hit" ? { g: tot("g"), pa: tot("pa"), hr: tot("hr"), sb: tot("sb"), war: tot("war"), bsr: tot("bsr"), def: tot("def") }
     : { g: tot("g"), gs: tot("gs"), ip: tot("ip"), w: tot("w"), l: tot("l"), sv: tot("sv"), war: tot("war") };
-  const sorted = [...rows].sort((a, b) => b[0] - a[0]);
+  const pcts = C.players[id]?.[kind + "Pct"] || [];
+  const order = rows.map((r, i) => i).sort((a, b) => rows[a][0] - rows[b][0]);
   return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${
-    sorted.map(r => `<tr><td>${r[0]}</td><td>${r[ix.team] ? `${mlbLogo(r[ix.team], 16)} ${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`).join("")}
+    order.map(i => { const r = rows[i], pc = pcts[i];
+      return `<tr><td>${r[0]}${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbLogo(r[ix.team], 16)} ${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
     <tr class="totals"><td>Total</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn]) => `<td>${totals[k] == null ? "" : fn(Math.round(totals[k] * 10) / 10)}</td>`).join("")}</tr></tbody></table></div>
-    <p class="pp-note">FanGraphs season lines since 2015 (the Statcast era), regular season only. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
+    <p class="pp-note">FanGraphs season lines since 2015 (the Statcast era), regular season only, oldest first. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
+}
+// a pitcher's decision in one game: W, L, SV, HLD, BS (a blown save can come with a W or L); starters with none get ND
+function mlbDec(st) {
+  const d = [];
+  if (st.blownSaves) d.push('<span class="l">BS</span>');
+  if (st.wins) d.push('<span class="w">W</span>');
+  if (st.losses) d.push('<span class="l">L</span>');
+  if (st.saves) d.push('<span class="w">SV</span>');
+  if (st.holds) d.push("HLD");
+  return d.length ? d.join(", ") : st.gamesStarted ? '<span class="dim">ND</span>' : '<span class="dim">—</span>';
 }
 function mlbLogHtml(kind, id, season) {
   const log = mlbGameLog(id, kind === "hit" ? "hitting" : "pitching", season);
@@ -9375,7 +9396,7 @@ function mlbLogHtml(kind, id, season) {
     const res = s.isWin === true ? '<span class="w">W</span>' : s.isWin === false ? '<span class="l">L</span>' : "";
     return kind === "hit"
       ? `<tr><td>${day}</td><td>${opp} ${res}</td><td>${st.atBats ?? 0}</td><td>${st.runs ?? 0}</td><td>${st.hits ?? 0}</td><td>${st.doubles ?? 0}</td><td>${st.triples ?? 0}</td><td>${st.homeRuns ?? 0}</td><td>${st.rbi ?? 0}</td><td>${st.baseOnBalls ?? 0}</td><td>${st.strikeOuts ?? 0}</td><td>${st.stolenBases ?? 0}</td></tr>`
-      : `<tr><td>${day}</td><td>${opp} ${res}</td><td>${esc(st.note || (st.gamesStarted ? "GS" : ""))}</td><td>${esc(st.inningsPitched ?? "")}</td><td>${st.hits ?? 0}</td><td>${st.runs ?? 0}</td><td>${st.earnedRuns ?? 0}</td><td>${st.baseOnBalls ?? 0}</td><td>${st.strikeOuts ?? 0}</td><td>${st.homeRuns ?? 0}</td><td>${st.numberOfPitches ?? ""}</td></tr>`;
+      : `<tr><td>${day}</td><td>${opp} ${res}</td><td>${mlbDec(st)}</td><td>${esc(st.inningsPitched ?? "")}</td><td>${st.hits ?? 0}</td><td>${st.runs ?? 0}</td><td>${st.earnedRuns ?? 0}</td><td>${st.baseOnBalls ?? 0}</td><td>${st.strikeOuts ?? 0}</td><td>${st.homeRuns ?? 0}</td><td>${st.numberOfPitches ?? ""}</td></tr>`;
   }).join("");
   const head = kind === "hit" ? ["AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "K", "SB"] : ["DEC", "IP", "H", "R", "ER", "BB", "K", "HR", "PC"];
   return `<div class="pp-section"><h2>${season} game log${kind === "pit" && mlbIsBoth(id) ? " (pitching)" : kind === "hit" && mlbIsBoth(id) ? " (batting)" : ""}</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opp</th>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>

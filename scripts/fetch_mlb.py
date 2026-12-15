@@ -384,7 +384,48 @@ def past_season(year):
     return d
 
 
-def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names):
+# Career-table shading: which way each stat runs (True: higher is better). Stats left out stay unshaded.
+CAREER_PCT = {
+    "hit": {"avg": True, "obp": True, "slg": True, "iso": True, "bbp": True, "kp": False, "woba": True, "xwoba": True,
+            "wrcp": True, "ev": True, "brl": True, "hh": True, "oswing": False, "zcon": True, "bsr": True, "def": True, "war": True},
+    "pit": {"era": False, "fip": False, "xfip": False, "siera": False, "xera": False, "kp": True, "bbp": False, "kbb": True,
+            "swstr": True, "csw": True, "gb": True, "brl": False, "hh": False, "stuff": True, "fbv": True, "war": True},
+}
+
+
+def season_percentiles(kind, rows, cols, tg):
+    """{player id: ([percentile or None per career column], qualified)} for one season, against that season's qualified
+    players (hitters 3.1 PA per team game; starters 1 IP and relievers 1/3 IP per team game, each against their own role)."""
+    ix = {k: i for i, k in enumerate(cols)}
+    role = lambda r: "all" if kind == "hit" else ("SP" if (r[ix["gs"]] or 0) > 0 and (r[ix["gs"]] or 0) * 2 >= (r[ix["g"]] or 0) else "RP")
+    def qual(r):
+        if kind == "hit":
+            return (r[ix["pa"]] or 0) >= 3.1 * tg
+        return (r[ix["ip"]] or 0) >= (tg * 3 if role(r) == "SP" else tg)  # ip is in outs
+    pools = {}
+    for r in rows:
+        if qual(r):
+            for k in CAREER_PCT[kind]:
+                if k in ix and r[ix[k]] is not None:
+                    pools.setdefault((role(r), k), []).append(r[ix[k]])
+    out = {}
+    want = (CAREER_HIT if kind == "hit" else CAREER_PIT)
+    for r in rows:
+        q, ro, pct = qual(r), role(r), []
+        for k in want:
+            higher, v, vals = CAREER_PCT[kind].get(k), r[ix[k]] if k in ix else None, pools.get((role(r), k), [])
+            if higher is None or v is None or len(vals) < 5:
+                pct.append(None)
+                continue
+            below = sum(1 for o in vals if (o < v if higher else o > v) and abs(o - v) > 1e-9)
+            eq = sum(1 for o in vals if abs(o - v) <= 1e-9) - (1 if q else 0)
+            n = len(vals) - (1 if q else 0)
+            pct.append(max(0, min(100, round((below + eq / 2) / max(1, n) * 100))))
+        out[str(r[0])] = (pct, q)
+    return out
+
+
+def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names, tg=162):
     """Season-by-season lines for everyone who played this season, sharded by MLB id."""
     hc = ["id", "team", "tms"] + CAREER_HIT
     pc = ["id", "team", "tms"] + CAREER_PIT
@@ -400,11 +441,21 @@ def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names):
         for kind, block, want in (("hit", d["hit"], hc), ("pit", d["pit"], pc)):
             for r in block["rows"]:
                 pid = str(r[0])
+            pcts = season_percentiles(kind, block["rows"], block["cols"], 60 if year == 2020 else 162)
+            for r in block["rows"]:
+                pid = str(r[0])
                 if pid in current:
-                    careers.setdefault(pid, {"hit": [], "pit": []})[kind].append([year] + pick(r, block["cols"], want)[1:])
+                    pct, q = pcts[pid]
+                    c = careers.setdefault(pid, {"hit": [], "pit": [], "hitPct": [], "pitPct": []})
+                    c[kind].append([year] + pick(r, block["cols"], want)[1:])
+                    c[kind + "Pct"].append([1 if q else 0] + pct)
     for kind, rows, cols, want in (("hit", cur_hit, hit_cols, hc), ("pit", cur_pit, pit_cols, pc)):
+        pcts = season_percentiles(kind, rows, cols, tg)
         for r in rows:
-            careers.setdefault(str(r[0]), {"hit": [], "pit": []})[kind].append([season] + pick(r, cols, want)[1:])
+            pct, q = pcts[str(r[0])]
+            c = careers.setdefault(str(r[0]), {"hit": [], "pit": [], "hitPct": [], "pitPct": []})
+            c[kind].append([season] + pick(r, cols, want)[1:])
+            c[kind + "Pct"].append([1 if q else 0] + pct)
     shards = [{} for _ in range(CAREER_SHARDS)]
     for pid, c in careers.items():
         shards[int(pid) % CAREER_SHARDS][pid] = {k: v for k, v in c.items() if v}
@@ -495,7 +546,9 @@ def main():
                                                       "rv100", "whiff", "putaway", "xwoba", "hh", "n"], "players": arsenal})
     print("Careers…")
     names = {**{k: v["name"] for k, v in hplayers.items()}, **{k: v["name"] for k, v in pplayers.items()}}
-    build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names)
+    played = [t["w"] + t["l"] for t in team_info.values() if t["w"] is not None and t["l"] is not None]
+    tg = round(sum(played) / len(played)) if played else 162
+    build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names, tg)
 
 
 if __name__ == "__main__":
