@@ -11,6 +11,11 @@ Each team: {id, name, short, logo, totals: [per year], players: [[espnId|null, n
   [option per year: "P" player, "T" team, other letters as Basketball-Reference marks them, or null],
   guaranteed, dead (1 = waived, dead money), notes]]}
 
+Also keeps data/nba/salary_history.json: each player's salary in every season of his career, from his
+Basketball-Reference page ({espnId: {"bbr": id, "at": date read, "rows": [[season, team abbr, team name, salary]]}}).
+Past seasons don't change, so a player's page is read once and again only every HISTORY_DAYS days, at most
+HISTORY_MAX pages a run (pass --history-max N to change it, e.g. to fill it all in one go).
+
 The cap figures are the league's, announced each summer: add the new season to CAP then.
 """
 import html
@@ -26,6 +31,10 @@ from pathlib import Path
 SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
 BBR = "https://www.basketball-reference.com/contracts/{}.html"
 OUT = Path(__file__).resolve().parent.parent / "data" / "nba" / "payroll.json"
+HIST = OUT.with_name("salary_history.json")
+BBR_PLAYER = "https://www.basketball-reference.com/players/{}/{}.html"
+HISTORY_DAYS = 120
+HISTORY_MAX = 60
 UA = "sports-tracker/1.0 (daily payroll table)"
 PAUSE = 3.5  # Basketball-Reference asks for no more than 20 requests a minute
 
@@ -105,7 +114,63 @@ def parse_team(page):
     return labels, players, totals, notes
 
 
+def parse_salaries(page):
+    """A Basketball-Reference player page -> [[season, team abbr, team name, salary]] (NBA seasons only)."""
+    i = page.find('id="all_salaries"')
+    if i < 0:
+        return []
+    table = page[i:page.index("</table>", i)]
+    rows = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S):
+        season = re.search(r'data-stat="season"[^>]*>(\d{4}-\d\d)<', row)
+        team = re.search(r'data-stat="team_name"[^>]*>(?:<a href="/teams/(\w+)/[^"]*">)?(.*?)</td>', row, re.S)
+        lg = re.search(r'data-stat="lg_id"[^>]*>(.*?)</td>', row, re.S)
+        sal = re.search(r'data-stat="salary"[^>]*csk="(\d+)"', row)
+        if not season or not sal or (lg and text(lg.group(1)) not in ("NBA", "")):
+            continue
+        rows.append([season.group(1), team.group(1) if team else None, text(team.group(2)) if team else "", int(sal.group(1))])
+    return rows
+
+
+def update_history(want, limit):
+    """want: {espnId: bbr id}. Reads the pages of players not read yet (or not lately), up to limit."""
+    try:
+        hist = json.loads(HIST.read_text())
+    except Exception:
+        hist = {}
+    today = datetime.now(timezone.utc).date()
+    def stale(e):
+        try:
+            return (today - datetime.strptime(e["at"], "%Y-%m-%d").date()).days > HISTORY_DAYS
+        except Exception:
+            return True
+    todo = [pid for pid, b in want.items() if pid not in hist or hist[pid].get("bbr") != b]
+    todo += sorted((pid for pid, b in want.items() if pid in hist and hist[pid].get("bbr") == b and stale(hist[pid])),
+                   key=lambda pid: hist[pid].get("at", ""))
+    done = 0
+    for pid in todo[:limit]:
+        b = want[pid]
+        try:
+            rows = parse_salaries(fetch(BBR_PLAYER.format(b[0], b)))
+        except Exception as exc:
+            print(f"  salary history {b}: {exc}", file=sys.stderr)
+            time.sleep(PAUSE)
+            continue
+        hist[pid] = {"bbr": b, "at": today.isoformat(), "rows": rows}
+        done += 1
+        if done % 25 == 0:
+            print(f"  salary history: {done} of {min(limit, len(todo))}", flush=True)
+            HIST.write_text(json.dumps(hist, separators=(",", ":"), ensure_ascii=False))
+        time.sleep(PAUSE)
+    HIST.write_text(json.dumps(hist, separators=(",", ":"), ensure_ascii=False))
+    print(f"salary history: read {done} pages, {len(hist)} players, {len(todo) - done} still to read")
+
+
 def main():
+    limit = HISTORY_MAX
+    if "--history-max" in sys.argv:
+        limit = int(sys.argv[sys.argv.index("--history-max") + 1])
+    want = {}
     teams = fetch(f"{SITE}/teams?limit=40", as_json=True)["sports"][0]["leagues"][0]["teams"]
     out, labels = {}, None
     for t in teams:
@@ -125,6 +190,8 @@ def main():
             a = None if p["dead"] else espn.get(norm(p["name"]))
             if a:
                 seen.add(a["id"])
+                if p["bbr"]:
+                    want[a["id"]] = p["bbr"]
             players.append([a["id"] if a else None, p["name"], (a.get("position") or {}).get("abbreviation", "") if a else "",
                             a.get("age") if a else None, p["sal"], p["opt"], p["gtd"], 1 if p["dead"] else 0, notes.get(p["name"], [])])
         # on ESPN's roster but not on the contracts page (signed in the last day or so): listed without money
@@ -146,6 +213,8 @@ def main():
         "cap": cap, "cols": ["espnId", "name", "pos", "age", "salaries", "options", "guaranteed", "dead", "notes"], "teams": out,
     }, separators=(",", ":"), ensure_ascii=False))
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
+    if limit > 0:
+        update_history(want, limit)
 
 
 if __name__ == "__main__":
