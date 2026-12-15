@@ -1649,8 +1649,10 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .pay-back, .pay-inl { all: unset; cursor: pointer; color: var(--accent); }
 .pay-back:hover, .pay-inl:hover, .pay-link:hover { text-decoration: underline; }
 .pay-link { color: var(--accent); text-decoration: none; margin-left: auto; }
-.pay-who { display: flex; align-items: center; gap: 8px; }
-.pay-who > span:last-child { display: grid; }
+/* a real table cell (flex would stop it filling the row's height); photo and name sit side by side inside it */
+td.pay-who { white-space: nowrap; vertical-align: middle; }
+td.pay-who > .shot { display: inline-grid; vertical-align: middle; margin-right: 8px; }
+td.pay-who > span:last-child { display: inline-grid; vertical-align: middle; text-align: left; }
 .pay-who button { all: unset; cursor: pointer; font-weight: 600; }
 .pay-who small button { font-weight: 400; color: var(--accent); }
 .pay-who button:hover { text-decoration: underline; }
