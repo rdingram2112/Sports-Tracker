@@ -1730,6 +1730,20 @@ i.npay-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pay-pos { color: #5fd38a; } :root:not([data-theme="light"]) .pay-neg { color: #ff7b72; } }
 @media (max-width: 700px) { .pay-barh { display: none; } .pay-tbl .pay-note { display: none; } }
+.aw-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.aw-b { display: grid; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.aw-b b { font: 700 14px var(--font-display); }
+.aw-b small { color: var(--muted); font-size: 12px; }
+.aw-b.aw-top { border-color: #d4a72c; background: linear-gradient(180deg, #fff8e1, var(--surface)); }
+:root[data-theme="dark"] .aw-b.aw-top { background: linear-gradient(180deg, #3a2f10, var(--surface)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aw-b.aw-top { background: linear-gradient(180deg, #3a2f10, var(--surface)); } }
+.aw-more { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.aw-det summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+.aw-tbl td { vertical-align: top; text-align: left !important; white-space: normal !important; padding: 7px 12px; }
+.aw-tbl td:first-child { font-weight: 700; width: 56px; }
+.aw-list span { display: inline-block; margin: 1px 10px 1px 0; }
+.aw-list span:not(:last-child)::after { content: " ·"; color: var(--muted); }
+.aw-list .aw-maj { font-weight: 700; }
 .mp-pyear { font: 600 13px var(--font-display); color: var(--muted); letter-spacing: 0.04em; }
 .lw { display: grid; gap: 12px; }
 .lw-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -10158,6 +10172,86 @@ function mlbLogHtml(kind, id, season, label) {
     (reg.length ? `<div class="pp-section"><h2>${season} game log${label}</h2>${table(reg, false)}<p class="pp-note">Regular season, newest first: ${reg.length} games. Tap a game for its box score${season >= 2015 ? ", Statcast batted balls and pitch mix" : ""}.</p></div>` : "");
 }
 const mlbIsBoth = id => !!(mlbRowsOf("hit", "season")?.some(o => o.id === id && o.pa > 0 && o.pos !== "P") && mlbRowsOf("pit", "season")?.some(o => o.id === id));
+// Awards (MLB Stats API, read in the browser once per player): the big honors as badges, then every MLB honor by season
+const mlbAwardsCache = {};
+function mlbAwards(id) {
+  const c = mlbAwardsCache[id];
+  if (c) return c.list;
+  mlbAwardsCache[id] = { list: null };
+  fetch(`https://statsapi.mlb.com/api/v1/people/${encodeURIComponent(id)}/awards`).then(r => r.ok ? r.json() : { awards: [] })
+    .then(d => { mlbAwardsCache[id].list = d.awards || []; })
+    .catch(() => { mlbAwardsCache[id].list = []; mlbAwardsCache[id].err = true; })
+    .finally(() => { if (state.view === "mlbplayer" && state.mlbId === id) render(); });
+  return null;
+}
+// [badge label, test on the award name, short label for the season list], most prestigious first
+const MLB_AWARD_MAJOR = [
+  ["Hall of Fame", n => /^Hall of Fame$/i.test(n)],
+  ["MVP", n => /^(AL|NL) MVP$/.test(n) || /^The (American|National) League Award$/.test(n) || /Chalmers Award/.test(n)],  // the MVP's earlier forms
+  ["Cy Young", n => /^(AL|NL) Cy Young$/.test(n)],
+  ["Rookie of the Year", n => /^Jackie Robinson (AL|NL) Rookie of the Year$/.test(n) || /^(AL|NL) Rookie of the Year$/.test(n)],
+  ["World Series champion", n => n === "World Series Championship"],
+  ["World Series MVP", n => /World Series MVP$/.test(n)],
+  ["LCS MVP", n => /^(ALCS|NLCS) MVP$/.test(n)],
+  ["All-Star", n => /^(AL|NL) All-Star$/.test(n)],
+  ["All-Star Game MVP", n => /All-Star MVP$/.test(n)],
+  ["All-MLB First Team", n => n === "All-MLB First Team"],
+  ["All-MLB Second Team", n => n === "All-MLB Second Team"],
+  ["Gold Glove", n => /^Rawlings (AL|NL) Gold Glove$/.test(n)],
+  ["Platinum Glove", n => /Platinum Glove/i.test(n) && !/All-Time/i.test(n)],
+  ["Silver Slugger", n => /^(AL|NL) Silver Slugger$/.test(n)],
+  ["Hank Aaron Award", n => /^(AL|NL) Hank Aaron Award$/.test(n)],
+  ["Reliever of the Year", n => /(AL|NL) Reliever of the Year$/.test(n) && !/Month/.test(n)],
+  ["Outstanding DH", n => /Outstanding DH/.test(n)],
+  ["Comeback Player", n => /^(AL|NL) Comeback Player of the Year$/.test(n)],
+  ["Roberto Clemente Award", n => n === "Roberto Clemente Award"],
+  ["Home Run Derby champ", n => n === "Home Run Derby Winner"],
+];
+const mlbAwardMajor = n => MLB_AWARD_MAJOR.find(([, t]) => t(n))?.[0] || null;
+const mlbShortYears = ys => {
+  // 2014, 2016-2019, 2021 -> "2014, '16–'19, '21"
+  const s = [...new Set(ys)].map(Number).filter(Boolean).sort((a, b) => a - b), out = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    out.push(j > i + 1 ? `${s[i]}–${String(s[j]).slice(2)}` : j === i + 1 ? `${s[i]}, ${s[j]}` : String(s[i]));
+    i = j;
+  }
+  return out.join(", ");
+};
+const mlbAw = { more: false };
+function mlbAwardsHtml(id) {
+  const list = mlbAwards(id);
+  if (!list) return `<div class="pp-section"><h2>Awards</h2><div class="gd-msg">Loading…</div></div>`;
+  if (!list.length) return mlbAwardsCache[id]?.err ? `<div class="pp-section"><h2>Awards</h2><div class="gd-msg">Couldn't load his awards.</div></div>` : "";
+  const mlbIds = new Set(Object.values(mlb.season?.teams || {}).map(t => t.mlb));
+  // a minor-league honor: given by a minor-league team or league (anything not tied to a big-league club, except league-wide awards)
+  const minor = a => (a.team?.id && !mlbIds.has(a.team.id)) || /^(MID|TEX|SOU|ACL|AZL|AFL|FSL|CAL|CAR|EAS|INT|PCL|NWL|SAL|NYP|APP|PIO|GCL|DSL|VSL|MiLB|Topps|Futures|USA Today Minor)|Minor League|Double-A|Triple-A|Class A|High-A|Low-A|Prospect/.test(a.name);
+  const routine = a => /of the (Week|Month)|Home Run Derby Participant|MLB Play of the Week/.test(a.name);
+  const major = {};
+  for (const a of list) { const k = mlbAwardMajor(a.name); if (k) (major[k] ||= []).push(a.season); }
+  const badges = MLB_AWARD_MAJOR.map(([k]) => k).filter(k => major[k]).map(k => {
+    const n = k === "Hall of Fame" ? 1 : major[k].length;
+    return `<span class="aw-b${["Hall of Fame", "MVP", "Cy Young", "World Series champion"].includes(k) ? " aw-top" : ""}"><b>${n > 1 ? n + "× " : ""}${esc(k)}</b><small>${esc(mlbShortYears(major[k]))}</small></span>`;
+  }).join("");
+  const shown = list.filter(a => mlbAw.more || (!minor(a) && !routine(a)));
+  const bySeason = {};
+  for (const a of shown) (bySeason[a.season] ||= []).push(a);
+  const nHidden = list.length - list.filter(a => !minor(a) && !routine(a)).length;
+  const rows = Object.keys(bySeason).sort((a, b) => b - a).map(y => {
+    const names = {};
+    for (const a of bySeason[y]) names[a.name] = (names[a.name] || 0) + 1;
+    return `<tr><td>${y}</td><td class="aw-list">${Object.entries(names).sort((a, b) => (mlbAwardMajor(b[0]) ? 1 : 0) - (mlbAwardMajor(a[0]) ? 1 : 0)).map(([n, c]) =>
+      `<span class="${mlbAwardMajor(n) ? "aw-maj" : ""}">${esc(n)}${c > 1 ? ` ×${c}` : ""}</span>`).join("")}</td></tr>`;
+  }).join("");
+  return `<div class="pp-section"><div class="pp-section-head"><h2>Awards</h2>${nHidden ? `<label class="aw-more"><input type="checkbox" data-awmore${mlbAw.more ? " checked" : ""}> Minor-league, weekly &amp; monthly honors (${nHidden})</label>` : ""}</div>
+    ${badges ? `<div class="aw-badges">${badges}</div>` : ""}
+    ${rows ? `<details class="aw-det"${mlbAw.more ? " open" : ""}><summary>By season</summary><div class="table-box ct-box"><table class="ptable aw-tbl"><tbody>${rows}</tbody></table></div></details>` : ""}
+    <p class="pp-note">From MLB's records. Badges count the major honors with the seasons he won them; "By season" lists every big-league honor, including club and media awards.</p></div>`;
+}
+document.getElementById("mp-body").addEventListener("change", e => {
+  if (e.target.matches("[data-awmore]")) { mlbAw.more = e.target.checked; render(); }
+});
 function renderMlbPlayer() {
   const id = state.mlbId, el = document.getElementById("mp-body");
   const S = mlbSeason(), H = mlbGet("hit", "data/mlb/hitters.json"), P = mlbGet("pit", "data/mlb/pitchers.json");
@@ -10232,6 +10326,7 @@ function renderMlbPlayer() {
   else if (mp.tab === "log") {
     html += kinds.map(k => mlbLogHtml(k, id, year, lbl(k))).join("") || `<div class="pp-section"><div class="gd-msg">No games in ${year}.</div></div>`;
   } else {
+    html += mlbAwardsHtml(id);
     if (active && year === S.season) {
       for (const k of order) {
         if (k === "pit" && !isPit) continue;
