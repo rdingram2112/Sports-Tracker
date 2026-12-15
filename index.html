@@ -478,7 +478,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .live-card .open-hint { padding: 0 14px 10px; font-size: 12px; color: var(--muted); }
 
 /* Box score popup */
-#game-dialog {
+#game-dialog, #mlb-dialog {
   width: min(1000px, calc(100vw - 24px));
   max-width: none; /* browsers cap dialogs narrower by default */
   max-height: calc(100dvh - 24px);
@@ -489,7 +489,7 @@ tbody tr:hover td { background: var(--head-bg); }
   color: var(--fg);
   overflow: hidden;
 }
-#game-dialog::backdrop { background: rgba(8, 12, 18, 0.55); }
+#game-dialog::backdrop, #mlb-dialog::backdrop { background: rgba(8, 12, 18, 0.55); }
 .gd { display: grid; grid-template-rows: auto 1fr; max-height: calc(100dvh - 26px); }
 .gd > *, .gd-head > * { min-width: 0; }
 .gd-head {
@@ -566,7 +566,7 @@ tbody tr:hover td { background: var(--head-bg); }
   .gd-toggle { padding: 6px 8px; font-size: 12px; }
   /* Buttons get their own row above the score so nothing pushes the popup off screen */
   .gd-head { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
-  #game-dialog { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
+  #game-dialog, #mlb-dialog { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
   .gd { max-height: calc(100dvh - 14px); }
   .gd-body { padding-inline: 8px; }
   .gd-actions { justify-content: space-between; }
@@ -1475,7 +1475,7 @@ tr.team-row.open > td, tr.prow.open > td { background: var(--row-hover); }
 .pp-facts dd { font-size: 16px; }
 
 /* Box score popup */
-dialog#game-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
+dialog#game-dialog, dialog#mlb-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
 .gd-close { border-radius: 999px; }
 /* Search */
 .search-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
@@ -1629,6 +1629,85 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
   #nl-body .qblog th, #nl-body .qblog td { padding-inline: 3px; font-size: 12.5px; }
   #nl-body .lw-rk { padding-right: 0; }
 }
+/* ---------- MLB ---------- */
+.linkish { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.linkish:hover { color: var(--accent); text-decoration: underline; }
+.gd-msg .linkish { color: var(--accent); font-weight: 600; }
+.live-cards > .gd-msg { grid-column: 1 / -1; }
+.mlb-board { display: grid; gap: 14px; }
+.mlb-controls { justify-content: flex-start; }
+.mlb-note { margin: 0; font-size: 13px; color: var(--muted); }
+.mlbt .ls { display: none; }
+.mlbt td .pv { white-space: nowrap; }
+.mlbt .tteam .tn span .logo { width: 14px; height: 14px; }
+.st-h { margin: 18px 0 8px; font: 700 20px var(--font-display); }
+.st-h:first-of-type { margin-top: 4px; }
+.mlb-day { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mlb-day > button { font: 600 14px var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.mlb-date { position: relative; display: inline-flex; align-items: center; font: 700 17px var(--font-display); padding: 0 6px; cursor: pointer; }
+.mlb-date input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.mlb-card .score-table td.mlb-pp { text-align: left; font-size: 13px; color: var(--fg); white-space: normal; }
+.mlb-card .score-table th.tl { text-align: left; }
+.mlb-sit, .mlb-dec { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 14px 2px; font-size: 13px; }
+.mlb-dec { color: var(--muted); }
+.mlb-dec b { color: var(--fg); font-weight: 600; margin-right: 2px; }
+.mlb-count { font-weight: 600; }
+.mlb-bases .b { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.mlb-bases .b.on { fill: var(--accent); stroke: var(--accent); }
+.mg-tt { display: inline-flex; align-items: center; gap: 6px; font: 700 20px var(--font-display); }
+.mg-tt .logo { width: 22px; height: 22px; }
+#mg-title { display: grid; gap: 2px; }
+.mg-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 18px 0 8px; font: 700 17px var(--font-display); }
+.mg-h .logo, .mg-h .shot { width: 22px; height: 22px; flex: none; }
+.mg-h small { font: 500 13px var(--font-body); }
+#mg-body .qblog-wrap + .qblog-wrap { margin-top: 10px; }
+#mg-body { display: block; }
+#mg-body > * + * { margin-top: 12px; }
+#mg-body > .mg-h { margin-top: 22px; }
+#mg-body .box { min-width: 100%; }
+.mlb-line td:first-child, .mlb-line th:first-child { min-width: 52px; }
+.mlb-sub { padding-left: 22px !important; }
+.mlb-brl td { background: var(--edge-bg); }
+.mlb-ev td:nth-child(2) { text-align: left; white-space: normal; min-width: 90px; }
+.mlb-ev td:last-child, .mlb-pitch td:first-child { text-align: left; }
+/* Savant-style percentile sliders */
+.sv-card { display: grid; gap: 7px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.sv-card .dc-h:first-child { margin-top: 0; }
+.sv-row { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 64px; align-items: center; gap: 12px; }
+.sv-lbl { font-size: 14px; }
+.sv-track { position: relative; height: 6px; margin: 0 13px; background: var(--surface-2); border-radius: 3px; }
+.sv-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; opacity: 0.45; }
+.sv-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 12px/26px var(--font-body); text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+.sv-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sv-val .pc { font-weight: 500; color: var(--muted); }
+@media (max-width: 560px) {
+  .sv-row { grid-template-columns: 96px 1fr 52px; gap: 8px; }
+  .sv-lbl { font-size: 13px; line-height: 1.2; }
+}
+.mp-links { display: flex; gap: 14px; margin-top: 10px; font-size: 14px; }
+.mp-links a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.mp-links a:hover { text-decoration: underline; }
+.mlb-ars td:first-child { min-width: 120px; }
+.mlb-ars td.rk-good, .mt-tile .rk-good { color: var(--good-fg); font-weight: 600; }
+.mlb-ars td.rk-bad, .mt-tile .rk-bad { color: var(--bad-fg); font-weight: 600; }
+#view-mlbplayer .qblog-wrap, #view-mlbteam .qblog-wrap { background: var(--surface); }
+#view-mlbplayer .qblog, #view-mlbteam .qblog { min-width: 100%; }
+#view-mlbplayer .qblog .w, #view-mlbteam .qblog .w { color: var(--good-fg); font-weight: 600; }
+#view-mlbplayer .qblog .l, #view-mlbteam .qblog .l { color: var(--bad-fg); font-weight: 600; }
+#view-mlbteam .qblog td:first-child { white-space: nowrap; }
+.mt-sched tr { cursor: pointer; }
+.mt-sched td.tl { text-align: left; white-space: normal; }
+.mt-head .mt-logo .logo { width: 96px; height: 96px; }
+.mt-head .mt-logo { display: grid; place-items: center; width: 140px; }
+.mt-head { margin-bottom: 8px; }
+.logo[style] img { width: 100%; height: 100%; object-fit: contain; }
+.mt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.mt-tile { display: grid; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.mt-tile small { font: 600 11px var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.mt-tile b { font: 700 26px/1.1 var(--font-display); }
+.mt-tile span { font-size: 13px; color: var(--muted); }
+.mt-tile em { font-style: normal; font-size: 12px; color: var(--muted); }
+@media (max-width: 560px) { .mt-head .mt-logo { width: 96px; } .mt-head .mt-logo .logo { width: 72px; height: 72px; } }
 </style>
 </head>
 <body>
@@ -1636,7 +1715,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
   <div class="appbar">
     <a class="brand" href="#" aria-label="Sports Tracker: open live scores"><img src="assets/icons/icon.svg" alt="" width="30" height="30"><span>Sports Tracker</span></a>
     <div class="sport-tabs" id="sport-tabs" role="group" aria-label="Sport">
-      <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button><button type="button" data-sport="favs" class="fav-tab" aria-label="Favorites">★</button>
+      <button type="button" data-sport="nba">NBA</button><button type="button" data-sport="ncaab">NCAAB</button><button type="button" data-sport="cfb">CFB</button><button type="button" data-sport="nfl">NFL</button><button type="button" data-sport="mlb">MLB</button><button type="button" data-sport="favs" class="fav-tab" aria-label="Favorites">★</button>
     </div>
     <button type="button" class="search-btn" id="search-btn" aria-label="Search players and teams" title="Search (/)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div>
@@ -1666,6 +1745,7 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
         <option value="ncaab">College Basketball</option>
         <option value="cfb">College Football</option>
         <option value="nfl">NFL</option>
+        <option value="mlb">MLB</option>
         <option value="favs">Favorites</option>
       </select>
     </label>
@@ -1960,6 +2040,31 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
     </div>
   </section>
 
+  <section id="view-mlblive" hidden>
+    <div class="live-view">
+      <div class="live-bar">
+        <div class="mlb-day" id="mlb-day" role="group" aria-label="Day"></div>
+        <div class="live-status"><span id="mlblive-updated"></span><button type="button" id="mlblive-refresh">Refresh now</button></div>
+      </div>
+      <div class="cards live-cards" id="mlblive-cards"></div>
+    </div>
+  </section>
+  <section id="view-mlbhitters" hidden><div class="cfb mlb-board" id="mlbh-body"></div></section>
+  <section id="view-mlbpitchers" hidden><div class="cfb mlb-board" id="mlbp-body"></div></section>
+  <section id="view-mlbteams" hidden><div class="cfb mlb-board" id="mlbt-body"></div></section>
+  <section id="view-mlbstandings" hidden><div class="st-view" id="mlbst-body"></div></section>
+  <section id="view-mlbplayer" hidden>
+    <div class="pp">
+      <div><button type="button" class="pp-back" id="mp-back">‹ Back</button></div>
+      <div id="mp-body"></div>
+    </div>
+  </section>
+  <section id="view-mlbteam" hidden>
+    <div class="pp">
+      <div><button type="button" class="pp-back" id="mt-back">‹ Back</button></div>
+      <div id="mt-body"></div>
+    </div>
+  </section>
   <section id="view-player" hidden>
     <div class="pp">
       <div><button type="button" class="pp-back" id="pp-back">‹ Back</button></div>
@@ -2004,6 +2109,18 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
     </div>
   </section>
 
+  <dialog id="mlb-dialog" class="gdlg" aria-labelledby="mg-title">
+    <div class="gd">
+      <div class="gd-head">
+        <div class="gd-title" id="mg-title"></div>
+        <div class="gd-actions">
+          <div class="seg gd-tabs" id="mg-tabs" role="group" aria-label="Game view"><button type="button" data-mgtab="box">Box score</button><button type="button" data-mgtab="statcast">Statcast</button><button type="button" data-mgtab="pitches">Pitches</button></div>
+          <button type="button" class="gd-close" id="mg-close" aria-label="Close game">✕</button>
+        </div>
+      </div>
+      <div class="gd-body" id="mg-body"></div>
+    </div>
+  </dialog>
   <dialog id="game-dialog" aria-labelledby="gd-title">
     <div class="gd">
       <div class="gd-head">
@@ -2132,16 +2249,17 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs"];
+const VIEWS = ["team", "leaders", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
+  mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"]],
   favs: [["favs", "Your teams"]],
 };
-const sportOf = view => view === "favs" ? "favs" : view.startsWith("cfb") ? FB : BB;
+const sportOf = view => view === "favs" ? "favs" : view.startsWith("mlb") ? "mlb" : view.startsWith("cfb") ? FB : BB;
 const efgOf = t => t.fga ? (t.fgm + 0.5 * t.tpm) / t.fga * 100 : null;
 // True shooting: points per shooting chance (a free-throw trip is about 0.44 of one), on the FG% scale
 const tsOf = t => t.fga + t.fta ? t.pts / (2 * (t.fga + 0.44 * t.fta)) * 100 : null;
@@ -7905,7 +8023,7 @@ document.getElementById("cfb-conf").addEventListener("change", e => {
 
 /* ---------- shell ---------- */
 function render() {
-  if (!isFbView(state.view) && state.view !== "favs" && !state.data) {
+  if (!isFbView(state.view) && !isMlbView(state.view) && state.view !== "favs" && !state.data) {
     loadBbData();
     document.getElementById("season").textContent = BBL().name;
     document.getElementById("updated").innerHTML = state.bbError
@@ -7932,7 +8050,7 @@ function render() {
   headlines.cfbleaders = "NFL weekly leaders";
   headlines.favs = "Your teams";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "favs"].includes(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "favs"].includes(state.view) || isMlbView(state.view);
   document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
@@ -7964,7 +8082,7 @@ function render() {
   }
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
-  document.getElementById("view").value = state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
+  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
   if (tabs.dataset.sport !== sport) {
     const short = { "Live scores": "Live", "Team stats": "Teams" };
@@ -7985,7 +8103,8 @@ function render() {
   if (!PRESETS.includes(state.n)) custom.value = state.n;
   else if (document.activeElement !== custom) custom.value = "";
 
-  if (state.view === "matchups") renderMatchups();
+  if (isMlbView(state.view)) renderMlb();
+  else if (state.view === "matchups") renderMatchups();
   else if (state.view === "players") renderPlayers();
   else if (state.view === "leaders") renderNbaLeaders();
   else if (state.view === "live") renderLive();
@@ -8228,9 +8347,993 @@ document.getElementById("nl-body").addEventListener("error", e => {
   e.target.remove();
 }, true);
 
+/* ====================================================================================================
+   MLB: FanGraphs + Baseball Savant leaderboards from the daily update (data/mlb/), live scores, box scores,
+   Statcast and game logs straight from MLB's Stats API and Savant in the browser, standings from ESPN.
+   ==================================================================================================== */
+const isMlbView = v => !!v && v.startsWith("mlb");
+const mlb = { loading: {}, err: {}, rows: {}, careers: {}, people: {}, logs: {} };
+const MLB_WINDOWS = [["season", "Season"], ["l30", "Last 30 days"], ["l14", "Last 14 days"]];
+const mlbPhoto = (id, w = 96) => `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_${w},q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/67/current`;
+const mlbShot = (id, name, size = 34) => `<span class="shot" data-init="${esc(initials(name || ""))}"><img src="${mlbPhoto(id)}" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
+// a data file from the daily update, loaded once; re-renders the MLB page when it arrives
+function mlbGet(key, path) {
+  if (mlb[key]) return mlb[key];
+  if (!mlb.loading[key] && !mlb.err[key]) {
+    mlb.loading[key] = true;
+    fetch(path, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { mlb[key] = d; }).catch(() => { mlb.err[key] = true; })
+      .finally(() => { mlb.loading[key] = false; if (isMlbView(state.view)) render(); });
+  }
+  return null;
+}
+const mlbSeason = () => mlbGet("season", "data/mlb/season.json");
+const mlbTeam = abbr => mlb.season?.teams?.[abbr] || { name: abbr, short: abbr };
+const mlbByMlbId = () => (mlb.byMlb ||= Object.fromEntries(Object.entries(mlb.season?.teams || {}).map(([a, t]) => [t.mlb, a])));
+const mlbLogo = (abbr, size = 20) => {
+  const t = mlbTeam(abbr);
+  const box = `style="width:${size}px;height:${size}px;flex:none;display:inline-block;vertical-align:middle"`;
+  return t.logo ? stLogo(t.logo, t.id).replace(/width="20" height="20"/g, `width="${size}" height="${size}"`).replace('<span class="logo">', `<span class="logo" ${box}>`) : `<span class="logo" ${box}></span>`;
+};
+// numbers
+const mf = {
+  i: v => String(Math.round(v)),
+  d1: v => v.toFixed(1), d2: v => v.toFixed(2),
+  d3: v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(3).replace(/^0\./, "."),
+  pct: v => v.toFixed(1) + '<span class="pc">%</span>',
+  s1: v => signed(v, 1), s3: v => { const r = Math.round(v * 1000) / 1000; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(3).replace(/^0\./, "."); },
+  ip: v => `${Math.floor(v / 3)}.${v % 3}`, mph: v => v.toFixed(1), ft: v => v.toFixed(1),
+};
+const mlbText = s => String(s).replace(/<[^>]+>/g, "");
+
+/* Stats. d: 1 = higher is better, -1 = lower is better, 0 = neither (style, no green/red). sav: Savant number,
+   season only. Labels follow FanGraphs and Savant. */
+const MLB_HIT = [
+  { k: "pa", l: "PA", h: "plate app.", f: mf.i, d: 1, g: ["std"] },
+  { k: "hr", l: "HR", h: "home runs", f: mf.i, d: 1, g: ["std"] },
+  { k: "r", l: "R", h: "runs", f: mf.i, d: 1, g: ["std"] },
+  { k: "rbi", l: "RBI", h: "runs in", f: mf.i, d: 1, g: ["std"] },
+  { k: "sb", l: "SB", h: "steals", f: mf.i, d: 1, g: ["std"] },
+  { k: "avg", l: "AVG", h: "average", f: mf.d3, d: 1, g: ["std", "exp"] },
+  { k: "obp", l: "OBP", h: "on base", f: mf.d3, d: 1, g: ["std"] },
+  { k: "slg", l: "SLG", h: "slugging", f: mf.d3, d: 1, g: ["std", "exp"] },
+  { k: "wrcp", l: "wRC+", h: "100 = avg", f: mf.i, d: 1, g: ["std", "val"] },
+  { k: "woba", l: "wOBA", h: "weighted OBA", f: mf.d3, d: 1, g: ["val", "exp"] },
+  { k: "xwoba", l: "xwOBA", h: "expected", f: mf.d3, d: 1, g: ["val", "exp"] },
+  { k: "iso", l: "ISO", h: "power", f: mf.d3, d: 1, g: ["val"] },
+  { k: "off", l: "OFF", h: "bat + run", f: mf.s1, d: 1, g: ["val"] },
+  { k: "bsr", l: "BsR", h: "baserunning", f: mf.s1, d: 1, g: ["val", "run"] },
+  { k: "def", l: "DEF", h: "fielding", f: mf.s1, d: 1, g: ["val", "run"] },
+  { k: "war", l: "WAR", h: "FanGraphs", f: mf.d1, d: 1, g: ["val"] },
+  { k: "bbp", l: "BB%", h: "walks", f: mf.pct, d: 1, g: ["disc"] },
+  { k: "kp", l: "K%", h: "strikeouts", f: mf.pct, d: -1, g: ["disc"] },
+  { k: "oswing", l: "CHASE%", s: "O-SW%", h: "out of zone", f: mf.pct, d: -1, g: ["disc"] },
+  { k: "zswing", l: "Z-SWING%", s: "Z-SW%", h: "in zone", f: mf.pct, d: 0, g: ["disc"] },
+  { k: "zcon", l: "Z-CON%", h: "zone contact", f: mf.pct, d: 1, g: ["disc"] },
+  { k: "whiff", l: "WHIFF%", h: "per swing", f: mf.pct, d: -1, g: ["disc"] },
+  { k: "swstr", l: "SWSTR%", h: "per pitch", f: mf.pct, d: -1, g: ["disc"] },
+  { k: "ev", l: "EV", h: "avg mph", f: mf.mph, d: 1, g: ["bb"] },
+  { k: "ev90", l: "EV90", h: "90th pct", f: mf.mph, d: 1, g: ["bb"] },
+  { k: "maxev", l: "MAX EV", h: "mph", f: mf.mph, d: 1, g: ["bb"] },
+  { k: "brl", l: "BARREL%", s: "BRL%", h: "per BBE", f: mf.pct, d: 1, g: ["bb"] },
+  { k: "hh", l: "HARDHIT%", s: "HH%", h: "95+ mph", f: mf.pct, d: 1, g: ["bb"] },
+  { k: "la", l: "LA", h: "launch °", f: mf.d1, d: 0, g: ["bb"] },
+  { k: "gb", l: "GB%", h: "grounders", f: mf.pct, d: 0, g: ["bb"] },
+  { k: "pull", l: "PULL%", h: "pulled", f: mf.pct, d: 0, g: ["bb"] },
+  { k: "hrfb", l: "HR/FB", h: "per fly", f: mf.pct, d: 1, g: ["bb"] },
+  { k: "wdiff", l: "wOBA−x", s: "DIFF", h: "luck", f: mf.s3, d: 0, g: ["exp"] },
+  { k: "xba", l: "xBA", h: "expected", f: mf.d3, d: 1, g: ["exp"] },
+  { k: "xslg", l: "xSLG", h: "expected", f: mf.d3, d: 1, g: ["exp"] },
+  { k: "babip", l: "BABIP", h: "on balls in play", f: mf.d3, d: 0, g: ["exp"] },
+  { k: "bat", l: "BAT SPD", s: "BAT", h: "mph", f: mf.mph, d: 1, g: ["trk"] },
+  { k: "squp", l: "SQ UP%", s: "SQ%", h: "per swing", f: mf.pct, d: 1, g: ["trk"] },
+  { k: "blast", l: "BLAST%", h: "per swing", f: mf.pct, d: 1, g: ["trk"] },
+  { k: "sprint", l: "SPRINT", h: "ft/sec", f: mf.ft, d: 1, g: ["trk", "run"], sav: true },
+  { k: "hp1b", l: "HP→1B", h: "seconds", f: mf.d2, d: -1, g: ["run"], sav: true },
+  { k: "oaa", l: "OAA", h: "outs above avg", f: v => signed(v, 0), d: 1, g: ["trk", "run"], sav: true },
+  { k: "frp", l: "FRP", h: "runs prevented", f: v => signed(v, 0), d: 1, g: ["run"], sav: true },
+  { k: "arm", l: "ARM", h: "mph", f: mf.mph, d: 1, g: ["run"], sav: true },
+];
+const MLB_PIT = [
+  { k: "ip", l: "IP", h: "innings", f: mf.ip, d: 1, g: ["std"] },
+  { k: "w", l: "W", h: "wins", f: mf.i, d: 1, g: ["std"] },
+  { k: "l", l: "L", h: "losses", f: mf.i, d: -1, g: ["std"] },
+  { k: "sv", l: "SV", h: "saves", f: mf.i, d: 1, g: ["std"], rp: true },
+  { k: "hld", l: "HLD", h: "holds", f: mf.i, d: 1, g: ["std"], rp: true },
+  { k: "so", l: "SO", h: "strikeouts", f: mf.i, d: 1, g: ["std"] },
+  { k: "era", l: "ERA", h: "earned runs", f: mf.d2, d: -1, g: ["std", "run"] },
+  { k: "whip", l: "WHIP", h: "per inning", f: mf.d2, d: -1, g: ["std"] },
+  { k: "fip", l: "FIP", h: "fielding indep.", f: mf.d2, d: -1, g: ["run"] },
+  { k: "xfip", l: "xFIP", h: "normal HR/FB", f: mf.d2, d: -1, g: ["run"] },
+  { k: "siera", l: "SIERA", h: "skill-based", f: mf.d2, d: -1, g: ["run"] },
+  { k: "xera", l: "xERA", h: "Statcast", f: mf.d2, d: -1, g: ["run"] },
+  { k: "xwoba", l: "xwOBA", h: "allowed", f: mf.d3, d: -1, g: ["run"], sav: true },
+  { k: "war", l: "WAR", h: "FanGraphs", f: mf.d1, d: 1, g: ["run"] },
+  { k: "kp", l: "K%", h: "strikeouts", f: mf.pct, d: 1, g: ["k"] },
+  { k: "bbp", l: "BB%", h: "walks", f: mf.pct, d: -1, g: ["k"] },
+  { k: "kbb", l: "K−BB%", s: "K-BB", h: "the gap", f: mf.pct, d: 1, g: ["k", "mod"] },
+  { k: "swstr", l: "SWSTR%", h: "per pitch", f: mf.pct, d: 1, g: ["k"] },
+  { k: "csw", l: "CSW%", h: "called + whiffs", f: mf.pct, d: 1, g: ["k"] },
+  { k: "oswing", l: "CHASE%", s: "O-SW%", h: "out of zone", f: mf.pct, d: 1, g: ["k"] },
+  { k: "whiff", l: "WHIFF%", h: "per swing", f: mf.pct, d: 1, g: ["k"] },
+  { k: "fstrike", l: "F-STRK%", s: "F-K%", h: "first pitch", f: mf.pct, d: 1, g: ["k"] },
+  { k: "zone", l: "ZONE%", h: "in zone", f: mf.pct, d: 0, g: ["k"] },
+  { k: "ev", l: "EV", h: "allowed", f: mf.mph, d: -1, g: ["bip"] },
+  { k: "brl", l: "BARREL%", s: "BRL%", h: "per BBE", f: mf.pct, d: -1, g: ["bip"] },
+  { k: "hh", l: "HARDHIT%", s: "HH%", h: "95+ mph", f: mf.pct, d: -1, g: ["bip"] },
+  { k: "gb", l: "GB%", h: "grounders", f: mf.pct, d: 1, g: ["bip"] },
+  { k: "hrfb", l: "HR/FB", h: "per fly", f: mf.pct, d: -1, g: ["bip"] },
+  { k: "babip", l: "BABIP", h: "in play", f: mf.d3, d: -1, g: ["bip"] },
+  { k: "lob", l: "LOB%", h: "stranded", f: mf.pct, d: 1, g: ["bip"] },
+  { k: "stuff", l: "STUFF+", h: "100 = avg", f: mf.i, d: 1, g: ["mod"] },
+  { k: "loc", l: "LOC+", h: "location", f: mf.i, d: 1, g: ["mod"] },
+  { k: "pitchp", l: "PITCH+", h: "overall", f: mf.i, d: 1, g: ["mod"] },
+  { k: "fbv", l: "FB VELO", s: "FBV", h: "mph", f: mf.mph, d: 1, g: ["mod"] },
+  { k: "gmli", l: "gmLI", h: "leverage", f: mf.d2, d: 0, g: ["mod"], rp: true },
+];
+const MLB_HIT_GROUPS = [["std", "Standard"], ["val", "Value"], ["disc", "Plate discipline"], ["bb", "Batted ball"], ["exp", "Expected"], ["trk", "Bat tracking"], ["run", "Running & defense"]];
+const MLB_PIT_GROUPS = [["std", "Standard"], ["run", "Run prevention"], ["k", "Strikeouts & whiffs"], ["bip", "Contact allowed"], ["mod", "Stuff & pitch models"]];
+const MLB_DEFAULT_SORT = { std: "wrcp", val: "war", disc: "bbp", bb: "brl", exp: "xwoba", trk: "bat", run: "sprint",
+  "p-std": "era", "p-run": "fip", "p-k": "kbb", "p-bip": "brl", "p-mod": "stuff" };
+
+// One window's rows as objects, with the derived and Savant numbers; cached
+function mlbRowsOf(kind, win) {
+  const src = mlb[kind === "hit" ? "hit" : "pit"];
+  if (!src) return null;
+  const key = kind + "|" + win;
+  if (mlb.rows[key]?.src === src) return mlb.rows[key].list;
+  const c = src.cols, sc = src.savantCols;
+  const list = (src.rows[win] || []).map(r => {
+    const o = { kind };
+    c.forEach((k, i) => { o[k] = r[i]; });
+    const p = src.players[String(o.id)] || {};
+    o.id = String(o.id); o.name = p.name || o.id; o.pos = p.pos || ""; o.hand = kind === "hit" ? p.bats : p.throws;
+    if (o.con != null) o.whiff = Math.round((100 - o.con) * 10) / 10;
+    if (kind === "hit") {
+      o.ops = o.obp != null && o.slg != null ? o.obp + o.slg : null;
+      o.wdiff = o.woba != null && o.xwoba != null ? o.woba - o.xwoba : null;
+      o.q = o.pa >= 3.1 * (o.tg || 1);
+      o.posGroup = ["LF", "CF", "RF", "OF"].includes(o.pos) ? "OF" : o.pos === "TWP" ? "DH" : o.pos;
+    } else {
+      o.role = o.gs * 2 >= o.g && o.gs > 0 ? "SP" : "RP";
+      o.q = o.role === "SP" ? o.ip / 3 >= (o.tg || 1) : o.ip / 3 >= (o.tg || 1) / 3;
+    }
+    const sv = win === "season" ? src.savant?.[o.id] : null;
+    if (sv) sc.forEach((k, i) => { if (k !== "woba" && k !== "fpos") o[k] = sv[i]; });
+    if (kind === "pit") o.savWoba = sv ? sv[sc.indexOf("woba")] : null;
+    return o;
+  });
+  mlb.rows[key] = { src, list };
+  return list;
+}
+// Percentiles among qualified players (pitchers: among starters or among relievers), stored as <key>Pct
+function mlbPercentiles(kind, win) {
+  const list = mlbRowsOf(kind, win);
+  if (!list) return null;
+  const key = "pct|" + kind + "|" + win;
+  if (mlb.rows[key]?.list === list) return list;
+  const stats = kind === "hit" ? MLB_HIT : MLB_PIT;
+  const pools = kind === "hit" ? { all: list.filter(o => o.q) } : { SP: list.filter(o => o.q && o.role === "SP"), RP: list.filter(o => o.q && o.role === "RP") };
+  const vals = {};
+  for (const [pk2, pool] of Object.entries(pools)) for (const st of stats) vals[pk2 + st.k] = pool.map(o => o[st.k]).filter(v => v != null && isFinite(v));
+  for (const o of list) {
+    const pk2 = kind === "hit" ? "all" : o.role;
+    for (const st of stats) {
+      const v = o[st.k];
+      o[st.k + "Pct"] = v == null || !isFinite(v) ? null : st.d === 0 ? pctOf2(vals[pk2 + st.k], v, true) : pctOf2(vals[pk2 + st.k], v, st.d > 0);
+    }
+  }
+  mlb.rows[key] = { list };
+  return list;
+}
+
+/* ---------- Hitters / Pitchers leaderboards ---------- */
+const mlbb = {
+  hit: Object.assign({ win: "season", group: "val", pos: "all", show: "all", sort: "wrcp", dir: "best", all: false, more: false }, load("st.mlbHit", {})),
+  pit: Object.assign({ win: "season", group: "run", pos: "SP", show: "all", sort: "fip", dir: "best", all: false, more: false }, load("st.mlbPit", {})),
+};
+const mlbSaveBoard = kind => { const { more, ...keep } = mlbb[kind]; save(kind === "hit" ? "st.mlbHit" : "st.mlbPit", keep); };
+const mlbShowOpts = () => {
+  const t = mlb.season?.teams || {};
+  const teams = Object.entries(t).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  return [["all", "All MLB"], ["AL", "American League"], ["NL", "National League"],
+    ...["AL East", "AL Central", "AL West", "NL East", "NL Central", "NL West"].map(d => [d, d]), ...teams.map(([a, x]) => [a, x.name])];
+};
+const mlbShowOk = (show, team) => {
+  if (show === "all") return true;
+  const t = mlbTeam(team);
+  if (show === "AL" || show === "NL") return t.lg === show;
+  if (show.includes(" ")) return `${t.lg} ${t.div}` === show;
+  return team === show;
+};
+const mlbSel = (id, label, opts, val) => `<label class="cfb-filter" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+const mlbSeg = (attr, opts, val, aria) => `<div class="seg" role="group" aria-label="${aria}">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${v === val}">${l}</button>`).join("")}</div>`;
+const mlbBar = pc => { const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : ""; return `<span class="pbar${tone}"${pc == null ? "" : ` title="${ordinal(pc)} percentile" aria-label="${ordinal(pc)} percentile"`}>${pc == null ? "" : `<i style="width:${Math.max(4, pc)}%"></i>`}</span>`; };
+const mlbWinText = win => {
+  const w = mlb.season?.windows?.[win];
+  if (!w || win === "season") return "the season";
+  const f = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${f(w[0])} – ${f(w[1])}`;
+};
+
+function renderMlbBoard(kind) {
+  const S = mlbb[kind];
+  const box = document.getElementById(kind === "hit" ? "mlbh-body" : "mlbp-body");
+  const season = mlbSeason(), data = kind === "hit" ? mlbGet("hit", "data/mlb/hitters.json") : mlbGet("pit", "data/mlb/pitchers.json");
+  document.getElementById("season").textContent = season ? `MLB · ${season.season} season` : "MLB";
+  document.getElementById("headline").textContent = kind === "hit" ? "MLB hitters" : `MLB ${S.pos === "SP" ? "starting pitchers" : S.pos === "RP" ? "relievers" : "pitchers"}`;
+  if (!season || !data) {
+    const err = mlb.err.season || mlb.err[kind];
+    document.getElementById("updated").textContent = "";
+    box.innerHTML = `<div class="gd-msg">${err ? "Couldn't load the MLB data." : "Loading players…"}</div>`;
+    return;
+  }
+  document.getElementById("updated").textContent = `FanGraphs and Baseball Savant numbers through ${new Date(season.last + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}${season.over ? " (final regular-season stats)" : ""}, updated each morning.`;
+  const groups = kind === "hit" ? MLB_HIT_GROUPS : MLB_PIT_GROUPS;
+  if (!groups.some(g => g[0] === S.group)) S.group = groups[0][0];
+  const all = kind === "hit" ? MLB_HIT : MLB_PIT;
+  let stats = all.filter(st => st.g.includes(S.group) && (!st.rp || S.pos !== "SP"));
+  const sortKey = kind === "hit" ? S.group : "p-" + S.group;
+  if (!stats.some(st => st.k === S.sort)) { S.sort = MLB_DEFAULT_SORT[sortKey] || stats[0].k; S.dir = "best"; }
+  const list = mlbPercentiles(kind, S.win) || [];
+  let rows = list.filter(o => (S.all ? (kind === "hit" ? o.pa > 0 : o.ip > 0) : o.q) && mlbShowOk(S.show, o.team));
+  if (kind === "hit" && S.pos !== "all") rows = rows.filter(o => o.posGroup === S.pos);
+  if (kind === "pit" && S.pos !== "all") rows = rows.filter(o => o.role === S.pos);
+  const st = all.find(x => x.k === S.sort);
+  const sign = S.dir === "best" ? 1 : -1, d = st.d || 1;
+  rows.sort((a, b) => ((a[S.sort] == null) - (b[S.sort] == null)) || sign * d * ((b[S.sort] ?? 0) - (a[S.sort] ?? 0)) || (kind === "hit" ? b.pa - a.pa : b.ip - a.ip));
+  const total = rows.length, limit = 150;
+  const shown = S.more ? rows : rows.slice(0, limit);
+  const posOpts = kind === "hit" ? [["all", "All positions"], ["C", "Catchers"], ["1B", "First base"], ["2B", "Second base"], ["3B", "Third base"], ["SS", "Shortstops"], ["OF", "Outfielders"], ["DH", "Designated hitters"]]
+    : [["SP", "Starters"], ["RP", "Relievers"], ["all", "All pitchers"]];
+  const arrow = k => S.sort === k ? (S.dir === "best" ? "▲" : "▼") : "";
+  const head = `<th><span class="th-plain">${kind === "hit" ? "Hitter" : "Pitcher"}</span></th><th><span class="th-plain">${kind === "hit" ? "G" : "G/GS"}</span></th>` +
+    stats.map(x => `<th class="${S.sort === x.k ? "on" : ""}"><button type="button" data-mlbsort="${x.k}">${x.s ? `<span class="lf">${x.l}</span><span class="ls">${x.s}</span>` : x.l} <span class="arrow">${arrow(x.k)}</span></button><small>${x.h}</small></th>`).join("");
+  const body = shown.map((o, i) => {
+    const t = o.team;
+    const sub = kind === "hit" ? `${o.pos || "—"}${o.hand ? " · " + o.hand : ""}` : `${o.role}${o.hand ? " · " + o.hand + "HP" : ""}`;
+    const cells = stats.map(x => {
+      const v = o[x.k];
+      return `<td class="${S.sort === x.k ? "on" : ""}"><span class="pv">${v == null ? "—" : x.f(v)}</span>${mlbBar(o[x.k + "Pct"])}</td>`;
+    }).join("");
+    return `<tr class="prow${o.q ? "" : " unq"}" data-mlbplayer="${esc(o.id)}"><td><button type="button" class="pbtn" aria-label="${esc(o.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${mlbShot(o.id, o.name)}<div class="tn"><b>${esc(o.name)}</b><span>${mlbLogo(t, 14)}${esc(t)}${o.tms > 1 ? "*" : ""} · ${esc(sub)}</span></div></div></button></td>
+      <td class="dim">${kind === "hit" ? o.g : `${o.g}/${o.gs}`}</td>${cells}</tr>`;
+  }).join("") || `<tr><td colspan="${stats.length + 2}" class="ploading">No ${S.all ? "" : "qualified "}players match.</td></tr>`;
+  const qualText = kind === "hit" ? "3.1 plate appearances per team game" : S.pos === "RP" ? "a third of an inning per team game" : S.pos === "SP" ? "an inning per team game" : "an inning per team game for starters, a third of one for relievers";
+  const savNote = stats.some(x => x.sav) && S.win !== "season" ? " Savant's sprint speed, OAA, arm strength and pitchers' xwOBA are season numbers, so they're blank for the shorter windows." : "";
+  box.innerHTML = `<div class="cfb-controls mlb-controls">
+      ${mlbSeg("mlbwin", MLB_WINDOWS, S.win, "Games counted")}
+      ${mlbSel("mlb-group", "Stats", groups, S.group)}
+      ${mlbSel("mlb-pos", kind === "hit" ? "Position" : "Role", posOpts, S.pos)}
+      ${mlbSel("mlb-show", "Show", mlbShowOpts(), S.show)}
+      <label class="cfb-check" for="mlb-allq"><input type="checkbox" id="mlb-allq"${S.all ? " checked" : ""}> <span>Include players under the minimums</span></label>
+    </div>
+    <p class="cfb-statnote mlb-note">${esc(`${PCT_NOTE.replace(" at the position", kind === "pit" ? " in the same role (starters or relievers)" : "")}Stats cover ${mlbWinText(S.win)}. Qualified: ${qualText}${S.win === "season" ? "" : " in the window"}.${savNote}`)}${kind === "hit" ? " * played for more than one team (the last one shown)." : ""}</p>
+    <div class="table-box"><table class="ptable cfbt cfbp mlbt" data-kind="${kind}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    ${total > limit ? `<div class="pmore"><button type="button" id="mlb-more">${S.more ? `Show top ${limit}` : `Show all ${total} players`}</button></div>` : ""}
+    ${mlbGlossary(kind, S.group)}`;
+  updateFit();
+}
+const MLB_GLOSS = {
+  "hit|std": "wRC+ (weighted runs created plus) is runs created per plate appearance against the league, adjusted for park: 100 is average, 150 is 50% better.",
+  "hit|val": "wOBA weights each way of reaching base by its run value (a homer is worth about 2 walks); league average is around .310–.320. xwOBA is Savant's expected wOBA from exit velocity, launch angle and (on some balls) sprint speed, plus actual strikeouts and walks. ISO = SLG − AVG. OFF is FanGraphs' batting plus baserunning runs above average (park-adjusted); BsR is baserunning runs (steals, taking extra bases, double plays); DEF is fielding runs plus the positional adjustment. WAR is FanGraphs' wins above replacement.",
+  "hit|disc": "Chase % (O-Swing %) is swings at pitches outside the zone; Z-Swing % swings at strikes (style, so no color); Z-Contact % is contact on swings at strikes; Whiff % is misses per swing (100 − Contact %); SwStr % is misses per pitch. From FanGraphs' Statcast-based plate discipline.",
+  "hit|bb": "From Statcast: EV is average exit velocity on batted balls, EV90 the 90th-percentile exit velocity (a better read of raw power than the average), Barrel % the share of batted balls hit at the ideal exit velocity and launch angle (a .500 average and 1.500 slugging, historically), Hard-hit % those at 95+ mph. Launch angle, ground-ball and pull rates are style, so they get no color.",
+  "hit|exp": "Expected stats (Statcast): what an average hitter's results would be given the quality of contact, from exit velocity and launch angle. wOBA − xwOBA is the gap: positive means results ran ahead of contact quality (some luck, or speed and placement), negative the other way. BABIP is the average on balls in play.",
+  "hit|trk": "Bat tracking (Statcast, from 2024): bat speed is the average of his fastest 90% of competitive swings; squared-up % is swings that got the most possible exit velocity out of the bat speed and pitch speed; blast % is swings both fast and squared up. Sprint speed (feet per second in his fastest one-second window; 27 is average, 30 elite) and OAA (outs above average, Savant's range-based fielding) are season numbers.",
+  "hit|run": "Savant: sprint speed in feet per second (27 average, 30+ elite), home to first on competitive runs, outs above average and fielding runs prevented (range-based, all positions except catcher), and arm strength (average of a fielder's hardest 10% of throws). BsR and DEF are FanGraphs'.",
+  "pit|std": "Standard lines. Saves and holds show for relievers.",
+  "pit|run": "FIP counts only what a pitcher controls (strikeouts, walks, hit batters, homers) on the ERA scale; xFIP swaps his homers for a league-average home-run-per-fly-ball rate; SIERA also credits strikeouts, grounders and the interaction between them. xERA and xwOBA (allowed) are Savant's, from quality of contact against him. WAR is FanGraphs' (FIP-based).",
+  "pit|k": "K − BB % is the best simple skill measure (league average about 12%). CSW % is called strikes plus whiffs per pitch (about 28% average, 30%+ excellent). SwStr % is swinging strikes per pitch, Chase % swings at his pitches out of the zone, Whiff % misses per swing, F-Strike % first-pitch strikes. Zone % is style.",
+  "pit|bip": "Contact allowed (Statcast): exit velocity, barrel and hard-hit rates against him. GB % is grounders; HR/FB swings a lot year to year; BABIP and LOB % (runners left on base) are mostly luck and defense over a season, so expect them to drift back toward .290 and 72%.",
+  "pit|mod": "FanGraphs' pitch models: Stuff+ grades the physical traits of each pitch (velocity, movement, spin, release, extension) against the pitcher's other pitches; Location+ grades where he puts them for the count; Pitching+ combines both. 100 is average; each point above is better. They read true talent faster than results do, so they're most useful early in a season or for a short window. FB velo is his average fastball. gmLI is the average leverage when a reliever enters (1.0 = average; closers 1.7+).",
+};
+const mlbGlossary = (kind, group) => MLB_GLOSS[kind + "|" + group] ? `<p class="pp-note">${esc(MLB_GLOSS[kind + "|" + group])}</p>` : "";
+for (const id of ["view-mlbhitters", "view-mlbpitchers"]) {
+  const kind = id === "view-mlbhitters" ? "hit" : "pit";
+  const el = document.getElementById(id);
+  el.addEventListener("click", e => {
+    const S = mlbb[kind];
+    const w = e.target.closest("button[data-mlbwin]");
+    if (w) { S.win = w.dataset.mlbwin; mlbSaveBoard(kind); render(); return; }
+    const so = e.target.closest("button[data-mlbsort]");
+    if (so) { const k = so.dataset.mlbsort; S.dir = k === S.sort && S.dir === "best" ? "worst" : "best"; S.sort = k; mlbSaveBoard(kind); render(); return; }
+    if (e.target.closest("#mlb-more")) { S.more = !S.more; render(); return; }
+    const row = e.target.closest("tr[data-mlbplayer]");
+    if (row) openMlbPlayer(row.dataset.mlbplayer);
+  });
+  el.addEventListener("change", e => {
+    const S = mlbb[kind];
+    if (e.target.id === "mlb-group") S.group = e.target.value;
+    else if (e.target.id === "mlb-pos") S.pos = e.target.value;
+    else if (e.target.id === "mlb-show") S.show = e.target.value;
+    else if (e.target.id === "mlb-allq") S.all = e.target.checked;
+    else return;
+    S.more = false;
+    mlbSaveBoard(kind);
+    render();
+  });
+  el.addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".shot")) { e.target.parentNode.classList.add("noimg"); e.target.remove(); } }, true);
+}
+
+/* ---------- Team stats ---------- */
+const mlbt = Object.assign({ win: "season", group: "over", sort: "rec", dir: "best" }, load("st.mlbTeams", {}));
+const MLB_TEAM_STATS = {
+  over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rdg", "RUN DIFF", "per game", r => r.rdg, v => signed(v, 2), 1],
+    ["pyth", "PYTH W-L", "from runs", r => r.pythW, (v, r) => `${r.pythW}-${r.pythL}`, 1], ["luck", "LUCK", "W − pyth W", r => r.luck, v => signed(v, 0), 0],
+    ["wrcp", "wRC+", "batting", r => r.bat?.wrcp, mf.i, 1], ["fip", "FIP", "pitching", r => r.pit?.fip, mf.d2, -1],
+    ["batwar", "BAT WAR", "position players", r => r.bat?.war, mf.d1, 1], ["pitwar", "PIT WAR", "pitchers", r => r.pit?.war, mf.d1, 1]],
+  bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
+    ["woba", "wOBA", "weighted OBA", r => r.bat?.woba, mf.d3, 1], ["xwoba", "xwOBA", "expected", r => r.bat?.xwoba, mf.d3, 1],
+    ["iso", "ISO", "power", r => r.bat?.iso, mf.d3, 1], ["bbp", "BB%", "walks", r => r.bat?.bbp, mf.pct, 1], ["kp", "K%", "strikeouts", r => r.bat?.kp, mf.pct, -1],
+    ["oswing", "CHASE%", "out of zone", r => r.bat?.oswing, mf.pct, -1], ["brl", "BARREL%", "per BBE", r => r.bat?.brl, mf.pct, 1], ["hh", "HARDHIT%", "95+ mph", r => r.bat?.hh, mf.pct, 1],
+    ["sb", "SB", "steals", r => r.bat?.sb, mf.i, 1], ["bsr", "BsR", "baserunning", r => r.bat?.bsr, mf.s1, 1], ["def", "DEF", "fielding", r => r.bat?.def, mf.s1, 1]],
+  pit: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1], ["xfip", "xFIP", "normal HR/FB", r => r.pit?.xfip, mf.d2, -1],
+    ["siera", "SIERA", "skill-based", r => r.pit?.siera, mf.d2, -1], ["kbb", "K−BB%", "the gap", r => r.pit?.kbb, mf.pct, 1], ["csw", "CSW%", "called + whiffs", r => r.pit?.csw, mf.pct, 1],
+    ["brl", "BARREL%", "allowed", r => r.pit?.brl, mf.pct, -1], ["hh", "HARDHIT%", "allowed", r => r.pit?.hh, mf.pct, -1], ["gb", "GB%", "grounders", r => r.pit?.gb, mf.pct, 1],
+    ["stuff", "STUFF+", "pitch model", r => r.pit?.stuff, mf.i, 1], ["pitchp", "PITCH+", "pitch model", r => r.pit?.pitchp, mf.i, 1], ["war", "WAR", "FanGraphs", r => r.pit?.war, mf.d1, 1]],
+  sp: null, rp: null,
+};
+MLB_TEAM_STATS.sp = [["ip", "IP", "innings", r => r.sp?.ip, mf.ip, 1], ...MLB_TEAM_STATS.pit.map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.sp }), fm, d])];
+MLB_TEAM_STATS.rp = [["ip", "IP", "innings", r => r.rp?.ip, mf.ip, 0], ...MLB_TEAM_STATS.pit.filter(x => x[0] !== "war").map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.rp }), fm, d]),
+  ["sv", "SV", "saves", r => r.rp?.sv, mf.i, 1], ["war", "WAR", "FanGraphs", r => r.rp?.war, mf.d1, 1]];
+const MLB_TEAM_GROUPS = [["over", "Overview"], ["bat", "Batting"], ["pit", "Pitching"], ["sp", "Rotation"], ["rp", "Bullpen"]];
+// Every team's numbers for a window: {abbr: {w, l, ..., bat: {...}, pit, sp, rp}}
+function mlbTeamRows(win) {
+  const T = mlb.teams, S = mlb.season;
+  if (!T || !S) return null;
+  const key = "teams|" + win;
+  if (mlb.rows[key]?.src === T) return mlb.rows[key].list;
+  const W = T.windows[win] || {};
+  const obj = (cols, row) => Object.fromEntries(cols.slice(1).map((k, i) => [k, row[i + 1]]));
+  const list = Object.entries(S.teams).map(([abbr, t]) => {
+    const o = { abbr, ...t };
+    for (const [part, cols] of [["bat", T.bat], ["pit", T.pit], ["sp", T.pit], ["rp", T.pit]]) {
+      const r = (W[part] || []).find(x => x[0] === abbr);
+      o[part] = r ? obj(cols, r) : null;
+    }
+    const gp = (t.w || 0) + (t.l || 0);
+    o.wpct = gp ? t.w / gp : null;
+    o.rdg = gp && t.rs != null ? (t.rs - t.ra) / gp : null;
+    if (gp && t.rs && t.ra) {  // Pythagenpat: exponent from runs per game
+      const x = Math.pow((t.rs + t.ra) / gp, 0.287), p = Math.pow(t.rs, x) / (Math.pow(t.rs, x) + Math.pow(t.ra, x));
+      o.pythW = Math.round(p * gp); o.pythL = gp - o.pythW; o.luck = t.w - o.pythW;
+    }
+    return o;
+  });
+  mlb.rows[key] = { src: T, list };
+  return list;
+}
+function renderMlbTeams() {
+  const box = document.getElementById("mlbt-body");
+  const S = mlbSeason(), T = mlbGet("teams", "data/mlb/teams.json");
+  document.getElementById("season").textContent = S ? `MLB · ${S.season} season` : "MLB";
+  document.getElementById("headline").textContent = "MLB team stats";
+  if (!S || !T) { box.innerHTML = `<div class="gd-msg">${mlb.err.season || mlb.err.teams ? "Couldn't load the MLB data." : "Loading teams…"}</div>`; return; }
+  document.getElementById("updated").textContent = "Every team ranked across MLB (green top 8, red bottom 8); tap a team for its page.";
+  if (mlbt.group === "over" && mlbt.win !== "season") mlbt.win = "season";
+  const stats = MLB_TEAM_STATS[mlbt.group] || MLB_TEAM_STATS.over;
+  if (!stats.some(x => x[0] === mlbt.sort)) { mlbt.sort = stats.find(x => x[5])?.[0] || stats[0][0]; mlbt.dir = "best"; }
+  const list = mlbTeamRows(mlbt.win) || [];
+  // ranks
+  for (const [k, , , f, , d] of stats) {
+    const vals = list.map(r => f(r)).filter(v => v != null);
+    for (const r of list) { const v = f(r); r[k + "Rk"] = v == null || !d ? null : 1 + vals.filter(o => d > 0 ? o > v : o < v).length; }
+  }
+  const st = stats.find(x => x[0] === mlbt.sort), sign = mlbt.dir === "best" ? 1 : -1, d = st[5] || 1;
+  const rows = [...list].sort((a, b) => ((st[3](a) == null) - (st[3](b) == null)) || sign * d * ((st[3](b) ?? 0) - (st[3](a) ?? 0)));
+  const arrow = k => mlbt.sort === k ? (mlbt.dir === "best" ? "▲" : "▼") : "";
+  const head = `<th><span class="th-plain">Team</span></th>` + stats.map(([k, l, h]) => `<th class="${mlbt.sort === k ? "on" : ""}"><button type="button" data-mlbtsort="${k}">${l} <span class="arrow">${arrow(k)}</span></button><small>${h}</small></th>`).join("");
+  const body = rows.map((r, i) => `<tr data-mlbteam="${esc(r.abbr)}"><td><div class="tteam"><span class="pos">${i + 1}</span>${mlbLogo(r.abbr, 26)}<div class="tn"><b><span class="full">${esc(r.short)}</span><span class="short">${esc(r.abbr)}</span></b><span>${r.w ?? 0}-${r.l ?? 0} · ${esc(r.lg + " " + r.div)}</span></div></div></td>${
+    stats.map(([k, , , f, fm, dd]) => { const v = f(r), rk = r[k + "Rk"]; const cls = rk == null ? "" : rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : "";
+      return `<td class="${mlbt.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v, r)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`).join("");
+  const notes = {
+    over: "Record and runs are the full season to date. Pythagorean W-L is the record a team's runs scored and allowed usually produce (Pythagenpat); luck is wins above it, mostly one-run games and bullpen timing. Batting WAR includes baserunning and fielding.",
+    bat: "Team batting from FanGraphs: wRC+ is park- and league-adjusted (100 = average); BsR and DEF are runs above average.",
+    pit: "All pitchers. FIP, xFIP and SIERA strip out defense and sequencing; Stuff+ and Pitching+ are FanGraphs' pitch models (100 = average).",
+    sp: "Starting pitchers only.", rp: "Relievers only. Bullpens throw few innings, so their numbers swing more than a rotation's.",
+  };
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbt.group === "over" ? "" : mlbSeg("mlbtwin", MLB_WINDOWS, mlbt.win, "Games counted")}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
+    <div class="table-box"><table class="ptable cfbt mlbt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="pp-note">${esc(notes[mlbt.group])} ${mlbt.group === "over" ? "" : `Stats cover ${esc(mlbWinText(mlbt.win))}.`}</p>`;
+  updateFit();
+}
+document.getElementById("view-mlbteams").addEventListener("click", e => {
+  const w = e.target.closest("button[data-mlbtwin]");
+  if (w) { mlbt.win = w.dataset.mlbtwin; save("st.mlbTeams", mlbt); render(); return; }
+  const so = e.target.closest("button[data-mlbtsort]");
+  if (so) { const k = so.dataset.mlbtsort; mlbt.dir = k === mlbt.sort && mlbt.dir === "best" ? "worst" : "best"; mlbt.sort = k; save("st.mlbTeams", mlbt); render(); return; }
+  const tr = e.target.closest("tr[data-mlbteam]");
+  if (tr) openMlbTeam(tr.dataset.mlbteam);
+});
+document.getElementById("view-mlbteams").addEventListener("change", e => {
+  if (e.target.id !== "mlbt-group") return;
+  mlbt.group = e.target.value; save("st.mlbTeams", mlbt); render();
+});
+
+/* ---------- Standings (ESPN) ---------- */
+const mlbst = { data: null, loading: false, err: false, at: 0, view: load("st.mlbStView", "div") };
+function loadMlbStandings() {
+  if (mlbst.loading || (mlbst.data && Date.now() - mlbst.at < 10 * 60 * 1000)) return;
+  mlbst.loading = true;
+  fetch("https://site.api.espn.com/apis/v2/sports/baseball/mlb/standings?level=3", { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => {
+      const groups = [];
+      for (const lg of j.children || []) for (const dv of lg.children || []) {
+        const rows = (dv.standings?.entries || []).map(e => {
+          const by = {};
+          for (const s of e.stats || []) if (!(s.type in by)) by[s.type] = s;
+          const n = k => { const x = parseFloat(by[k]?.value ?? by[k]?.displayValue); return Number.isFinite(x) ? x : null; };
+          const v = k => by[k]?.displayValue ?? "";
+          const abbr = { CWS: "CHW", WAS: "WSH", OAK: "ATH", AZ: "ARI" }[e.team.abbreviation] || e.team.abbreviation;
+          return { abbr, id: String(e.team.id), name: e.team.shortDisplayName || e.team.name, logo: e.team.logos?.[0]?.href || "",
+            w: n("wins") || 0, l: n("losses") || 0, seed: n("playoffseed"), rs: n("pointsfor"), ra: n("pointsagainst"),
+            l10: v("lasttengames"), strk: v("streak"), home: v("home"), road: v("road"), div: v("intradivision"), clinch: v("clincher") };
+        });
+        rows.sort((a, b) => b.w / Math.max(1, b.w + b.l) - a.w / Math.max(1, a.w + a.l) || b.w - a.w);
+        const lead = rows[0];
+        for (const r of rows) r.gb = lead ? ((lead.w - r.w) + (r.l - lead.l)) / 2 : 0;
+        groups.push({ lg: (lg.abbreviation || lg.name || "").replace("American League", "AL").replace("National League", "NL"), name: (dv.name || "").replace("American League", "AL").replace("National League", "NL"), rows });
+      }
+      mlbst.data = groups; mlbst.at = Date.now(); mlbst.err = false;
+    })
+    .catch(() => { mlbst.err = true; })
+    .finally(() => { mlbst.loading = false; if (state.view === "mlbstandings") render(); });
+}
+const mlbPyth = r => {
+  const gp = r.w + r.l;
+  if (!gp || !r.rs || !r.ra) return null;
+  const x = Math.pow((r.rs + r.ra) / gp, 0.287), p = Math.pow(r.rs, x) / (Math.pow(r.rs, x) + Math.pow(r.ra, x));
+  const w = Math.round(p * gp);
+  return `${w}-${gp - w}`;
+};
+function renderMlbStandings() {
+  const box = document.getElementById("mlbst-body");
+  document.getElementById("season").textContent = "MLB";
+  document.getElementById("headline").textContent = "MLB standings";
+  document.getElementById("updated").textContent = "Straight from ESPN; refreshed whenever you open this page.";
+  loadMlbStandings();
+  const ctl = `<div class="st-controls">${mlbSeg("mlbstview", [["div", "Divisions"], ["wc", "Wild card"]], mlbst.view, "Standings view")}</div>`;
+  if (!mlbst.data) { box.innerHTML = ctl + `<div class="empty">${mlbst.err ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
+  const gbTxt = g => g === 0 ? "—" : (g < 0 ? "+" : "") + (Math.abs(g) % 1 ? Math.abs(g).toFixed(1) : String(Math.abs(g)));
+  const team = r => `<td class="tl"><span class="st-team" data-mlbteam="${esc(r.abbr)}">${stLogo(r.logo, r.id)}<span class="st-nm">${esc(r.name)}</span>${r.clinch && /[xyzw*]/.test(r.clinch) ? ` <small class="dim">${esc(r.clinch)}</small>` : ""}</span></td>`;
+  const cols = (r, gb) => `<td>${r.w}</td><td>${r.l}</td><td class="dk">${(r.w / Math.max(1, r.w + r.l)).toFixed(3).replace(/^0/, "")}</td><td>${gbTxt(gb)}</td><td class="dk">${esc(r.l10)}</td><td class="dk">${esc(r.strk)}</td><td class="dk">${esc(r.home)}</td><td class="dk">${esc(r.road)}</td><td class="dk">${r.rs ?? "—"}</td><td class="dk">${r.ra ?? "—"}</td><td>${r.rs != null ? signed(r.rs - r.ra, 0) : "—"}</td><td class="dk">${mlbPyth(r) || "—"}</td>`;
+  const headRow = first => `<thead><tr><th class="tl">${first}</th><th>W</th><th>L</th><th class="dk">PCT</th><th>${mlbst.view === "wc" ? "WCGB" : "GB"}</th><th class="dk">L10</th><th class="dk">STRK</th><th class="dk">HOME</th><th class="dk">ROAD</th><th class="dk">RS</th><th class="dk">RA</th><th>DIFF</th><th class="dk">X-W/L</th></tr></thead>`;
+  let body = "";
+  if (mlbst.view === "wc") {
+    for (const lg of ["AL", "NL"]) {
+      const divs = mlbst.data.filter(g => g.lg === lg || g.name.startsWith(lg));
+      const leaders = divs.map(g => g.rows[0]).filter(Boolean).sort((a, b) => b.w / (b.w + b.l) - a.w / (a.w + a.l));
+      const rest = divs.flatMap(g => g.rows.slice(1)).sort((a, b) => b.w / Math.max(1, b.w + b.l) - a.w / Math.max(1, a.w + a.l) || b.w - a.w);
+      const third = rest[2];
+      const wcgb = r => !third ? 0 : ((third.w - r.w) + (r.l - third.l)) / 2;
+      body += `<h2 class="st-h">${lg === "AL" ? "American League" : "National League"}</h2><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Division leaders")}<tbody>${
+        leaders.map(r => `<tr>${team(r)}${cols(r, 0)}</tr>`).join("")}</tbody></table></div>
+        <div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Wild card")}<tbody>${
+        rest.map((r, i) => `<tr class="${i === 2 ? "st-cut" : ""}">${team(r)}${cols(r, wcgb(r))}</tr>`).join("")}</tbody></table></div>`;
+    }
+    body += `<p class="pp-note">Six teams per league make the playoffs: the three division winners and the three best other records (the line marks the cutoff). WCGB is games behind the last wild-card spot; for the teams holding one, + is how far ahead of that spot they are. X-W/L is the Pythagorean record from runs scored and allowed. Ties are broken by MLB's head-to-head rules, which this list doesn't apply.</p>`;
+  } else {
+    body = mlbst.data.map(g => `<h2 class="st-h">${esc(g.name)}</h2><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Team")}<tbody>${
+      g.rows.map(r => `<tr>${team(r)}${cols(r, r.gb)}</tr>`).join("")}</tbody></table></div>`).join("") +
+      `<p class="pp-note">RS and RA are runs scored and allowed; X-W/L is the Pythagorean record those runs usually produce (Pythagenpat). Letters after a name: x clinched the division, y a wild card, z the best record in the league, w (or *) a playoff spot.</p>`;
+  }
+  box.innerHTML = ctl + body;
+}
+document.getElementById("view-mlbstandings").addEventListener("click", e => {
+  const b = e.target.closest("button[data-mlbstview]");
+  if (b) { mlbst.view = b.dataset.mlbstview; save("st.mlbStView", mlbst.view); render(); return; }
+  const t = e.target.closest("[data-mlbteam]");
+  if (t) openMlbTeam(t.dataset.mlbteam);
+});
+
+/* ---------- Live scores (MLB Stats API) ---------- */
+const mlbLive = { day: null, cache: {}, timer: null };
+const mlbDayAdd = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+function loadMlbDay(day, force) {
+  const c = mlbLive.cache[day];
+  if (c?.loading || (c?.games && !force)) return;
+  mlbLive.cache[day] = { ...(c || {}), loading: true };
+  fetch(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=${day}&hydrate=linescore,probablePitcher,decisions,team`, { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { mlbLive.cache[day] = { games: (j.dates?.[0]?.games || []).filter(g => !["S", "E"].includes(g.gameType)), at: Date.now() }; })
+    .catch(() => { mlbLive.cache[day] = { ...(mlbLive.cache[day] || {}), loading: false, error: true }; })
+    .finally(() => { if (state.view === "mlblive") renderMlbLive(); });
+}
+const mlbAbbr = team => mlbByMlbId()[team?.id] || team?.abbreviation || "";
+const mlbGameState = g => g.status?.abstractGameState === "Live" ? "in" : g.status?.abstractGameState === "Final" ? "post" : "pre";
+function mlbBases(ls) {
+  const o = ls?.offense || {};
+  const on = b => o[b] ? " on" : "";
+  return `<svg class="mlb-bases" viewBox="0 0 40 30" width="40" height="30" aria-label="Runners: ${["first", "second", "third"].filter(b => o[b]).join(", ") || "none"}"><rect class="b${on("second")}" x="15" y="2" width="10" height="10" transform="rotate(45 20 7)"/><rect class="b${on("third")}" x="4" y="13" width="10" height="10" transform="rotate(45 9 18)"/><rect class="b${on("first")}" x="26" y="13" width="10" height="10" transform="rotate(45 31 18)"/></svg>`;
+}
+function renderMlbLive() {
+  if (!mlb.season) mlbSeason();
+  const S = mlb.season;
+  const today = easternToday();
+  if (!mlbLive.day) mlbLive.day = today;
+  const day = mlbLive.day;
+  document.getElementById("season").textContent = S ? `MLB · ${S.season} season` : "MLB";
+  document.getElementById("headline").textContent = "MLB scores";
+  document.getElementById("updated").textContent = "Scores, probable pitchers and box scores from MLB's Stats API; Statcast from Baseball Savant. Live games refresh every 30 seconds.";
+  loadMlbDay(day);
+  const c = mlbLive.cache[day] || {};
+  const lbl = dayLabel(day);
+  document.getElementById("mlb-day").innerHTML = `<button type="button" data-mlbday="-1" aria-label="Previous day">‹</button><label class="mlb-date"><span>${esc(day === today ? "Today" : lbl.sub ? `${lbl.main} · ${lbl.sub}` : lbl.main)}</span><input type="date" id="mlb-date" value="${day}" aria-label="Pick a day"></label><button type="button" data-mlbday="1" aria-label="Next day">›</button>${day !== today ? `<button type="button" data-mlbday="today">Today</button>` : ""}`;
+  document.getElementById("mlblive-updated").textContent = c.at ? `Updated ${new Date(c.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "";
+  const cards = document.getElementById("mlblive-cards");
+  clearTimeout(mlbLive.timer);
+  if (!c.games) { cards.innerHTML = `<div class="gd-msg">${c.error ? "Couldn't reach MLB's Stats API. Try again in a moment." : "Loading games…"}</div>`; return; }
+  if (!c.games.length) {
+    const off = S && S.over && day > S.end;
+    cards.innerHTML = `<div class="gd-msg">No games ${day === today ? "today" : "this day"}.${off ? ` The ${S.season} regular season ended ${new Date(S.end + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}. <button type="button" class="linkish" data-mlbgoto="${S.last}">See its last day</button>` : ""}</div>`;
+    return;
+  }
+  const order = { in: 0, pre: 1, post: 2 };
+  const games = [...c.games].sort((a, b) => order[mlbGameState(a)] - order[mlbGameState(b)] || a.gameDate.localeCompare(b.gameDate));
+  cards.innerHTML = games.map(g => {
+    const st = mlbGameState(g), ls = g.linescore || {};
+    const side = k => { const t = g.teams[k]; return { abbr: mlbAbbr(t.team), name: t.team.teamName || t.team.name, rec: t.leagueRecord ? `${t.leagueRecord.wins}-${t.leagueRecord.losses}` : "", r: ls.teams?.[k]?.runs ?? t.score, h: ls.teams?.[k]?.hits, e: ls.teams?.[k]?.errors, pp: t.probablePitcher }; };
+    const a = side("away"), h = side("home");
+    const stateTxt = st === "in" ? `${ls.inningState || ""} ${ls.currentInningOrdinal || ""}`.trim()
+      : st === "pre" ? (g.status.detailedState === "Postponed" ? "Postponed" : new Date(g.gameDate).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))
+      : g.status.detailedState === "Final" && ls.currentInning && ls.currentInning !== (ls.scheduledInnings || 9) ? `Final/${ls.currentInning}` : g.status.detailedState || "Final";
+    const started = st !== "pre";
+    const row = (t, other) => `<tr class="${started && t.r < other.r ? "trailing" : ""}"><td><div class="score-team">${mlbLogo(t.abbr, 28)}<div><div class="abbr">${esc(t.abbr)}</div><div class="rec">${esc(t.rec)}</div></div></div></td>${started ? `<td>${t.h ?? ""}</td><td>${t.e ?? ""}</td><td class="total">${t.r ?? ""}</td>` : `<td class="mlb-pp">${t.pp ? `<button type="button" class="linkish" data-mlbplayer="${t.pp.id}">${esc(t.pp.fullName)}</button>` : "TBD"}</td>`}</tr>`;
+    const head = started ? `<thead><tr><th></th><th>H</th><th>E</th><th>R</th></tr></thead>` : `<thead><tr><th></th><th class="tl">Probable</th></tr></thead>`;
+    let foot = "";
+    if (st === "in") {
+      const o = ls.offense || {}, dfn = ls.defense || {};
+      foot = `<div class="mlb-sit">${mlbBases(ls)}<span class="mlb-count">${ls.balls ?? 0}-${ls.strikes ?? 0}, ${ls.outs ?? 0} out${ls.outs === 1 ? "" : "s"}</span><span class="dim">${o.batter ? `AB: ${esc(o.batter.fullName)}` : ""}${dfn.pitcher ? ` · P: ${esc(dfn.pitcher.fullName)}` : ""}</span></div>`;
+    } else if (st === "post" && g.decisions) {
+      const dn = g.decisions;
+      foot = `<div class="mlb-dec">${[["W", dn.winner], ["L", dn.loser], ["S", dn.save]].filter(x => x[1]).map(([k, p]) => `<span><b>${k}</b> ${esc(p.fullName)}</span>`).join("")}</div>`;
+    }
+    return `<article class="card live-card mlb-card${st === "in" ? " is-live" : ""}" data-mlbgame="${g.gamePk}" tabindex="0" role="button">
+      <div class="card-time">${st === "in" ? `<span class="state" style="color:var(--live)"><span class="dot" aria-hidden="true"></span>${esc(stateTxt)}</span>` : `<span class="state">${esc(stateTxt)}</span>`}${g.seriesDescription && g.gameType !== "R" ? `<span class="dim">${esc(g.seriesDescription)}</span>` : ""}</div>
+      <table class="score-table">${head}<tbody>${row(a, h)}${row(h, a)}</tbody></table>${foot}
+      <div class="open-hint">${started ? "Box score, Statcast & pitches" : "Preview"} ›</div></article>`;
+  }).join("");
+  if (games.some(g => mlbGameState(g) === "in")) mlbLive.timer = setTimeout(() => { if (state.view === "mlblive" && !document.hidden) loadMlbDay(mlbLive.day, true); else renderMlbLive(); }, 30000);
+}
+document.getElementById("view-mlblive").addEventListener("click", e => {
+  const d = e.target.closest("button[data-mlbday]");
+  if (d) { mlbLive.day = d.dataset.mlbday === "today" ? easternToday() : mlbDayAdd(mlbLive.day || easternToday(), Number(d.dataset.mlbday)); renderMlbLive(); return; }
+  const go = e.target.closest("button[data-mlbgoto]");
+  if (go) { mlbLive.day = go.dataset.mlbgoto; renderMlbLive(); return; }
+  const p = e.target.closest("button[data-mlbplayer]");
+  if (p) { openMlbPlayer(p.dataset.mlbplayer); return; }
+  if (e.target.id === "mlblive-refresh") { loadMlbDay(mlbLive.day, true); return; }
+  const card = e.target.closest("[data-mlbgame]");
+  if (card && !e.target.closest("input,label")) openMlbGame(card.dataset.mlbgame);
+});
+document.getElementById("view-mlblive").addEventListener("keydown", e => {
+  const card = e.target.closest("[data-mlbgame]");
+  if (card && (e.key === "Enter" || e.key === " ") && e.target === card) { e.preventDefault(); openMlbGame(card.dataset.mlbgame); }
+});
+document.getElementById("view-mlblive").addEventListener("change", e => {
+  if (e.target.id === "mlb-date" && e.target.value) { mlbLive.day = e.target.value; renderMlbLive(); }
+});
+
+/* ---------- Game popup: box score, Statcast batted balls, pitch mix ---------- */
+const mg = { pk: null, tab: "box", box: null, feed: null, gf: null, timer: null, err: false };
+const mlbDlg = document.getElementById("mlb-dialog");
+function openMlbGame(pk, tab) {
+  if (mg.pk !== String(pk)) { mg.box = null; mg.feed = null; mg.gf = null; mg.err = false; }
+  mg.pk = String(pk); mg.tab = tab || mg.tab || "box";
+  if (!mlbDlg.open) mlbDlg.showModal();
+  loadMlbGame();
+  renderMlbGame();
+}
+function loadMlbGame(quiet) {
+  const pk = mg.pk;
+  const get = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  Promise.all([get(`https://statsapi.mlb.com/api/v1/game/${pk}/boxscore`), get(`https://statsapi.mlb.com/api/v1/game/${pk}/linescore`),
+    get(`https://baseballsavant.mlb.com/gf?game_pk=${pk}`).catch(() => null), get(`https://statsapi.mlb.com/api/v1/schedule?gamePk=${pk}&hydrate=team`).catch(() => null)])
+    .then(([box, ls, gf, sch]) => { if (mg.pk !== pk) return; mg.box = box; mg.feed = ls; mg.gf = gf; mg.sched = sch?.dates?.[0]?.games?.[0] || mg.sched; mg.err = false; })
+    .catch(() => { if (mg.pk === pk && !quiet) mg.err = true; })
+    .finally(() => {
+      if (mg.pk !== pk) return;
+      renderMlbGame();
+      clearTimeout(mg.timer);
+      if (mlbDlg.open && mg.sched?.status?.abstractGameState === "Live") mg.timer = setTimeout(() => { if (mlbDlg.open && mg.pk === pk && !document.hidden) loadMlbGame(true); }, 30000);
+    });
+}
+function closeMlbGame() { clearTimeout(mg.timer); mg.pk = null; if (mlbDlg.open) mlbDlg.close(); }
+function renderMlbGame() {
+  const title = document.getElementById("mg-title"), body = document.getElementById("mg-body");
+  document.querySelectorAll("#mg-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mgtab === mg.tab)));
+  if (!mg.box) { title.textContent = "Game"; body.innerHTML = `<div class="gd-msg">${mg.err ? "Couldn't load this game from MLB. Close this and try again in a moment." : "Loading…"}</div>`; return; }
+  const B = mg.box, L = mg.feed || {};
+  const ab = k => mlbAbbr(B.teams[k].team) || B.teams[k].team.abbreviation;
+  const sch = mg.sched;
+  const st = sch ? mlbGameState(sch) : "post";
+  const status = st === "in" ? `${L.inningState || ""} ${L.currentInningOrdinal || ""}`.trim() : sch?.status?.detailedState || "";
+  title.innerHTML = `<span class="mg-tt">${mlbLogo(ab("away"), 22)} ${esc(ab("away"))} ${L.teams?.away?.runs ?? ""} <span class="dim">@</span> ${mlbLogo(ab("home"), 22)} ${esc(ab("home"))} ${L.teams?.home?.runs ?? ""}</span><small class="dim">${esc(status)}${sch ? " · " + new Date(sch.gameDate).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""}</small>`;
+  let html = "";
+  if (mg.tab === "box") html = mlbBoxHtml(B, L, ab);
+  else if (mg.tab === "statcast") html = mlbStatcastHtml(ab);
+  else html = mlbPitchesHtml(ab);
+  body.innerHTML = html;
+}
+const mlbPlayerBtn = (id, name) => `<button type="button" class="linkish" data-mlbplayer="${esc(id)}">${esc(name)}</button>`;
+function mlbBoxHtml(B, L, ab) {
+  const inn = L.innings || [];
+  const n = Math.max(9, inn.length);
+  const lineRow = k => `<tr><td><b>${esc(ab(k))}</b></td>${Array.from({ length: n }, (_, i) => `<td>${inn[i]?.[k]?.runs ?? (inn[i] ? "" : "")}</td>`).join("")}<td class="pts">${L.teams?.[k]?.runs ?? ""}</td><td>${L.teams?.[k]?.hits ?? ""}</td><td>${L.teams?.[k]?.errors ?? ""}</td></tr>`;
+  let html = `<div class="qblog-wrap"><table class="box mlb-line"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join("")}<th>R</th><th>H</th><th>E</th></tr></thead><tbody>${lineRow("away")}${lineRow("home")}</tbody></table></div>`;
+  for (const k of ["away", "home"]) {
+    const T = B.teams[k], P = T.players;
+    const bat = T.batters.map(id => P["ID" + id]).filter(p => p && p.battingOrder);
+    const pit = T.pitchers.map(id => P["ID" + id]).filter(Boolean);
+    const bt = T.teamStats?.batting || {};
+    html += `<h3 class="mg-h">${mlbLogo(ab(k), 20)} ${esc(B.teams[k].team.name)}</h3>
+      <div class="qblog-wrap"><table class="box mlb-bat"><thead><tr><th>Batter</th><th>AB</th><th>R</th><th>H</th><th>RBI</th><th>BB</th><th>K</th><th>LOB</th><th>AVG</th><th>OPS</th></tr></thead><tbody>${
+      bat.map(p => { const s = p.stats?.batting || {}, ss = p.seasonStats?.batting || {}; const sub = Number(p.battingOrder) % 100 !== 0;
+        return `<tr><td class="${sub ? "mlb-sub" : ""}">${mlbPlayerBtn(p.person.id, p.person.boxscoreName || p.person.fullName)} <small class="dim">${esc(p.position?.abbreviation || "")}</small></td><td>${s.atBats ?? 0}</td><td>${s.runs ?? 0}</td><td>${s.hits ?? 0}</td><td>${s.rbi ?? 0}</td><td>${s.baseOnBalls ?? 0}</td><td>${s.strikeOuts ?? 0}</td><td class="dim">${s.leftOnBase ?? 0}</td><td class="dim">${esc(ss.avg || "")}</td><td class="dim">${esc(ss.ops || "")}</td></tr>`; }).join("")}
+      <tr class="totals"><td>Totals</td><td>${bt.atBats ?? ""}</td><td>${bt.runs ?? ""}</td><td>${bt.hits ?? ""}</td><td>${bt.rbi ?? ""}</td><td>${bt.baseOnBalls ?? ""}</td><td>${bt.strikeOuts ?? ""}</td><td>${bt.leftOnBase ?? ""}</td><td></td><td></td></tr></tbody></table></div>
+      <div class="qblog-wrap"><table class="box mlb-bat"><thead><tr><th>Pitcher</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>K</th><th>HR</th><th>PC-ST</th><th>ERA</th></tr></thead><tbody>${
+      pit.map(p => { const s = p.stats?.pitching || {}, ss = p.seasonStats?.pitching || {}; const note = s.note ? ` <small class="dim">${esc(s.note)}</small>` : "";
+        return `<tr><td>${mlbPlayerBtn(p.person.id, p.person.boxscoreName || p.person.fullName)}${note}</td><td>${esc(s.inningsPitched ?? "")}</td><td>${s.hits ?? 0}</td><td>${s.runs ?? 0}</td><td>${s.earnedRuns ?? 0}</td><td>${s.baseOnBalls ?? 0}</td><td>${s.strikeOuts ?? 0}</td><td>${s.homeRuns ?? 0}</td><td class="dim">${s.numberOfPitches ?? s.pitchesThrown ?? ""}-${s.strikes ?? ""}</td><td class="dim">${esc(ss.era || "")}</td></tr>`; }).join("")}</tbody></table></div>`;
+  }
+  return html;
+}
+// Savant's game feed: every pitch, with Statcast numbers on the batted balls
+const mlbGfPitches = () => { const g = mg.gf; if (!g) return []; return [...Object.values(g.home_pitchers || {}), ...Object.values(g.away_pitchers || {})].flat(); };
+function mlbStatcastHtml(ab) {
+  const g = mg.gf;
+  const bbe = (g?.exit_velocity || []).filter(x => x.hit_speed != null && x.hit_speed !== "");
+  if (!bbe.length) return `<div class="gd-msg">${g ? "No Statcast batted-ball data for this game yet." : "Baseball Savant didn't answer; try again in a moment."}</div>`;
+  const teams = [...new Set(bbe.map(x => x.team_batting))];
+  const sum = teams.map(t => {
+    const list = bbe.filter(x => x.team_batting === t), ev = list.map(x => +x.hit_speed);
+    const xba = list.reduce((a, x) => a + (parseFloat(x.xba) || 0), 0), hits = list.filter(x => /^(single|double|triple|home run)$/i.test(x.result || x.events || "")).length;
+    return `<tr><td><b>${esc(t)}</b></td><td>${list.length}</td><td>${(ev.reduce((a, b) => a + b, 0) / ev.length).toFixed(1)}</td><td>${Math.max(...ev).toFixed(1)}</td><td>${ev.filter(v => v >= 95).length}</td><td>${list.filter(x => +x.is_barrel === 1).length}</td><td>${hits}</td><td>${xba.toFixed(1)}</td></tr>`;
+  }).join("");
+  const rows = [...bbe].sort((a, b) => +b.hit_speed - +a.hit_speed).map(x => `<tr class="${+x.is_barrel === 1 ? "mlb-brl" : ""}"><td>${mlbPlayerBtn(x.batter, x.batter_name)} <small class="dim">${esc(x.team_batting)}</small></td><td>${esc(x.result || x.events || "")}</td><td><b>${(+x.hit_speed).toFixed(1)}</b></td><td>${x.hit_angle == null || x.hit_angle === "" ? "—" : esc(x.hit_angle) + "°"}</td><td>${esc(x.hit_distance || "")}</td><td>${esc(x.xba || "")}</td><td class="dim">${x.batSpeed ? (+x.batSpeed).toFixed(1) : ""}</td><td class="dim">${esc(x.inning)}${x.half_inning === "top" ? "▲" : "▼"}</td><td class="dim">${esc(x.pitch_name || "")} ${x.start_speed ? (+x.start_speed).toFixed(1) : ""}</td></tr>`).join("");
+  return `<div class="qblog-wrap"><table class="box"><thead><tr><th>Team</th><th>BBE</th><th>AVG EV</th><th>MAX EV</th><th>95+</th><th>BRL</th><th>H</th><th>xH</th></tr></thead><tbody>${sum}</tbody></table></div>
+    <p class="pp-note">xH (expected hits) adds up each batted ball's xBA: more hits than xH means the balls found holes; fewer, that hard contact went at fielders. Barrels are highlighted.</p>
+    <div class="qblog-wrap"><table class="box mlb-ev"><thead><tr><th>Batter</th><th>Result</th><th>EV</th><th>LA</th><th>DIST</th><th>xBA</th><th>BAT SPD</th><th>INN</th><th>Pitch</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function mlbPitchesHtml(ab) {
+  const g = mg.gf;
+  if (!g) return `<div class="gd-msg">Baseball Savant didn't answer; try again in a moment.</div>`;
+  let html = "";
+  for (const [side, key] of [["away", "away_pitchers"], ["home", "home_pitchers"]]) {
+    for (const [pid, list] of Object.entries(g[key] || {}).sort((a, b) => (a[1][0]?.game_total_pitches ?? 0) - (b[1][0]?.game_total_pitches ?? 0))) {
+      if (!list.length) continue;
+      const byType = {};
+      for (const p of list) (byType[p.pitch_name || p.pitch_type || "Unknown"] ||= []).push(p);
+      const swing = p => /swing|foul|hit_into_play|in play/i.test(p.pitch_call || p.description || "") && !/bunt/i.test(p.description || "");
+      const whiff = p => p.is_strike_swinging === true || /swinging_strike|swinging strike/i.test(p.pitch_call || p.description || "");
+      const called = p => /called_strike|called strike/i.test(p.pitch_call || p.description || "");
+      const avg = (arr, k) => { const v = arr.map(x => parseFloat(x[k])).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+      const rows = Object.entries(byType).sort((a, b) => b[1].length - a[1].length).map(([name, ps]) => {
+        const v = ps.map(x => +x.start_speed).filter(Number.isFinite), sw = ps.filter(swing), wh = ps.filter(whiff);
+        const ivb = avg(ps, "inducedBreakZ"), hb = avg(ps, "breakX"), spin = avg(ps, "spin_rate");
+        return `<tr><td>${esc(name)}</td><td>${ps.length}</td><td class="dim">${(ps.length / list.length * 100).toFixed(0)}%</td><td>${v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : ""}</td><td class="dim">${v.length ? Math.max(...v).toFixed(1) : ""}</td><td class="dim">${spin == null ? "" : Math.round(spin)}</td><td class="dim">${ivb == null ? "" : ivb.toFixed(1)}</td><td class="dim">${hb == null ? "" : hb.toFixed(1)}</td><td>${wh.length}</td><td>${sw.length ? Math.round(wh.length / sw.length * 100) + "%" : "—"}</td><td>${Math.round((ps.filter(called).length + wh.length) / ps.length * 100)}%</td></tr>`;
+      }).join("");
+      const sw = list.filter(swing), wh = list.filter(whiff);
+      html += `<h3 class="mg-h">${mlbShot(pid, list[0].pitcher_name, 24)} ${mlbPlayerBtn(pid, list[0].pitcher_name)} <small class="dim">${esc(ab(side))} · ${list.length} pitches · ${wh.length} whiffs · CSW ${Math.round((list.filter(called).length + wh.length) / list.length * 100)}%</small></h3>
+        <div class="qblog-wrap"><table class="box mlb-pitch"><thead><tr><th>Pitch</th><th>#</th><th>%</th><th>VELO</th><th>MAX</th><th>SPIN</th><th>IVB</th><th>HB</th><th>WHIFF</th><th>WHIFF%</th><th>CSW%</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+  }
+  return (html || `<div class="gd-msg">No pitch data for this game yet.</div>`) + `<p class="pp-note">From Baseball Savant's game feed. IVB is induced vertical break and HB horizontal break in inches (Savant's sign: from the catcher's view, toward first base is positive); Whiff % is misses per swing and CSW % called strikes plus whiffs per pitch.</p>`;
+}
+document.getElementById("mg-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-mgtab]");
+  if (b) { mg.tab = b.dataset.mgtab; renderMlbGame(); }
+});
+document.getElementById("mg-close").addEventListener("click", closeMlbGame);
+mlbDlg.addEventListener("click", e => {
+  if (e.target === mlbDlg) { closeMlbGame(); return; }
+  const p = e.target.closest("button[data-mlbplayer]");
+  if (p) { mlbBackGame = { pk: mg.pk, tab: mg.tab }; const id = p.dataset.mlbplayer; closeMlbGame(); openMlbPlayer(id); }
+});
+mlbDlg.addEventListener("close", () => { clearTimeout(mg.timer); });
+mlbDlg.addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".shot")) { e.target.parentNode.classList.add("noimg"); e.target.remove(); } }, true);
+let mlbBackGame = null;
+
+/* ---------- Player pages ---------- */
+const mp = { win: "season" };
+function openMlbPlayer(id) {
+  state.mlbFrom = state.view !== "mlbplayer" ? state.view : state.mlbFrom;
+  state.mlbId = String(id);
+  setView("mlbplayer");
+}
+function openMlbTeam(abbr) {
+  state.mlbTeamFrom = state.view !== "mlbteam" ? state.view : state.mlbTeamFrom;
+  state.mlbTeamAbbr = abbr;
+  setView("mlbteam");
+}
+document.getElementById("mp-back").addEventListener("click", () => {
+  const back = isMlbView(state.mlbFrom) && state.mlbFrom !== "mlbplayer" ? state.mlbFrom : "mlbhitters";
+  setView(back);
+  if (back === "mlblive" && mlbBackGame) { const g = mlbBackGame; mlbBackGame = null; openMlbGame(g.pk, g.tab); }
+});
+document.getElementById("mt-back").addEventListener("click", () => setView(isMlbView(state.mlbTeamFrom) && state.mlbTeamFrom !== "mlbteam" ? state.mlbTeamFrom : "mlbteams"));
+function mlbPerson(id) {
+  const c = mlb.people[id];
+  if (c) return c.data || null;
+  mlb.people[id] = { loading: true };
+  fetch(`https://statsapi.mlb.com/api/v1/people/${id}?hydrate=currentTeam,draft`, { cache: "no-cache" }).then(r => r.json())
+    .then(j => { mlb.people[id] = { data: j.people?.[0] || {} }; }).catch(() => { mlb.people[id] = { data: {} }; })
+    .finally(() => { if (state.view === "mlbplayer" && state.mlbId === id) render(); });
+  return null;
+}
+function mlbGameLog(id, group, season) {
+  const key = `${id}|${group}|${season}`;
+  const c = mlb.logs[key];
+  if (c) return c.data || null;
+  mlb.logs[key] = { loading: true };
+  fetch(`https://statsapi.mlb.com/api/v1/people/${id}/stats?stats=gameLog&group=${group}&season=${season}&gameType=R`, { cache: "no-cache" }).then(r => r.json())
+    .then(j => { mlb.logs[key] = { data: j.stats?.[0]?.splits || [] }; }).catch(() => { mlb.logs[key] = { data: [] }; })
+    .finally(() => { if (state.view === "mlbplayer" && state.mlbId === id) render(); });
+  return null;
+}
+function mlbCareer(id) {
+  const shard = Number(id) % 20;
+  const c = mlb.careers[shard];
+  if (c?.data) return c.data;
+  if (!c) {
+    mlb.careers[shard] = { loading: true };
+    fetch(`data/mlb/careers/${shard}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
+      .then(d => { mlb.careers[shard] = { data: d || { cols: {}, players: {} } }; })
+      .finally(() => { if (state.view === "mlbplayer") render(); });
+  }
+  return null;
+}
+// Baseball Savant's percentile colors: deep blue (poor) through gray to deep red (great)
+function savantColor(p) {
+  const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+  const blue = [50, 94, 168], gray = [176, 180, 188], red = [212, 41, 52];
+  const [a, b, t] = p < 50 ? [blue, gray, p / 50] : [gray, red, (p - 50) / 50];
+  return `rgb(${lerp(a[0], b[0], t)},${lerp(a[1], b[1], t)},${lerp(a[2], b[2], t)})`;
+}
+const MLB_CARD = {
+  hit: [["Hitting", [["wrcp", "wRC+"], ["xwoba", "xwOBA"], ["xba", "xBA"], ["xslg", "xSLG"], ["iso", "ISO"]]],
+    ["Quality of contact", [["ev", "Avg exit velocity"], ["ev90", "EV90"], ["brl", "Barrel %"], ["hh", "Hard-hit %"], ["bat", "Bat speed"], ["squp", "Squared-up %"]]],
+    ["Plate discipline", [["oswing", "Chase %"], ["whiff", "Whiff %"], ["kp", "K %"], ["bbp", "BB %"]]],
+    ["Running & fielding", [["sprint", "Sprint speed"], ["bsr", "Baserunning (BsR)"], ["oaa", "Outs above avg"], ["arm", "Arm strength"], ["def", "Defense (DEF)"]]],
+    ["Value", [["war", "WAR"]]]],
+  pit: [["Run prevention", [["xera", "xERA"], ["fip", "FIP"], ["siera", "SIERA"], ["xwoba", "xwOBA allowed"]]],
+    ["Missing bats", [["kp", "K %"], ["whiff", "Whiff %"], ["oswing", "Chase %"], ["csw", "CSW %"], ["kbb", "K − BB %"]]],
+    ["Command", [["bbp", "BB %"], ["fstrike", "First-pitch strike %"]]],
+    ["Contact allowed", [["ev", "Avg exit velocity"], ["brl", "Barrel %"], ["hh", "Hard-hit %"], ["gb", "Ground-ball %"]]],
+    ["Stuff", [["fbv", "Fastball velocity"], ["stuff", "Stuff+"], ["loc", "Location+"], ["pitchp", "Pitching+"]]],
+    ["Value", [["war", "WAR"]]]],
+};
+function mlbPctCard(kind, id) {
+  const list = mlbPercentiles(kind, mp.win) || [];
+  const me = list.find(o => o.id === id);
+  const stats = kind === "hit" ? MLB_HIT : MLB_PIT;
+  const seg = mlbSeg("mpwin", MLB_WINDOWS, mp.win, "Games counted");
+  let inner;
+  if (!me) inner = `<div class="gd-msg">No ${kind === "hit" ? "plate appearances" : "innings"} in ${esc(mlbWinText(mp.win))}${mp.win !== "season" ? "; try Season" : ""}.</div>`;
+  else {
+    inner = `<div class="sv-card">` + MLB_CARD[kind].map(([title, keys]) => {
+      const rows = keys.map(([k, label]) => {
+        const st = stats.find(x => x.k === k);
+        const v = me[k];
+        if (v == null) return "";
+        const p = me[k + "Pct"];
+        const pos = p == null ? null : Math.max(0, Math.min(100, p));
+        return `<div class="sv-row"><div class="sv-lbl">${esc(label)}</div><div class="sv-track">${pos == null ? "" : `<span class="sv-fill" style="width:${pos}%;background:${savantColor(pos)}"></span><span class="sv-dot" style="left:${pos}%;background:${savantColor(pos)}">${pos}</span>`}</div><div class="sv-val">${st.f(v)}</div></div>`;
+      }).join("");
+      return rows ? `<h3 class="dc-h">${esc(title)}</h3>${rows}` : "";
+    }).join("") + `</div>`;
+    const pool = list.filter(o => o.q && (kind === "hit" || o.role === me.role)).length;
+    inner += `<p class="pp-note">Percentiles among ${pool} qualified ${kind === "hit" ? "hitters" : me.role === "SP" ? "starting pitchers" : "relievers"} in ${esc(mlbWinText(mp.win))}, colored like Baseball Savant's: red is better, blue worse, whichever way the stat runs.${me.q ? "" : ` He's under the qualifying minimum, so these compare a small sample with the qualified players.`}${mp.win !== "season" ? " Sprint speed, OAA, arm strength and xwOBA allowed are season-only." : ""}</p>`;
+  }
+  return `<div class="pp-section"><div class="pp-section-head"><h2>${kind === "hit" ? "Hitting" : "Pitching"} percentiles</h2>${seg}</div>${inner}</div>`;
+}
+function mlbArsenalHtml(id, hand) {
+  const A = mlbGet("arsenal", "data/mlb/arsenal.json");
+  if (!A) return `<div class="pp-section"><h2>Arsenal</h2><div class="gd-msg">${mlb.err.arsenal ? "Couldn't load the arsenal data." : "Loading…"}</div></div>`;
+  const rows = A.players[id];
+  if (!rows?.length) return "";
+  const c = Object.fromEntries(A.cols.map((k, i) => [k, i]));
+  const f = (v, fn) => v == null ? "—" : fn(v);
+  const rvTone = v => v == null ? "" : v >= 5 ? " rk-good" : v <= -5 ? " rk-bad" : "";
+  const stTone = v => v == null ? "" : v >= 110 ? " rk-good" : v <= 90 ? " rk-bad" : "";
+  return `<div class="pp-section"><h2>Arsenal</h2><div class="qblog-wrap"><table class="box qblog mlb-ars"><thead><tr><th>Pitch</th><th>USE</th><th>VELO</th><th>SPIN</th><th>IVB</th><th>HB</th><th>STUFF+</th><th>RV</th><th>RV/100</th><th>WHIFF%</th><th>PUTAWAY%</th><th>xwOBA</th><th>HH%</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td><b>${esc(r[c.name])}</b></td><td>${f(r[c.usage], v => v.toFixed(1) + "%")}</td><td>${f(r[c.velo], v => v.toFixed(1))}</td><td class="dim">${f(r[c.spin], String)}</td><td>${f(r[c.ivb], v => v.toFixed(1))}</td><td>${f(r[c.hb], v => v.toFixed(1))}</td><td class="${stTone(r[c.stuff])}">${f(r[c.stuff], String)}</td><td class="${rvTone(r[c.rv])}">${f(r[c.rv], v => signed(v, 0))}</td><td>${f(r[c.rv100], v => signed(v, 1))}</td><td>${f(r[c.whiff], v => v.toFixed(1))}</td><td>${f(r[c.putaway], v => v.toFixed(1))}</td><td>${f(r[c.xwoba], mf.d3)}</td><td class="dim">${f(r[c.hh], v => v.toFixed(1))}</td></tr>`).join("")}</tbody></table></div>
+    <p class="pp-note">Baseball Savant, season to date. IVB is induced vertical break (rise compared with a spinless pitch) and HB horizontal break toward his arm side, in inches. RV is run value: runs saved by the pitch compared with an average pitch in the same counts (positive is good for him); RV/100 is per 100 pitches. Put-away % is two-strike pitches that ended in a strikeout. Stuff+ by pitch is FanGraphs' (sweepers and slurves fall under its slider grade, so they're blank). ${hand === "L" ? "Left-hander: arm side is toward third base from the catcher's view." : ""}</p></div>`;
+}
+function mlbCareerHtml(kind, id) {
+  const C = mlbCareer(id);
+  if (!C) return `<div class="pp-section"><h2>Career</h2><div class="gd-msg">Loading…</div></div>`;
+  const rows = C.players[id]?.[kind];
+  if (!rows?.length) return "";
+  const cols = C.cols[kind], ix = Object.fromEntries(cols.map((k, i) => [k, i]));
+  const spec = kind === "hit"
+    ? [["g", "G", mf.i], ["pa", "PA", mf.i], ["hr", "HR", mf.i], ["sb", "SB", mf.i], ["avg", "AVG", mf.d3], ["obp", "OBP", mf.d3], ["slg", "SLG", mf.d3], ["bbp", "BB%", v => v.toFixed(1)], ["kp", "K%", v => v.toFixed(1)],
+      ["woba", "wOBA", mf.d3], ["xwoba", "xwOBA", mf.d3], ["wrcp", "wRC+", mf.i], ["ev", "EV", mf.d1], ["brl", "BRL%", v => v.toFixed(1)], ["hh", "HH%", v => v.toFixed(1)], ["oswing", "CHASE%", v => v.toFixed(1)], ["bsr", "BsR", mf.s1], ["def", "DEF", mf.s1], ["war", "WAR", mf.d1]]
+    : [["g", "G", mf.i], ["gs", "GS", mf.i], ["ip", "IP", mf.ip], ["w", "W", mf.i], ["l", "L", mf.i], ["sv", "SV", mf.i], ["era", "ERA", mf.d2], ["fip", "FIP", mf.d2], ["xfip", "xFIP", mf.d2], ["siera", "SIERA", mf.d2], ["xera", "xERA", mf.d2],
+      ["kp", "K%", v => v.toFixed(1)], ["bbp", "BB%", v => v.toFixed(1)], ["kbb", "K-BB%", v => v.toFixed(1)], ["csw", "CSW%", v => v.toFixed(1)], ["brl", "BRL%", v => v.toFixed(1)], ["gb", "GB%", v => v.toFixed(1)], ["stuff", "STUFF+", mf.i], ["fbv", "FBV", mf.d1], ["war", "WAR", mf.d1]];
+  const tot = k => rows.reduce((a, r) => a + (r[ix[k]] || 0), 0);
+  const totals = kind === "hit" ? { g: tot("g"), pa: tot("pa"), hr: tot("hr"), sb: tot("sb"), war: tot("war"), bsr: tot("bsr"), def: tot("def") }
+    : { g: tot("g"), gs: tot("gs"), ip: tot("ip"), w: tot("w"), l: tot("l"), sv: tot("sv"), war: tot("war") };
+  const sorted = [...rows].sort((a, b) => b[0] - a[0]);
+  return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${
+    sorted.map(r => `<tr><td>${r[0]}</td><td>${r[ix.team] ? `${mlbLogo(r[ix.team], 16)} ${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`).join("")}
+    <tr class="totals"><td>Total</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn]) => `<td>${totals[k] == null ? "" : fn(Math.round(totals[k] * 10) / 10)}</td>`).join("")}</tr></tbody></table></div>
+    <p class="pp-note">FanGraphs season lines since 2015 (the Statcast era), regular season only. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
+}
+function mlbLogHtml(kind, id, season) {
+  const log = mlbGameLog(id, kind === "hit" ? "hitting" : "pitching", season);
+  if (!log) return `<div class="pp-section"><h2>${season} game log</h2><div class="gd-msg">Loading…</div></div>`;
+  if (!log.length) return "";
+  const show = mp.allLog ? log : log.slice(-20);
+  const rows = [...show].reverse().map(s => {
+    const st = s.stat || {};
+    const day = new Date(s.date + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const opp = `${s.isHome ? "vs" : "@"} ${esc(mlbAbbr(s.opponent))}`;
+    const res = s.isWin === true ? '<span class="w">W</span>' : s.isWin === false ? '<span class="l">L</span>' : "";
+    return kind === "hit"
+      ? `<tr><td>${day}</td><td>${opp} ${res}</td><td>${st.atBats ?? 0}</td><td>${st.runs ?? 0}</td><td>${st.hits ?? 0}</td><td>${st.doubles ?? 0}</td><td>${st.triples ?? 0}</td><td>${st.homeRuns ?? 0}</td><td>${st.rbi ?? 0}</td><td>${st.baseOnBalls ?? 0}</td><td>${st.strikeOuts ?? 0}</td><td>${st.stolenBases ?? 0}</td></tr>`
+      : `<tr><td>${day}</td><td>${opp} ${res}</td><td>${esc(st.note || (st.gamesStarted ? "GS" : ""))}</td><td>${esc(st.inningsPitched ?? "")}</td><td>${st.hits ?? 0}</td><td>${st.runs ?? 0}</td><td>${st.earnedRuns ?? 0}</td><td>${st.baseOnBalls ?? 0}</td><td>${st.strikeOuts ?? 0}</td><td>${st.homeRuns ?? 0}</td><td>${st.numberOfPitches ?? ""}</td></tr>`;
+  }).join("");
+  const head = kind === "hit" ? ["AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "K", "SB"] : ["DEC", "IP", "H", "R", "ER", "BB", "K", "HR", "PC"];
+  return `<div class="pp-section"><h2>${season} game log${kind === "pit" && mlbIsBoth(id) ? " (pitching)" : kind === "hit" && mlbIsBoth(id) ? " (batting)" : ""}</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opp</th>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${log.length > 20 ? `<div class="pmore"><button type="button" data-mplog="1">${mp.allLog ? "Show the last 20 games" : `Show all ${log.length} games`}</button></div>` : ""}<p class="pp-note">Regular season, newest first, from MLB's Stats API.</p></div>`;
+}
+const mlbIsBoth = id => !!(mlbRowsOf("hit", "season")?.some(o => o.id === id && o.pa > 0 && o.pos !== "P") && mlbRowsOf("pit", "season")?.some(o => o.id === id));
+function renderMlbPlayer() {
+  const id = state.mlbId, el = document.getElementById("mp-body");
+  const S = mlbSeason(), H = mlbGet("hit", "data/mlb/hitters.json"), P = mlbGet("pit", "data/mlb/pitchers.json");
+  const person = mlbPerson(id);
+  document.getElementById("updated").textContent = "";
+  if (!S || !H || !P) { el.innerHTML = `<div class="gd-msg">${mlb.err.season || mlb.err.hit || mlb.err.pit ? "Couldn't load the MLB data." : "Loading…"}</div>`; return; }
+  document.getElementById("season").textContent = `MLB · ${S.season} season`;
+  const hRow = mlbRowsOf("hit", "season").find(o => o.id === id), pRow = mlbRowsOf("pit", "season").find(o => o.id === id);
+  const bio = H.players[id] || P.players[id] || {};
+  const name = person?.fullName || bio.name || "Player";
+  document.getElementById("headline").textContent = name;
+  // a hitter if he batted as a position player; a pitcher if he pitched (two-way players are both; position players mopping up count as hitters)
+  const isPit = !!pRow && (bio.pos === "P" || P.players[id]?.pos === "P" || bio.pos === "TWP" || (pRow.ip >= 30));
+  const isHit = !!hRow && (!isPit || bio.pos === "TWP" || hRow.pa >= 100);
+  const team = person?.currentTeam ? mlbAbbr(person.currentTeam) : (bio.cur || bio.team || "");
+  const t = mlbTeam(team);
+  const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : "";
+  const age = person?.currentAge || bio.age;
+  const draft = person?.drafts?.length ? (d => `${d.year}: Rd ${d.pickRound}, Pk ${d.pickNumber}${d.team ? ` (${esc(mlbAbbr(d.team) || d.team.abbreviation || "")})` : ""}`)(person.drafts[person.drafts.length - 1]) : "";
+  const line = [];
+  if (isHit) line.push(fact("This season", `${hRow.avg != null ? mf.d3(hRow.avg) : "—"}/${hRow.obp != null ? mf.d3(hRow.obp) : "—"}/${hRow.slg != null ? mf.d3(hRow.slg) : "—"} · ${hRow.hr} HR`), fact("wRC+ · WAR", `${hRow.wrcp ?? "—"} · ${hRow.war != null ? hRow.war.toFixed(1) : "—"}`));
+  if (isPit) line.push(fact(isHit ? "Pitching" : "This season", `${mf.ip(pRow.ip)} IP · ${pRow.era != null ? pRow.era.toFixed(2) : "—"} ERA · ${pRow.so} K`), fact("FIP · WAR", `${pRow.fip != null ? pRow.fip.toFixed(2) : "—"} · ${pRow.war != null ? pRow.war.toFixed(1) : "—"}`));
+  const head = `<div class="pp-head">
+    <div class="pp-photo" data-init="${esc(initials(name))}"><img src="${mlbPhoto(id, 360)}" alt="${esc(name)}" width="168" height="168"></div>
+    <div class="pp-id">
+      <div class="pp-team"${team ? ` data-mlbteam="${esc(team)}"` : ""}>${team ? mlbLogo(team, 26) : ""}<span>${esc(t.name || team)}${person?.primaryPosition ? ` · ${esc(person.primaryPosition.abbreviation)}` : bio.pos ? ` · ${esc(bio.pos)}` : ""}${person?.primaryNumber ? ` · #${esc(person.primaryNumber)}` : ""}</span></div>
+      <dl class="pp-facts">
+        ${fact("Bats / throws", person ? `${esc(person.batSide?.code || "")} / ${esc(person.pitchHand?.code || "")}` : "")}
+        ${fact("Age", age ? String(age) : "")}
+        ${fact("Height / weight", person ? esc([person.height, person.weight ? person.weight + " lbs" : ""].filter(Boolean).join(", ")) : "")}
+        ${fact("Born", person ? esc([person.birthCity, person.birthStateProvince || person.birthCountry].filter(Boolean).join(", ")) : "")}
+        ${fact("Draft", esc(draft))}${fact("MLB debut", person?.mlbDebutDate ? new Date(person.mlbDebutDate + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "")}
+        ${line.join("")}
+      </dl>
+      <div class="mp-links"><a href="https://baseballsavant.mlb.com/savant-player/${encodeURIComponent(id)}" target="_blank" rel="noopener">Savant ↗</a>${(H.players[id]?.fg || P.players[id]?.fg) ? `<a href="https://www.fangraphs.com/players/x/${encodeURIComponent(H.players[id]?.fg || P.players[id]?.fg)}/stats" target="_blank" rel="noopener">FanGraphs ↗</a>` : ""}</div>
+    </div></div>`;
+  let html = head;
+  if (!isHit && !isPit) html += `<div class="pp-section"><div class="gd-msg">He didn't play in the majors in ${S.season}.</div></div>`;
+  const order = isPit && !(isHit && hRow.pa > pRow.tbf) ? ["pit", "hit"] : ["hit", "pit"];
+  for (const k of order) {
+    if (k === "pit" && !isPit) continue;
+    if (k === "hit" && !isHit) continue;
+    html += mlbPctCard(k, id);
+    if (k === "pit") html += mlbArsenalHtml(id, person?.pitchHand?.code || P.players[id]?.throws);
+  }
+  for (const k of order) if ((k === "pit" && isPit) || (k === "hit" && isHit)) html += mlbLogHtml(k, id, S.season);
+  for (const k of order) if ((k === "pit" && (isPit || pRow)) || (k === "hit" && (isHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
+  if (!isHit && !isPit) { html += mlbCareerHtml("hit", id) + mlbCareerHtml("pit", id); }
+  el.innerHTML = html;
+  el.querySelector(".pp-photo img")?.addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
+}
+document.getElementById("mp-body").addEventListener("click", e => {
+  const w = e.target.closest("button[data-mpwin]");
+  if (w) { mp.win = w.dataset.mpwin; render(); return; }
+  if (e.target.closest("button[data-mplog]")) { mp.allLog = !mp.allLog; render(); return; }
+  const t = e.target.closest("[data-mlbteam]");
+  if (t) openMlbTeam(t.dataset.mlbteam);
+});
+
+/* ---------- Team pages ---------- */
+const mtSched = {};
+function mlbTeamSchedule(abbr, season) {
+  const key = abbr + "|" + season;
+  if (mtSched[key]?.data) return mtSched[key].data;
+  if (!mtSched[key]) {
+    mtSched[key] = { loading: true };
+    fetch(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId=${mlbTeam(abbr).mlb}&season=${season}&gameType=R&hydrate=team,linescore,probablePitcher,decisions`, { cache: "no-cache" }).then(r => r.json())
+      .then(j => { mtSched[key] = { data: (j.dates || []).flatMap(d => d.games) }; }).catch(() => { mtSched[key] = { data: [] }; })
+      .finally(() => { if (state.view === "mlbteam") render(); });
+  }
+  return null;
+}
+function renderMlbTeamPage() {
+  const abbr = state.mlbTeamAbbr, el = document.getElementById("mt-body");
+  const S = mlbSeason(), T = mlbGet("teams", "data/mlb/teams.json"), H = mlbGet("hit", "data/mlb/hitters.json"), P = mlbGet("pit", "data/mlb/pitchers.json");
+  document.getElementById("updated").textContent = "";
+  if (!S || !T || !H || !P) { el.innerHTML = `<div class="gd-msg">${mlb.err.season || mlb.err.teams ? "Couldn't load the MLB data." : "Loading…"}</div>`; return; }
+  const t = mlbTeam(abbr);
+  document.getElementById("season").textContent = `MLB · ${S.season} season`;
+  document.getElementById("headline").textContent = t.name || abbr;
+  const list = mlbTeamRows("season"), me = list.find(r => r.abbr === abbr);
+  if (!me) { el.innerHTML = `<div class="gd-msg">No team ${esc(abbr)}.</div>`; return; }
+  const rank = (f, d) => { const vals = list.map(f).filter(v => v != null), v = f(me); return v == null ? null : 1 + vals.filter(o => d > 0 ? o > v : o < v).length; };
+  const tile = (label, v, fm, f, d, sub) => { const rk = rank(f, d); const cls = rk == null ? "" : rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : "";
+    return `<div class="mt-tile"><small>${label}</small><b>${v == null ? "—" : fm(v)}</b><span class="${cls}">${rk ? `${ordinal(rk)} in MLB` : "&nbsp;"}</span>${sub ? `<em>${sub}</em>` : ""}</div>`; };
+  const tiles = [
+    tile("Run differential", me.rs != null ? me.rs - me.ra : null, v => signed(v, 0), r => r.rs != null ? r.rs - r.ra : null, 1, `${me.rs} scored, ${me.ra} allowed`),
+    tile("Pythagorean", me.pythW, () => `${me.pythW}-${me.pythL}`, r => r.pythW, 1, me.luck != null ? `${signed(me.luck, 0)} wins vs. runs` : ""),
+    tile("Offense wRC+", me.bat?.wrcp, mf.i, r => r.bat?.wrcp, 1, `${me.bat?.woba != null ? mf.d3(me.bat.woba) : "—"} wOBA · ${me.bat?.xwoba != null ? mf.d3(me.bat.xwoba) : "—"} xwOBA`),
+    tile("Baserunning", me.bat?.bsr, mf.s1, r => r.bat?.bsr, 1, "BsR runs"),
+    tile("Defense", me.bat?.def, mf.s1, r => r.bat?.def, 1, "DEF runs"),
+    tile("Rotation FIP", me.sp?.fip, mf.d2, r => r.sp?.fip, -1, `${me.sp?.era != null ? me.sp.era.toFixed(2) : "—"} ERA · ${me.sp?.ip != null ? mf.ip(me.sp.ip) : "—"} IP`),
+    tile("Bullpen FIP", me.rp?.fip, mf.d2, r => r.rp?.fip, -1, `${me.rp?.era != null ? me.rp.era.toFixed(2) : "—"} ERA · ${me.rp?.sv ?? 0} SV`),
+    tile("Staff Stuff+", me.pit?.stuff, mf.i, r => r.pit?.stuff, 1, `K−BB ${me.pit?.kbb != null ? me.pit.kbb.toFixed(1) + "%" : "—"}`),
+  ].join("");
+  const hit = mlbRowsOf("hit", "season").filter(o => o.team === abbr && o.pos !== "P" && o.pa > 0).sort((a, b) => b.pa - a.pa);
+  const pit = mlbRowsOf("pit", "season").filter(o => o.team === abbr && o.ip > 0).sort((a, b) => (a.role === b.role ? 0 : a.role === "SP" ? -1 : 1) || b.ip - a.ip);
+  const pl = o => `<button type="button" class="linkish" data-mlbplayer="${esc(o.id)}">${esc(o.name)}</button>${o.tms > 1 ? "*" : ""} <small class="dim">${esc(o.pos === "P" ? o.role : o.pos)}</small>`;
+  const n = (v, fn) => v == null ? "—" : fn(v);
+  const hitTable = `<div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Hitter</th><th>PA</th><th>HR</th><th>SB</th><th>AVG</th><th>OBP</th><th>SLG</th><th>wRC+</th><th>xwOBA</th><th>BRL%</th><th>BB%</th><th>K%</th><th>BsR</th><th>DEF</th><th>WAR</th></tr></thead><tbody>${
+    hit.map(o => `<tr class="${o.q ? "" : "unq"}"><td>${pl(o)}</td><td>${o.pa}</td><td>${o.hr}</td><td>${o.sb}</td><td>${n(o.avg, mf.d3)}</td><td>${n(o.obp, mf.d3)}</td><td>${n(o.slg, mf.d3)}</td><td><b>${n(o.wrcp, mf.i)}</b></td><td>${n(o.xwoba, mf.d3)}</td><td>${n(o.brl, mf.d1)}</td><td>${n(o.bbp, mf.d1)}</td><td>${n(o.kp, mf.d1)}</td><td>${n(o.bsr, mf.s1)}</td><td>${n(o.def, mf.s1)}</td><td><b>${n(o.war, mf.d1)}</b></td></tr>`).join("")}</tbody></table></div>`;
+  const pitTable = `<div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Pitcher</th><th>G/GS</th><th>IP</th><th>ERA</th><th>FIP</th><th>xFIP</th><th>SIERA</th><th>K%</th><th>BB%</th><th>CSW%</th><th>STUFF+</th><th>${pit.some(o => o.sv) ? "SV" : "W-L"}</th><th>WAR</th></tr></thead><tbody>${
+    pit.map(o => `<tr class="${o.q ? "" : "unq"}"><td>${pl(o)}</td><td>${o.g}/${o.gs}</td><td>${mf.ip(o.ip)}</td><td>${n(o.era, mf.d2)}</td><td><b>${n(o.fip, mf.d2)}</b></td><td>${n(o.xfip, mf.d2)}</td><td>${n(o.siera, mf.d2)}</td><td>${n(o.kp, mf.d1)}</td><td>${n(o.bbp, mf.d1)}</td><td>${n(o.csw, mf.d1)}</td><td>${n(o.stuff, mf.i)}</td><td>${pit.some(x => x.sv) ? o.sv : `${o.w}-${o.l}`}</td><td><b>${n(o.war, mf.d1)}</b></td></tr>`).join("")}</tbody></table></div>`;
+  const games = mlbTeamSchedule(abbr, S.season);
+  let sched = `<div class="gd-msg">Loading schedule…</div>`;
+  if (games) {
+    const done = games.filter(g => mlbGameState(g) === "post"), next = games.filter(g => mlbGameState(g) !== "post").slice(0, 5);
+    const gameRow = g => {
+      const home = mlbAbbr(g.teams.home.team) === abbr, me2 = g.teams[home ? "home" : "away"], op = g.teams[home ? "away" : "home"];
+      const st = mlbGameState(g);
+      const res = st === "post" ? `<span class="${me2.isWinner ? "w" : "l"}">${me2.isWinner ? "W" : "L"}</span> ${me2.score}-${op.score}` : st === "in" ? "Live" : new Date(g.gameDate).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      const pp = st === "post" ? (g.decisions ? [["W", g.decisions.winner], ["L", g.decisions.loser], ["S", g.decisions.save]].filter(x => x[1]).map(([k, p]) => `${k}: ${esc(p.fullName)}`).join(" · ") : "")
+        : [g.teams.away.probablePitcher, g.teams.home.probablePitcher].map(p => p ? esc(p.fullName) : "TBD").join(" vs ");
+      return `<tr data-mlbgame="${g.gamePk}"><td>${new Date(g.gameDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td><td>${home ? "vs" : "@"} ${mlbLogo(mlbAbbr(op.team), 16)} ${esc(mlbAbbr(op.team))}</td><td>${res}</td><td class="dim tl">${pp}</td></tr>`;
+    };
+    const last = done.slice(-10).reverse();
+    const l10 = last.filter(g => g.teams[mlbAbbr(g.teams.home.team) === abbr ? "home" : "away"].isWinner).length;
+    sched = `${next.length ? `<h3 class="dc-h">Next up</h3><div class="qblog-wrap"><table class="box qblog mt-sched"><tbody>${next.map(gameRow).join("")}</tbody></table></div>` : ""}
+      ${last.length ? `<h3 class="dc-h">Last ${last.length} games · ${l10}-${last.length - l10}</h3><div class="qblog-wrap"><table class="box qblog mt-sched"><tbody>${last.map(gameRow).join("")}</tbody></table></div>` : ""}`;
+  }
+  el.innerHTML = `<div class="pp-head mt-head"><div class="mt-logo">${mlbLogo(abbr, 96)}</div><div class="pp-id"><div class="pp-team"><span>${esc(t.lg)} ${esc(t.div)}</span></div>
+      <dl class="pp-facts"><div><dt>Record</dt><dd>${me.w}-${me.l}</dd></div>${me.rs != null ? `<div><dt>Runs / allowed per game</dt><dd>${(me.rs / Math.max(1, me.w + me.l)).toFixed(2)} / ${(me.ra / Math.max(1, me.w + me.l)).toFixed(2)}</dd></div>` : ""}<div><dt>Team WAR</dt><dd>${((me.bat?.war || 0) + (me.pit?.war || 0)).toFixed(1)}</dd></div></dl></div></div>
+    <div class="pp-section"><h2>How they stack up</h2><div class="mt-tiles">${tiles}</div><p class="pp-note">Season to date, ranked among the 30 teams. Pythagorean is the record its runs scored and allowed usually produce.</p></div>
+    <div class="pp-section"><h2>Schedule</h2>${sched}</div>
+    <div class="pp-section"><h2>Hitters</h2>${hitTable}<p class="pp-note">Grayed: under the qualifying minimum. * also played for another team this season; their full-season line is shown.</p></div>
+    <div class="pp-section"><h2>Pitchers</h2>${pitTable}</div>`;
+}
+document.getElementById("mt-body").addEventListener("click", e => {
+  const p = e.target.closest("button[data-mlbplayer]");
+  if (p) { openMlbPlayer(p.dataset.mlbplayer); return; }
+  const g = e.target.closest("tr[data-mlbgame]");
+  if (g) openMlbGame(g.dataset.mlbgame);
+});
+for (const id of ["mp-body", "mt-body", "mlblive-cards"]) document.getElementById(id).addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".shot")) { e.target.parentNode.classList.add("noimg"); e.target.remove(); } }, true);
+
+function renderMlb() {
+  if (state.view === "mlblive") renderMlbLive();
+  else if (state.view === "mlbhitters") renderMlbBoard("hit");
+  else if (state.view === "mlbpitchers") renderMlbBoard("pit");
+  else if (state.view === "mlbteams") renderMlbTeams();
+  else if (state.view === "mlbstandings") renderMlbStandings();
+  else if (state.view === "mlbplayer") renderMlbPlayer();
+  else if (state.view === "mlbteam") renderMlbTeamPage();
+}
+
 const viewFromHash = () => {
   let h = location.hash.slice(1);
   if (h === "favs") return "favs";
+  if (h.startsWith("mlb")) {
+    const mp2 = /^mlbplayer-(\d+)$/.exec(h), mt2 = /^mlbteam-([A-Z]+)$/.exec(h);
+    if (mp2) { state.mlbId = mp2[1]; return "mlbplayer"; }
+    if (mt2) { state.mlbTeamAbbr = mt2[1]; return "mlbteam"; }
+    return VIEWS.includes(h) ? h : "mlblive";
+  }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
   else if (h.startsWith("cfb")) switchLeague("cfb");
   else if (h.startsWith("cbb")) { switchBb("ncaab"); h = h.slice(3); }
@@ -8250,6 +9353,7 @@ const viewFromHash = () => {
 function startView() {
   const sport = load("st.lastSport", "nba");
   if (sport === "favs") return "favs";
+  if (sport === "mlb") return "mlblive";
   if (sport === "cfb" || sport === "nfl") { switchLeague(sport); return "cfblive"; }
   switchBb(sport === "ncaab" ? "ncaab" : "nba");
   return "live";
@@ -8258,6 +9362,7 @@ function startView() {
 document.getElementById("sport").addEventListener("change", e => {
   const v = e.target.value;
   if (v === "favs") { setView("favs"); return; }
+  if (v === "mlb") { setView("mlblive"); return; }
   if (v === "nba" || v === "ncaab") { switchBb(v); setView("live"); return; }
   switchLeague(v);
   setView("cfblive");
@@ -8271,6 +9376,8 @@ function setView(v) {
   if (state.view === "cfbqb" && !state.cfbqbId) state.view = "cfbplayers";
   if (state.view === "cfbteam" && !state.cfbTeamId) state.view = "cfbteams";
   if (state.view === "team" && !state.bbTeam) state.view = "stats";
+  if (state.view === "mlbplayer" && !state.mlbId) state.view = "mlbhitters";
+  if (state.view === "mlbteam" && !state.mlbTeamAbbr) state.view = "mlbteams";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
   if (state.view === "leaders" && BB !== "nba") state.view = "players";  // nightly leaders: NBA only
@@ -8278,14 +9385,17 @@ function setView(v) {
   let hash = state.view === "stats" ? "#stats" : state.view === "player" ? "#player-" + state.playerId
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
     : state.view === "cfbteam" ? "#cfbteam-" + state.cfbTeamId
-    : state.view === "team" ? "#team-" + encodeURIComponent(state.bbTeam) : "#" + state.view;
+    : state.view === "team" ? "#team-" + encodeURIComponent(state.bbTeam)
+    : state.view === "mlbplayer" ? "#mlbplayer-" + state.mlbId : state.view === "mlbteam" ? "#mlbteam-" + state.mlbTeamAbbr : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
-  if (!isFbView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
+  if (!isFbView(state.view) && !isMlbView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }
   if (state.view === "cfbteam") { state.ctFromApp = prev != null ? true : state.ctFromApp; window.scrollTo(0, 0); }
   if (state.view === "team") { state.btFromApp = prev != null ? true : state.btFromApp; window.scrollTo(0, 0); }
+  if ((state.view === "mlbplayer" || state.view === "mlbteam") && prev !== state.view) window.scrollTo(0, 0);
+  if (state.view !== "mlblive") clearTimeout(mlbLive.timer);
   render();
 }
 
@@ -8304,7 +9414,7 @@ document.getElementById("sport-tabs").addEventListener("click", e => {
 document.getElementById("bb-filter").addEventListener("change", e => { state.bbFilter = e.target.value; save("st.cbbFilter", state.bbFilter); render(); });
 /* ---------- search: every team and player with a page, all leagues (data/search.json, loaded on first open) ---------- */
 const srch = { rows: null, loading: false, error: false, sel: 0, hits: [] };
-const SEARCH_LG = { nba: "NBA", ncaab: "NCAAB", nfl: "NFL", cfb: "CFB" };
+const SEARCH_LG = { nba: "NBA", ncaab: "NCAAB", nfl: "NFL", cfb: "CFB", mlb: "MLB" };
 const normName = x => (x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function loadSearch() {
   if (srch.rows || srch.loading) return;
@@ -8319,7 +9429,7 @@ function loadSearch() {
 }
 function searchHref(r) {
   const bb = r.league === "nba" || r.league === "ncaab";
-  const pre = { nba: "", ncaab: "cbb", nfl: "nfl", cfb: "cfb" }[r.league];
+  const pre = { nba: "", ncaab: "cbb", nfl: "nfl", cfb: "cfb", mlb: "mlb" }[r.league];
   if (r.kind === "team") return `#${pre}team-${encodeURIComponent(r.id)}`;
   return bb ? `#${pre}player-${r.id}` : `#${pre}${r.kind}-${r.id}`;
 }
@@ -8344,7 +9454,7 @@ function runSearch() {
     else if (r.kind === "team" && qt.every(t => r.alt.some(w => w.startsWith(t)) || r.words.some(w => w.startsWith(t)))) score = 4;  // nickname
     else continue;
     // then teams (the league you're on first), then players: pros before college, then by games played
-    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur ? 0 : 1) : r.league === "nba" || r.league === "nfl" ? 2 : 3), r]);
+    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur ? 0 : 1) : ["nba", "nfl", "mlb"].includes(r.league) ? 2 : 3), r]);
   }
   hits.sort((a, b) => a[0] - b[0] || b[1].gp - a[1].gp || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
   srch.hits = hits.slice(0, 40).map(h => h[1]);

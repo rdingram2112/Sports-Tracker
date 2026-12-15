@@ -1,0 +1,502 @@
+"""MLB data for the site's MLB views (data/mlb/).
+
+Sources:
+  - FanGraphs leaderboards (the JSON behind fangraphs.com/leaders): every hitter and pitcher's standard,
+    value (wOBA, wRC+, WAR, BsR, Def), plate-discipline, batted-ball, Statcast (EV, barrels, bat speed) and
+    pitch-model (Stuff+, Location+, Pitching+) numbers, for the season and for the last 30 and 14 days of
+    games; team totals, with starters and relievers apart. FanGraphs' xMLBAMID links its players to MLB ids.
+  - Baseball Savant leaderboards: sprint speed, outs above average and fielding runs prevented, arm strength,
+    expected stats for pitchers (xwOBA, xBA, xSLG allowed), and every pitcher's arsenal (usage, velocity, spin,
+    movement, run value, whiff %, put-away %, xwOBA by pitch).
+  - MLB Stats API: the season's dates and every player's position, handedness and age.
+  - ESPN: team ids, names, logos and records (the rest of the site's MLB pages read ESPN in the browser).
+
+Writes:
+  data/mlb/season.json    season, dates, the stat windows, teams (ESPN abbreviations) with league, division and record
+  data/mlb/hitters.json   {cols, players: {mlbId: bio}, rows: {season|l30|l14: [...]}, savant: {mlbId: [...]}}
+  data/mlb/pitchers.json  the same for pitchers
+  data/mlb/teams.json     team batting, pitching, starters and relievers per window
+  data/mlb/arsenal.json   per-pitch numbers for every pitcher (player pages)
+  data/mlb/careers/N.json season-by-season FanGraphs lines (since 2015) for this season's players, split into
+                          files by MLB id so a player page downloads one small file
+  data/mlb/past/YYYY.json each past season's lines, downloaded once
+
+If FanGraphs can't be reached the existing files are left as they are, so the site keeps the last good data.
+"""
+import csv
+import io
+import json
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+DIR = Path(__file__).resolve().parent.parent / "data" / "mlb"
+FG = "https://www.fangraphs.com/api/leaders/major-league/data"
+SAVANT = "https://baseballsavant.mlb.com"
+STATSAPI = "https://statsapi.mlb.com/api/v1"
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb"
+FIRST_PAST_SEASON = 2015  # the Statcast era: xwOBA, barrels and exit velocity exist from here
+CAREER_SHARDS = 20
+UA = "sports-tracker"  # a browser-like agent is turned away by FanGraphs' bot check
+
+# ESPN abbreviation -> (MLB team id, FanGraphs abbreviation, league, division)
+TEAMS = {
+    "BAL": (110, "BAL", "AL", "East"), "BOS": (111, "BOS", "AL", "East"), "NYY": (147, "NYY", "AL", "East"),
+    "TB": (139, "TBR", "AL", "East"), "TOR": (141, "TOR", "AL", "East"),
+    "CHW": (145, "CHW", "AL", "Central"), "CLE": (114, "CLE", "AL", "Central"), "DET": (116, "DET", "AL", "Central"),
+    "KC": (118, "KCR", "AL", "Central"), "MIN": (142, "MIN", "AL", "Central"),
+    "ATH": (133, "ATH", "AL", "West"), "HOU": (117, "HOU", "AL", "West"), "LAA": (108, "LAA", "AL", "West"),
+    "SEA": (136, "SEA", "AL", "West"), "TEX": (140, "TEX", "AL", "West"),
+    "ATL": (144, "ATL", "NL", "East"), "MIA": (146, "MIA", "NL", "East"), "NYM": (121, "NYM", "NL", "East"),
+    "PHI": (143, "PHI", "NL", "East"), "WSH": (120, "WSN", "NL", "East"),
+    "CHC": (112, "CHC", "NL", "Central"), "CIN": (113, "CIN", "NL", "Central"), "MIL": (158, "MIL", "NL", "Central"),
+    "PIT": (134, "PIT", "NL", "Central"), "STL": (138, "STL", "NL", "Central"),
+    "ARI": (109, "ARI", "NL", "West"), "COL": (115, "COL", "NL", "West"), "LAD": (119, "LAD", "NL", "West"),
+    "SD": (135, "SDP", "NL", "West"), "SF": (137, "SFG", "NL", "West"),
+}
+FG_TO_ESPN = {fg: abbr for abbr, (_, fg, _, _) in TEAMS.items()}
+MLB_TO_ESPN = {mlb: abbr for abbr, (mlb, _, _, _) in TEAMS.items()}
+ESPN_ALIASES = {"CWS": "CHW", "WAS": "WSH", "OAK": "ATH", "AZ": "ARI"}
+
+# Column specs: (our key, FanGraphs key, kind). kind: int, a number of decimals, "pct" (FanGraphs sends
+# rates as fractions; we keep percentages to 1 decimal) or "ip" (innings as outs: 174.2 -> 524).
+HIT_COLS = [
+    ("g", "G", "int"), ("pa", "PA", "int"), ("ab", "AB", "int"), ("h", "H", "int"), ("d", "2B", "int"), ("t", "3B", "int"),
+    ("hr", "HR", "int"), ("r", "R", "int"), ("rbi", "RBI", "int"), ("sb", "SB", "int"), ("cs", "CS", "int"),
+    ("bb", "BB", "int"), ("so", "SO", "int"), ("hbp", "HBP", "int"), ("bbe", "Events", "int"), ("tg", "TG", "int"),
+    ("avg", "AVG", 3), ("obp", "OBP", 3), ("slg", "SLG", 3), ("iso", "ISO", 3), ("babip", "BABIP", 3),
+    ("woba", "wOBA", 3), ("xwoba", "xwOBA", 3), ("xba", "xAVG", 3), ("xslg", "xSLG", 3),
+    ("wrcp", "wRC+", 0), ("war", "WAR", 1), ("off", "Offense", 1), ("def", "Defense", 1), ("bsr", "BaseRunning", 1),
+    ("wpa", "WPA", 2),
+    ("bbp", "BB%", "pct"), ("kp", "K%", "pct"), ("oswing", "O-Swing%", "pct"), ("zswing", "Z-Swing%", "pct"),
+    ("swing", "Swing%", "pct"), ("ocon", "O-Contact%", "pct"), ("zcon", "Z-Contact%", "pct"), ("con", "Contact%", "pct"),
+    ("swstr", "SwStr%", "pct"), ("csw", "C+SwStr%", "pct"),
+    ("gb", "GB%", "pct"), ("ld", "LD%", "pct"), ("fb", "FB%", "pct"), ("pull", "Pull%", "pct"), ("hrfb", "HR/FB", "pct"),
+    ("ev", "EV", 1), ("ev90", "EV90", 1), ("maxev", "maxEV", 1), ("la", "LA", 1), ("brl", "Barrel%", "pct"),
+    ("hh", "HardHit%", "pct"), ("bat", "AvgBatSpeed", 1), ("squp", "SquaredUpSwing%", "pct"), ("blast", "BlastSwing%", "pct"),
+]
+PIT_COLS = [
+    ("g", "G", "int"), ("gs", "GS", "int"), ("ip", "IP", "ip"), ("tbf", "TBF", "int"), ("w", "W", "int"), ("l", "L", "int"),
+    ("sv", "SV", "int"), ("hld", "HLD", "int"), ("so", "SO", "int"), ("bb", "BB", "int"), ("hr", "HR", "int"),
+    ("er", "ER", "int"), ("tg", "TG", "int"), ("bbe", "Events", "int"),
+    ("era", "ERA", 2), ("fip", "FIP", 2), ("xfip", "xFIP", 2), ("siera", "SIERA", 2), ("xera", "xERA", 2), ("war", "WAR", 1),
+    ("kp", "K%", "pct"), ("bbp", "BB%", "pct"), ("kbb", "K-BB%", "pct"), ("k9", "K/9", 1), ("bb9", "BB/9", 1),
+    ("hr9", "HR/9", 2), ("whip", "WHIP", 2), ("babip", "BABIP", 3), ("lob", "LOB%", "pct"),
+    ("gb", "GB%", "pct"), ("ld", "LD%", "pct"), ("fb", "FB%", "pct"), ("hrfb", "HR/FB", "pct"),
+    ("ev", "EV", 1), ("brl", "Barrel%", "pct"), ("hh", "HardHit%", "pct"),
+    ("oswing", "O-Swing%", "pct"), ("zcon", "Z-Contact%", "pct"), ("con", "Contact%", "pct"), ("swstr", "SwStr%", "pct"),
+    ("csw", "C+SwStr%", "pct"), ("fstrike", "F-Strike%", "pct"), ("zone", "Zone%", "pct"),
+    ("stuff", "sp_stuff", 0), ("loc", "sp_location", 0), ("pitchp", "sp_pitching", 0), ("fbv", "FBv", 1),
+    ("wpa", "WPA", 2), ("gmli", "gmLI", 2),
+]
+TEAM_BAT_COLS = [c for c in HIT_COLS if c[0] in {
+    "pa", "r", "hr", "sb", "avg", "obp", "slg", "iso", "babip", "woba", "xwoba", "wrcp", "war", "off", "def", "bsr",
+    "bbp", "kp", "oswing", "con", "swstr", "ev", "brl", "hh", "bat", "gb", "pull"}]
+TEAM_PIT_COLS = [c for c in PIT_COLS if c[0] in {
+    "ip", "era", "fip", "xfip", "siera", "war", "kp", "bbp", "kbb", "hr9", "whip", "babip", "lob", "gb", "ev", "brl", "hh",
+    "swstr", "csw", "oswing", "stuff", "loc", "pitchp", "fbv", "sv", "er"}]
+CAREER_HIT = ["g", "pa", "hr", "r", "rbi", "sb", "avg", "obp", "slg", "iso", "bbp", "kp", "woba", "xwoba", "wrcp",
+              "ev", "brl", "hh", "oswing", "zcon", "bsr", "def", "war"]
+CAREER_PIT = ["g", "gs", "ip", "w", "l", "sv", "era", "fip", "xfip", "siera", "xera", "kp", "bbp", "kbb", "swstr", "csw",
+              "gb", "brl", "hh", "stuff", "fbv", "war"]
+# Statcast pitch codes, in the order Savant lists them, with display names
+PITCHES = {"ff": "4-Seam Fastball", "si": "Sinker", "fc": "Cutter", "sl": "Slider", "st": "Sweeper", "sv": "Slurve",
+           "ch": "Changeup", "fs": "Splitter", "cu": "Curveball", "kc": "Knuckle Curve", "kn": "Knuckleball",
+           "fo": "Forkball", "sc": "Screwball", "cs": "Slow Curve"}
+# Savant pitch code -> FanGraphs Stuff+ key suffix (sp_s_XX)
+FG_STUFF_KEY = {"ff": "FF", "si": "SI", "fc": "FC", "sl": "SL", "st": "SL", "ch": "CH", "fs": "FS", "cu": "CU", "kc": "KC", "fo": "FO"}
+
+
+def download(url, retries=4, accept="application/json"):
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return r.read()
+        except Exception as e:
+            if i == retries - 1:
+                raise
+            print(f"  retry {url[:90]}… ({e})", file=sys.stderr)
+            time.sleep(3 * (i + 1))
+
+
+def get_json(url):
+    return json.loads(download(url))
+
+
+def get_csv(url):
+    raw = download(url, accept="text/csv").decode("utf-8-sig")
+    return list(csv.DictReader(io.StringIO(raw)))
+
+
+def num(v):
+    if v is None or v == "":
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x else None  # NaN -> None
+
+
+def conv(v, kind):
+    x = num(v)
+    if x is None:
+        return None
+    if kind == "int":
+        return int(round(x))
+    if kind == "pct":
+        return round(x * 100, 1)
+    if kind == "ip":
+        whole = int(x)
+        return whole * 3 + int(round((x - whole) * 10))
+    return round(x, kind) if kind else int(round(x))
+
+
+def fg_rows(stats, season, start=None, end=None, team=None, retries_label=""):
+    """Every row of a FanGraphs leaderboard (200 rows a page)."""
+    out, page = [], 1
+    while True:
+        q = {"age": "", "pos": "all", "stats": stats, "lg": "all", "qual": "0", "season": season, "season1": season,
+             "ind": "0", "pageitems": "200", "pagenum": str(page), "type": "8", "month": "0"}
+        if start:
+            q.update(month="1000", startdate=start, enddate=end)
+        if team:
+            q["team"] = team
+        d = get_json(FG + "?" + urllib.parse.urlencode(q))
+        rows = d.get("data") or []
+        out += rows
+        total = d.get("totalCount") or 0
+        if not rows or len(out) >= total or team:
+            return out
+        page += 1
+        time.sleep(1)
+
+
+def fg_team_map(team_rows):
+    """FanGraphs team id -> ESPN abbreviation, from a team leaderboard."""
+    return {r.get("teamid"): FG_TO_ESPN.get(r.get("TeamNameAbb")) for r in team_rows}
+
+
+def player_rows(rows, cols, fg_team, kind):
+    """FanGraphs rows -> ({mlbId: bio bits}, [[mlbId, team, n teams, ...cols]])."""
+    players, out = {}, []
+    for r in rows:
+        mid = r.get("xMLBAMID")
+        if not mid:
+            continue
+        mid = int(mid)
+        abbr = FG_TO_ESPN.get(r.get("TeamNameAbb"))
+        tms = 1
+        if not abbr:  # "2 Tms": FanGraphs gives the team he finished with
+            abbr = fg_team.get(r.get("playerTeamId")) or ""
+            tms = int(str(r.get("TeamNameAbb", "2")).split()[0] or 2) if str(r.get("TeamNameAbb", "")).split()[0].isdigit() else 2
+        players[str(mid)] = {"name": r.get("PlayerName"), "fg": r.get("playerid"), "team": abbr,
+                             "age": conv(r.get("Age"), "int"), "hand": r.get("Bats" if kind == "hit" else "Throws"),
+                             "fgpos": r.get("position") if kind == "hit" else None}
+        out.append([mid, abbr, tms] + [conv(r.get(fk), k) for _, fk, k in cols])
+    return players, out
+
+
+def team_rows(rows, cols):
+    out = []
+    for r in rows:
+        abbr = FG_TO_ESPN.get(r.get("TeamNameAbb"))
+        if abbr:
+            out.append([abbr] + [conv(r.get(fk), k) for _, fk, k in cols])
+    return sorted(out)
+
+
+def season_dates(today):
+    """The season shown: this year's once its regular season has started, otherwise last year's."""
+    year = today.year
+    for y in (year, year - 1):
+        s = get_json(f"{STATSAPI}/seasons/{y}?sportId=1")["seasons"]
+        if not s:
+            continue
+        s = s[0]
+        start = date.fromisoformat(s["regularSeasonStartDate"])
+        end = date.fromisoformat(s["regularSeasonEndDate"])
+        if today > start:
+            return y, start, end
+    raise SystemExit("no MLB season found")
+
+
+def last_game_day(season, start, end, today):
+    """The last day with a finished regular-season game (yesterday during the season)."""
+    hi = min(end, today - timedelta(days=1))
+    sched = get_json(f"{STATSAPI}/schedule?sportId=1&gameType=R&startDate={(hi - timedelta(days=10)).isoformat()}&endDate={hi.isoformat()}")
+    days = [d["date"] for d in sched.get("dates", []) if any(g.get("status", {}).get("abstractGameState") == "Final" for g in d.get("games", []))]
+    return date.fromisoformat(max(days)) if days else hi
+
+
+def statsapi_bios(season):
+    out = {}
+    for p in get_json(f"{STATSAPI}/sports/1/players?season={season}").get("people", []):
+        pos = p.get("primaryPosition", {}).get("abbreviation", "")
+        out[str(p["id"])] = {"pos": "TWP" if pos == "TWP" else pos, "bats": p.get("batSide", {}).get("code"),
+                             "throws": p.get("pitchHand", {}).get("code"), "born": p.get("birthDate"),
+                             "num": p.get("primaryNumber"), "team": MLB_TO_ESPN.get(p.get("currentTeam", {}).get("id"))}
+    return out
+
+
+def savant_hitters(season):
+    """mlbId -> [sprint speed, home-to-first, OAA, fielding runs prevented, arm strength, primary fielding position]."""
+    out = {}
+
+    def row(pid):
+        return out.setdefault(str(pid), [None] * 6)
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/sprint_speed?min_season={season}&max_season={season}&position=&team=&min=0&csv=true"):
+            x = row(r["player_id"]); x[0] = num(r.get("sprint_speed")); x[1] = num(r.get("hp_to_1b"))
+    except Exception as e:
+        print("  sprint speed failed:", e, file=sys.stderr)
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/outs_above_average?type=Fielder&startYear={season}&endYear={season}&split=no&team=&range=year&min=0&pos=&roles=&viz=hide&csv=true"):
+            x = row(r["player_id"]); x[2] = conv(r.get("outs_above_average"), "int"); x[3] = conv(r.get("fielding_runs_prevented"), "int"); x[5] = r.get("primary_pos_formatted")
+    except Exception as e:
+        print("  OAA failed:", e, file=sys.stderr)
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/arm-strength?type=player&year={season}&minThrows=10&pos=&team=&csv=true"):
+            x = row(r["player_id"]); x[4] = num(r.get("arm_overall"))
+    except Exception as e:
+        print("  arm strength failed:", e, file=sys.stderr)
+    return out
+
+
+def savant_pitchers(season):
+    """mlbId -> [xwOBA, xBA, xSLG, wOBA allowed] and the arsenal: mlbId -> [[code, name, usage, velo, spin, HB, IVB,
+    Stuff+, run value, RV/100, whiff %, put-away %, xwOBA, hard-hit %, pitches]]."""
+    xstats = {}
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/expected_statistics?type=pitcher&year={season}&position=&team=&min=1&csv=true"):
+            xstats[str(r["player_id"])] = [num(r.get("est_woba")), num(r.get("est_ba")), num(r.get("est_slg")), num(r.get("woba"))]
+    except Exception as e:
+        print("  pitcher expected stats failed:", e, file=sys.stderr)
+    by = {}
+    for typ, key in (("n_", "usage"), ("avg_speed", "velo"), ("avg_spin", "spin"), ("avg_break_x", "hb"), ("avg_break_z_induced", "ivb")):
+        try:
+            for r in get_csv(f"{SAVANT}/leaderboard/pitch-arsenals?year={season}&min=1&type={typ}&hand=&csv=true"):
+                for code in PITCHES:
+                    col = f"n_{code}" if typ == "n_" else f"{code}_{typ}"
+                    v = num(r.get(col))
+                    if v is not None:
+                        by.setdefault(str(r["pitcher"]), {}).setdefault(code, {})[key] = v
+        except Exception as e:
+            print(f"  arsenal {typ} failed:", e, file=sys.stderr)
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/pitch-arsenal-stats?type=pitcher&pitchType=&year={season}&team=&min=1&csv=true"):
+            code = (r.get("pitch_type") or "").lower()
+            p = by.setdefault(str(r["player_id"]), {}).setdefault(code, {})
+            p.update(rv=num(r.get("run_value")), rv100=num(r.get("run_value_per_100")), whiff=num(r.get("whiff_percent")),
+                     putaway=num(r.get("put_away")), xwoba=num(r.get("est_woba")), hh=num(r.get("hard_hit_percent")),
+                     n=conv(r.get("pitches"), "int"), usage2=num(r.get("pitch_usage")))
+    except Exception as e:
+        print("  arsenal stats failed:", e, file=sys.stderr)
+    return xstats, by
+
+
+def arsenal_rows(by, throws, fg_raw):
+    """Combine Savant's arsenal tables (and FanGraphs' Stuff+ by pitch) into one list per pitcher, most used first.
+    Horizontal break is turned to arm side positive (Savant's is from the catcher's view)."""
+    out = {}
+    for pid, pitches in by.items():
+        hand = throws.get(pid)
+        fg = fg_raw.get(pid, {})
+        rows = []
+        for code, p in pitches.items():
+            usage = p.get("usage") if p.get("usage") is not None else p.get("usage2")
+            if code not in PITCHES or not usage or usage < 0.5:  # a handful of misread pitches
+                continue
+            hb = p.get("hb")
+            if hb is not None and hand == "R":
+                hb = -hb
+            stuff = fg.get(f"sp_s_{FG_STUFF_KEY.get(code, '')}") if code in FG_STUFF_KEY and code != "st" else None
+            r1 = lambda v, d=1: None if v is None else round(v, d)
+            rows.append([code, PITCHES[code], r1(usage), r1(p.get("velo")), None if p.get("spin") is None else int(p["spin"]),
+                         r1(hb), r1(p.get("ivb")), None if stuff is None else int(round(stuff)),
+                         None if p.get("rv") is None else int(p["rv"]), r1(p.get("rv100")), r1(p.get("whiff")),
+                         r1(p.get("putaway")), r1(p.get("xwoba"), 3), r1(p.get("hh")), p.get("n")])
+        if rows:
+            out[pid] = sorted(rows, key=lambda r: -(r[2] or 0))
+    return out
+
+
+def espn_teams():
+    out = {}
+    try:
+        j = get_json(f"{ESPN}/teams")
+        for t in j["sports"][0]["leagues"][0]["teams"]:
+            t = t["team"]
+            abbr = ESPN_ALIASES.get(t["abbreviation"], t["abbreviation"])
+            out[abbr] = {"id": t["id"], "name": t.get("displayName"), "short": t.get("shortDisplayName") or t.get("name"),
+                         "logo": (t.get("logos") or [{}])[0].get("href", "")}
+    except Exception as e:
+        print("  ESPN teams failed:", e, file=sys.stderr)
+    return out
+
+
+def espn_records():
+    """abbr -> [wins, losses, runs scored, runs allowed] from ESPN's standings."""
+    out = {}
+    try:
+        j = get_json("https://site.api.espn.com/apis/v2/sports/baseball/mlb/standings?level=1")
+
+        def walk(n):
+            for c in n.get("children", []) or []:
+                walk(c)
+            for e in (n.get("standings") or {}).get("entries", []):
+                by = {s.get("type") or s.get("name"): s.get("value") for s in e.get("stats", [])}
+                abbr = ESPN_ALIASES.get(e["team"]["abbreviation"], e["team"]["abbreviation"])
+                out[abbr] = [conv(by.get("wins"), "int"), conv(by.get("losses"), "int"),
+                             conv(by.get("pointsfor"), "int"), conv(by.get("pointsagainst"), "int")]
+        walk(j)
+    except Exception as e:
+        print("  ESPN standings failed:", e, file=sys.stderr)
+    return out
+
+
+def write(name, obj):
+    p = DIR / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+    print(f"  wrote {name} ({p.stat().st_size // 1024} KB)")
+
+
+def past_season(year):
+    """One past season's FanGraphs lines (career columns only), downloaded once."""
+    path = DIR / "past" / f"{year}.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    print(f"past season {year}…")
+    hcols = [c for c in HIT_COLS if c[0] in CAREER_HIT]
+    pcols = [c for c in PIT_COLS if c[0] in CAREER_PIT]
+    teams = fg_team_map(fg_rows("bat", year, team="0,ts"))
+    hp, hr = player_rows(fg_rows("bat", year), hcols, teams, "hit")
+    pp, pr = player_rows(fg_rows("pit", year), pcols, teams, "pit")
+    d = {"season": year, "hit": {"cols": ["id", "team", "tms"] + [c[0] for c in hcols], "rows": hr},
+         "pit": {"cols": ["id", "team", "tms"] + [c[0] for c in pcols], "rows": pr},
+         "names": {k: v["name"] for k, v in {**hp, **pp}.items()}}
+    write(f"past/{year}.json", d)
+    return d
+
+
+def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names):
+    """Season-by-season lines for everyone who played this season, sharded by MLB id."""
+    hc = ["id", "team", "tms"] + CAREER_HIT
+    pc = ["id", "team", "tms"] + CAREER_PIT
+    pick = lambda row, cols, want: [row[cols.index(k)] for k in want]
+    current = {str(r[0]) for r in cur_hit} | {str(r[0]) for r in cur_pit}
+    careers = {}
+    for year in range(FIRST_PAST_SEASON, season):
+        try:
+            d = past_season(year)
+        except Exception as e:
+            print(f"  past season {year} failed: {e}", file=sys.stderr)
+            continue
+        for kind, block, want in (("hit", d["hit"], hc), ("pit", d["pit"], pc)):
+            for r in block["rows"]:
+                pid = str(r[0])
+                if pid in current:
+                    careers.setdefault(pid, {"hit": [], "pit": []})[kind].append([year] + pick(r, block["cols"], want)[1:])
+    for kind, rows, cols, want in (("hit", cur_hit, hit_cols, hc), ("pit", cur_pit, pit_cols, pc)):
+        for r in rows:
+            careers.setdefault(str(r[0]), {"hit": [], "pit": []})[kind].append([season] + pick(r, cols, want)[1:])
+    shards = [{} for _ in range(CAREER_SHARDS)]
+    for pid, c in careers.items():
+        shards[int(pid) % CAREER_SHARDS][pid] = {k: v for k, v in c.items() if v}
+    for i, s in enumerate(shards):
+        write(f"careers/{i}.json", {"cols": {"hit": ["season"] + hc[1:], "pit": ["season"] + pc[1:]}, "players": s})
+
+
+def main():
+    today = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=-5))).date()
+    season, start, end = season_dates(today)
+    last = last_game_day(season, start, end, today)
+    windows = {"season": [start.isoformat(), last.isoformat()],
+               "l30": [(last - timedelta(days=29)).isoformat(), last.isoformat()],
+               "l14": [(last - timedelta(days=13)).isoformat(), last.isoformat()]}
+    print(f"MLB {season}: games through {last}")
+    hit_cols = ["id", "team", "tms"] + [c[0] for c in HIT_COLS]
+    pit_cols = ["id", "team", "tms"] + [c[0] for c in PIT_COLS]
+    try:
+        tb = fg_rows("bat", season, team="0,ts")
+        fg_team = fg_team_map(tb)
+        hit, pit, teams = {}, {}, {}
+        hplayers, pplayers, raw_pit = {}, {}, {}
+        for w, (a, b) in windows.items():
+            print(f"FanGraphs {w}…")
+            rng = (None, None) if w == "season" else (a, b)
+            bat_rows = fg_rows("bat", season, *rng)
+            pit_raw = fg_rows("pit", season, *rng)
+            hp, hit[w] = player_rows(bat_rows, HIT_COLS, fg_team, "hit")
+            pp, pit[w] = player_rows(pit_raw, PIT_COLS, fg_team, "pit")
+            if w == "season":
+                hplayers, pplayers = hp, pp
+                raw_pit = {str(int(r["xMLBAMID"])): r for r in pit_raw if r.get("xMLBAMID")}
+            else:
+                for k, v in hp.items():
+                    hplayers.setdefault(k, v)
+                for k, v in pp.items():
+                    pplayers.setdefault(k, v)
+            teams[w] = {
+                "bat": team_rows(tb if w == "season" else fg_rows("bat", season, *rng, team="0,ts"), TEAM_BAT_COLS),
+                "pit": team_rows(fg_rows("pit", season, *rng, team="0,ts"), TEAM_PIT_COLS),
+                "sp": team_rows(fg_rows("sta", season, *rng, team="0,ts"), TEAM_PIT_COLS),
+                "rp": team_rows(fg_rows("rel", season, *rng, team="0,ts"), TEAM_PIT_COLS),
+            }
+            time.sleep(1)
+    except Exception as e:
+        print(f"FanGraphs failed ({e}); keeping the existing MLB files.", file=sys.stderr)
+        sys.exit(0)
+
+    print("MLB Stats API bios…")
+    bios = statsapi_bios(season)
+    for players in (hplayers, pplayers):
+        for pid, p in players.items():
+            b = bios.get(pid, {})
+            p["pos"] = b.get("pos") or (p.pop("fgpos", None) or "").split("/")[0] or ("P" if players is pplayers else "")
+            p.pop("fgpos", None)
+            p["bats"], p["throws"], p["born"], p["num"] = b.get("bats"), b.get("throws"), b.get("born"), b.get("num")
+            if b.get("team"):
+                p["cur"] = b["team"]  # on the roster now (may differ after a trade)
+    print("Savant…")
+    sav_hit = savant_hitters(season)
+    for pid, x in sav_hit.items():  # a fielder's Savant position when MLB lists him only as a DH or two-way player
+        if pid in hplayers and x[5] and hplayers[pid].get("pos") in ("", "DH", "TWP"):
+            hplayers[pid]["fpos"] = x[5]
+    xstats, arsenal_by = savant_pitchers(season)
+    throws = {pid: p.get("throws") for pid, p in pplayers.items()}
+    arsenal = arsenal_rows(arsenal_by, throws, raw_pit)
+
+    print("ESPN teams…")
+    et, rec = espn_teams(), espn_records()
+    team_info = {}
+    for abbr, (mlb, fg, lg, div) in TEAMS.items():
+        e = et.get(abbr, {})
+        r = rec.get(abbr) or [None] * 4
+        team_info[abbr] = {"id": e.get("id"), "mlb": mlb, "name": e.get("name") or abbr, "short": e.get("short") or abbr,
+                           "logo": e.get("logo", ""), "lg": lg, "div": div, "w": r[0], "l": r[1], "rs": r[2], "ra": r[3]}
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    write("season.json", {"season": season, "updated": now, "start": start.isoformat(), "end": end.isoformat(),
+                          "last": last.isoformat(), "over": last >= end or today > end, "windows": windows, "teams": team_info})
+    write("hitters.json", {"season": season, "cols": hit_cols, "players": hplayers, "rows": hit,
+                           "savantCols": ["sprint", "hp1b", "oaa", "frp", "arm", "fpos"],
+                           "savant": {k: v for k, v in sav_hit.items() if k in hplayers}})
+    write("pitchers.json", {"season": season, "cols": pit_cols, "players": pplayers, "rows": pit,
+                            "savantCols": ["xwoba", "xba", "xslg", "woba"], "savant": {k: v for k, v in xstats.items() if k in pplayers}})
+    write("teams.json", {"season": season, "bat": ["team"] + [c[0] for c in TEAM_BAT_COLS],
+                         "pit": ["team"] + [c[0] for c in TEAM_PIT_COLS], "windows": teams})
+    write("arsenal.json", {"season": season, "cols": ["code", "name", "usage", "velo", "spin", "hb", "ivb", "stuff", "rv",
+                                                      "rv100", "whiff", "putaway", "xwoba", "hh", "n"], "players": arsenal})
+    print("Careers…")
+    names = {**{k: v["name"] for k, v in hplayers.items()}, **{k: v["name"] for k, v in pplayers.items()}}
+    build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # Sports Tracker
 
-Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football** or **NFL**.
+Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football**, **NFL** or **MLB**.
 
 
 
@@ -261,3 +261,19 @@ Setting up the Worker (once):
 7. On the iPhone, open Sports Tracker from the Home Screen → ★ → **Turn on alerts** → **Send a test**.
 
 (`worker/wrangler.toml` is there to deploy with Wrangler instead.)
+
+## MLB
+
+Pick **MLB** in the sport menu. The advanced numbers are FanGraphs' and Baseball Savant's, so they match what you'd see on those sites.
+
+- **Live scores** (`#mlblive`): any day (‹ ›, or tap the date for a calendar), from MLB's Stats API: line score, inning, count, outs and runners for live games, probable pitchers before them, and winning, losing and saving pitchers after. Live games refresh every 30 seconds. Tap a game for three tabs: **Box score** (line score, batting and pitching lines with season AVG/OPS and ERA), **Statcast** (every batted ball from Savant's game feed, hardest-hit first, with exit velocity, launch angle, distance, xBA and bat speed; barrels highlighted; team totals with expected hits from xBA) and **Pitches** (each pitcher's mix: count, usage, average and max velocity, spin, induced vertical and horizontal break, whiffs, whiff % and CSW %). Tap a player for his page; **Back** reopens the game.
+- **Team stats** (`#mlbteams`): all 30 teams ranked (green top 8, red bottom 8). **Overview**: record, run differential per game, Pythagorean record (Pythagenpat, from runs scored and allowed) and "luck" (wins above it), wRC+, FIP, batting and pitching WAR. **Batting**, **Pitching**, **Rotation** and **Bullpen** groups, for the season or the last 30 or 14 days.
+- **Hitters** (`#mlbhitters`) and **Pitchers** (`#mlbpitchers`): leaderboards for the season or the last 30 or 14 days, filtered by position (hitters) or starters/relievers (pitchers) and by league, division or team. Each stat has a percentile bar among qualified players (pitchers: among starters or among relievers). Qualified: 3.1 plate appearances per team game; an inning per team game for starters, a third of one for relievers; a checkbox shows everyone else, grayed.
+  - Hitter groups: **Standard** (PA, HR, R, RBI, SB, slash line, wRC+), **Value** (wRC+, wOBA, xwOBA, ISO, Off, BsR, Def, WAR), **Plate discipline** (BB%, K%, Chase %, Z-Swing %, Z-Contact %, Whiff %, SwStr %), **Batted ball** (EV, EV90, max EV, Barrel %, Hard-hit %, LA, GB %, Pull %, HR/FB), **Expected** (xwOBA, wOBA − xwOBA, xBA, xSLG, BABIP), **Bat tracking** (bat speed, squared-up %, blast %, sprint speed, OAA) and **Running & defense** (sprint speed, home to first, OAA, fielding runs prevented, arm strength, BsR, Def).
+  - Pitcher groups: **Standard**, **Run prevention** (ERA, FIP, xFIP, SIERA, xERA, xwOBA allowed, WAR), **Strikeouts & whiffs** (K%, BB%, K−BB%, SwStr %, CSW %, Chase %, Whiff %, F-Strike %, Zone %), **Contact allowed** (EV, Barrel %, Hard-hit %, GB %, HR/FB, BABIP, LOB %) and **Stuff & pitch models** (Stuff+, Location+, Pitching+, fastball velocity, K−BB %, and gmLI for relievers).
+  - Savant's sprint speed, OAA, arm strength and pitchers' xwOBA are season numbers, so they're blank in the 30- and 14-day windows.
+- **Standings** (`#mlbstandings`): from ESPN. **Divisions** or **Wild card** (division leaders, then the wild-card race with games ahead of or behind the last spot). Both add runs scored and allowed, run differential and the Pythagorean record.
+- **Player pages** (`#mlbplayer-<MLB id>`): bio from MLB's Stats API, links to his Savant and FanGraphs pages, **Savant-style percentile sliders** (red good, blue bad, for the season or the last 30 or 14 days) for hitting (wRC+, xwOBA, xBA, xSLG, ISO, exit velocity, EV90, barrels, hard-hit, bat speed, squared-up, chase, whiff, K, BB, sprint speed, BsR, OAA, arm, Def, WAR) and/or pitching (xERA, FIP, SIERA, xwOBA, K, whiff, chase, CSW, K−BB, BB, first-pitch strikes, contact allowed, fastball velocity, Stuff+, Location+, Pitching+, WAR), the pitch **arsenal** (usage, velocity, spin, induced vertical and arm-side break, Stuff+, run value and run value per 100, whiff %, put-away %, xwOBA and hard-hit % by pitch), this season's game log, and a career table of FanGraphs lines since 2015. Two-way players get both sides.
+- **Team pages** (`#mlbteam-<ABBR>`): record, run differential and Pythagorean record, where the team ranks in offense (wRC+), baserunning, defense, rotation and bullpen FIP and staff Stuff+, the next five and last ten games, and every hitter and pitcher's season.
+
+`scripts/fetch_mlb.py` builds `data/mlb/` and runs in the daily GitHub Action: FanGraphs' leaderboards (season, last 30 days and last 14 days, ending at the last day with games; team totals with starters and relievers apart), Savant's sprint speed, outs above average, arm strength, pitcher expected stats and pitch arsenals, positions and handedness from MLB's Stats API, and records from ESPN. Past seasons' FanGraphs lines (2015 on) are downloaded once into `data/mlb/past/`, and the career tables are split into `data/mlb/careers/` so a player page downloads one small file. If FanGraphs can't be reached the old files stay, so the site keeps the last good numbers. In the offseason the windows cover the last 30 and 14 days of the regular season. Live scores, box scores, game feeds, game logs and bios load straight from MLB and Savant in the browser.

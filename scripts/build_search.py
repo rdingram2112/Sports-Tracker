@@ -1,8 +1,8 @@
 """Builds data/search.json: every team and player the site has a page for, for the header search.
 
 Rows are [name, league, kind, id, team, extra, logo, games]:
-  league  nba | ncaab | nfl | cfb
-  kind    team | player (basketball) | qb | rb | wr | dl (football page types)
+  league  nba | ncaab | nfl | cfb | mlb
+  kind    team | player (basketball, baseball) | qb | rb | wr | dl (football page types)
   id      what the page's link uses (team abbreviation or id, player id)
   team    the player's team abbreviation (blank for teams)
   extra   position for players; nickname / short name for teams (searched too)
@@ -73,12 +73,33 @@ def football(league, rows):
     rows.extend(v[1] for v in best.values())
 
 
+def baseball(rows):
+    season = read("mlb/season.json")
+    if not season:
+        return
+    for abbr, t in season["teams"].items():
+        rows.append([t.get("name") or abbr, "mlb", "team", abbr, abbr, t.get("short", ""), t.get("logo", ""), 0])
+    best = {}
+    for f in ("hitters", "pitchers"):
+        d = read(f"mlb/{f}.json")
+        if not d:
+            continue
+        gi = d["cols"].index("g")
+        for r in d["rows"].get("season", []):
+            pid, n = str(r[0]), r[gi] or 0
+            p = d["players"].get(pid, {})
+            if pid not in best or n > best[pid][0]:
+                best[pid] = (n, [p.get("name", pid), "mlb", "player", pid, r[1], p.get("pos", ""), "", n])
+    rows.extend(v[1] for v in best.values())
+
+
 def main():
     rows = []
     for lg in ("nba", "ncaab"):
         basketball(lg, rows)
     for lg in ("nfl", "cfb"):
         football(lg, rows)
+    baseball(rows)
     OUT.write_text(json.dumps({"cols": ["name", "league", "kind", "id", "team", "extra", "logo", "games"], "rows": rows},
                               separators=(",", ":"), ensure_ascii=False))
     print(f"search index: {len(rows)} entries, {OUT.stat().st_size // 1024} KB")
