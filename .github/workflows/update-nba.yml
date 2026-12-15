@@ -58,6 +58,10 @@ jobs:
         continue-on-error: true  # FanGraphs being down shouldn't block the other sports
         run: python3 scripts/fetch_mlb_payroll.py
 
+      - name: Fetch NFL salary caps
+        continue-on-error: true  # OverTheCap being down shouldn't block the other sports
+        run: python3 scripts/fetch_nfl_payroll.py
+
       - name: Build the search list
         continue-on-error: true
         run: python3 scripts/build_search.py

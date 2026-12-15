@@ -1693,6 +1693,10 @@ td.pay-o.r, i.pay-o.r { background: #eceff3 !important; color: #5a6472; font-wei
   :root:not([data-theme="light"]) td.pay-o.a, :root:not([data-theme="light"]) i.pay-o.a { background: #1f3d18 !important; color: #bfe8b2; }
   :root:not([data-theme="light"]) td.pay-o.r, :root:not([data-theme="light"]) i.pay-o.r { background: #2a313c !important; color: #aab4c2; }
 }
+.npay-sub { display: block; font-size: 11px; color: var(--muted); }
+.npay-pl { color: inherit; font-weight: 600; text-decoration: none; }
+.npay-pl:hover { text-decoration: underline; }
+td.npay-cur { font-weight: 700; }
 .pay-sub td { text-align: left !important; font-weight: 600; color: var(--muted); background: var(--head-bg); }
 .pay-tot td { border-top: 2px solid var(--line); }
 :root[data-theme="dark"] .pay-pos { color: #5fd38a; } :root[data-theme="dark"] .pay-neg { color: #ff7b72; }
@@ -2034,6 +2038,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   <section id="view-team" hidden><div class="pp" id="bbteam-body"></div></section>
   <section id="view-standings" hidden><div class="st-view" id="bbst-body"></div></section>
   <section id="view-cfbstandings" hidden><div class="st-view" id="fbst-body"></div></section>
+  <section id="view-cfbpayroll" hidden><div class="pay" id="npay-body"></div></section>
   <section id="view-cfbleaders" hidden>
     <div class="lw">
       <div class="lw-controls">
@@ -2370,12 +2375,12 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll"];
+const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
-  nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"]],
+  nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"], ["cfbpayroll", "Payroll"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
   mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"], ["mlbpayroll", "Payroll"]],
   favs: [["favs", "Your teams"]],
@@ -8178,10 +8183,11 @@ function render() {
   headlines.standings = headlines.cfbstandings = "Standings";
   headlines.cfbrecruit = "College football recruiting";
   headlines.cfbleaders = "NFL weekly leaders";
+  headlines.cfbpayroll = "NFL salary caps";
   headlines.favs = "Your teams";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "payroll", "favs"].includes(state.view) || isMlbView(state.view);
-  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders"].includes(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "cfbpayroll", "leaders", "payroll", "favs"].includes(state.view) || isMlbView(state.view);
+  document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders", "cfbpayroll"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
   const sport = sportOf(state.view);
@@ -8226,7 +8232,7 @@ function render() {
   document.getElementById("notes-players").hidden = state.view !== "players";
   document.getElementById("notes-live").hidden = state.view !== "live";
   document.getElementById("notes-team").hidden = noGameWindow;
-  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders"].includes(state.view);
+  document.getElementById("notes-cfb").hidden = !isFbView(state.view) || FB === "nfl" || ["cfbqb", "cfbteam", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders", "cfbpayroll"].includes(state.view);
 
   document.querySelectorAll(".seg button[data-n]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === state.n)));
   const custom = document.getElementById("custom-n");
@@ -8252,6 +8258,7 @@ function render() {
   else if (state.view === "cfbteam") { renderCfbTeamPage(); renderCtRecruiting(); syncCtTabs(); }
   else if (state.view === "cfbrecruit") renderRecruiting();
   else if (state.view === "cfbleaders") renderNflLeaders();
+  else if (state.view === "cfbpayroll") renderNflPayroll();
   else if (state.view === "favs") renderFavs();
   else if (state.view === "cfblive") renderCfbLive();
   else if (state.view === "standings" || state.view === "cfbstandings") renderStandings();
@@ -8496,7 +8503,7 @@ function payGet() {
   return null;
 }
 // $41.2M / $950K
-const payM = v => v == null ? "—" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`;
+const payM = v => v == null ? "—" : v === 0 ? "$0" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`;
 const paySigned = v => v == null ? "—" : (v < 0 ? "−" : "+") + payM(Math.abs(v));
 // non-repeater luxury tax: $1.50 per dollar over for the first $5M, then 1.75, 2.50, 3.25 and +0.50 for each $5M after
 function payTax(over) {
@@ -8555,6 +8562,7 @@ function renderNbaPayroll() {
   if (!d) { body.innerHTML = `<div class="gd-msg">${pay.err ? "Couldn't load the payroll data." : "Loading…"}</div>`; return; }
   const c = d.cap[d.years[0]];
   if (pay.team && !d.teams[pay.team]) pay.team = null;
+  document.getElementById("season").textContent = `NBA · ${d.season} salaries`;
   document.getElementById("updated").textContent = `${d.season} salaries · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
   const tabs = `<div class="seg pay-tabs" role="group">${[["teams", "Teams"], ["players", "Top salaries"]].map(([k, l]) =>
     `<button type="button" data-paytab="${k}" aria-pressed="${!pay.team && pay.tab === k}">${l}</button>`).join("")}</div>`;
@@ -8626,7 +8634,7 @@ function payTeamHtml(d, abbr) {
   return `<div class="pay-team">
     <div class="pay-head"><button type="button" class="pay-back" data-payback>← All teams</button>
       <span class="pay-tn big">${payTeamLogo(t)}<span><b>${esc(t.name)}</b>${payBadge(st)}</span></span>
-      <a href="${bbHash("team-" + encodeURIComponent(abbr))}" class="pay-link">Team page →</a></div>
+      <a href="#${bbHash("team-" + encodeURIComponent(abbr))}" class="pay-link">Team page →</a></div>
     <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
     ${payBar(total, c, false)}
     <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${live.map(p => row(p, false)).join("")}${
@@ -10316,6 +10324,126 @@ function renderMlb() {
 }
 
 /* ====================================================================================================
+   NFL payroll: OverTheCap cap sheets (data/nfl/payroll.json from the daily update).
+   ==================================================================================================== */
+const npay = { data: null, err: false, loading: false, tab: "teams", team: null, sort: "space", dir: "desc", psort: "apy", pdir: "desc", pos: "all" };
+function npayGet() {
+  if (npay.data || npay.loading || npay.err) return npay.data;
+  npay.loading = true;
+  fetch("data/nfl/payroll.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { npay.data = d; }).catch(() => { npay.err = true; })
+    .finally(() => { npay.loading = false; if (state.view === "cfbpayroll") render(); });
+  return null;
+}
+const NPAY_GROUPS = [["all", "All positions"], ["QB", "Quarterbacks"], ["RB", "Running backs"], ["WR", "Wide receivers"], ["TE", "Tight ends"], ["OL", "Offensive line"],
+  ["IDL", "Interior D-line"], ["ED", "Edge rushers"], ["LB", "Linebackers"], ["CB", "Cornerbacks"], ["S", "Safeties"], ["ST", "Special teams"]];
+const npayGroup = pos => ["LT", "LG", "C", "RG", "RT", "OL", "G", "T"].includes(pos) ? "OL" : pos === "FB" ? "RB" : ["K", "P", "LS"].includes(pos) ? "ST" : pos;
+const npayLink = p => p[1] && p[2] ? `<a href="#${fbHash(`${p[2]}-${p[1]}`)}" class="npay-pl">${esc(p[3])}</a>` : `<b>${esc(p[3])}</b>`;
+const npayShot = p => p[1] ? `<span class="shot" data-init="${esc(initials(p[3]))}"><img src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${encodeURIComponent(p[1])}.png&amp;w=96&amp;h=70&amp;scale=crop" alt="" loading="lazy" width="30" height="30"></span>` : `<span class="shot noimg" data-init="${esc(initials(p[3]))}"></span>`;
+function npayStatus(space) {
+  if (space == null) return null;
+  return space < 0 ? ["Over the cap", "a2"] : space < 5e6 ? ["Tight", "tx"] : space < 20e6 ? ["Some room", "oc"] : ["Room to spend", "cs"];
+}
+function renderNflPayroll() {
+  const el = document.getElementById("npay-body");
+  document.getElementById("updated").textContent = "";
+  const d = npayGet();
+  if (!d) { el.innerHTML = `<div class="gd-msg">${npay.err ? "Couldn't load the cap data." : "Loading…"}</div>`; return; }
+  document.getElementById("season").textContent = `NFL · ${d.season} league year`;
+  document.getElementById("updated").textContent = `${d.season} league year · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  if (npay.team && !d.teams[npay.team]) npay.team = null;
+  const tabs = `<div class="seg pay-tabs" role="group">${[["teams", "Teams"], ["players", "Top contracts"]].map(([k, l]) =>
+    `<button type="button" data-npaytab="${k}" aria-pressed="${!npay.team && npay.tab === k}">${l}</button>`).join("")}</div>`;
+  const capLine = `<div class="pay-caps">${Object.entries(d.caps).map(([y, c]) => `<span><small>${y} cap${Number(y) > d.season ? " (proj.)" : ""}</small><b>${payM(c)}</b></span>`).join("")}</div>`;
+  el.innerHTML = tabs + (npay.team ? npayTeamHtml(d, npay.team) : capLine + (npay.tab === "players" ? npayPlayersHtml(d) : npayTeamsHtml(d)));
+}
+const NPAY_TCOLS = [["space", "Cap space"], ["liab", "Cap spending"], ["dead", "Dead money"], ["n", "Contracts"], ["top", "Top cap hit"], ["next", "Next yr space"], ["nextLiab", "Next yr committed"]];
+function npayTeamsHtml(d) {
+  const ny = d.season + 1, hasNext = d.caps[ny] != null;
+  const rows = Object.entries(d.teams).map(([abbr, t]) => {
+    const top = t.players.filter(p => p[5][0]).sort((a, b) => b[5][0] - a[5][0])[0];
+    return { abbr, t, space: t.space[0], liab: t.liabilities[0], dead: t.deadTotal?.[0] ?? t.dead.reduce((s, x) => s + (x[1][0] || 0), 0), n: t.players.filter(p => p[5][0]).length,
+      top: top ? top[5][0] : null, topP: top, next: hasNext ? t.space[1] : null, nextLiab: t.top51[1], st: npayStatus(t.space[0]) };
+  });
+  const sign = npay.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[npay.sort] ?? -1e12) - (b[npay.sort] ?? -1e12)));
+  const arrow = k => k === npay.sort ? (npay.dir === "asc" ? " ▲" : " ▼") : "";
+  const cell = (r, k) => k === "n" ? r.n : k === "space" || k === "next" ? (r[k] == null ? "—" : `<span class="${r[k] >= 0 ? "pay-pos" : "pay-neg"}">${paySigned(r[k])}</span>`)
+    : k === "top" ? (r.topP ? `${payM(r.top)}<small class="npay-sub">${esc(r.topP[3])}</small>` : "—") : payM(r[k]);
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl"><thead><tr><th class="pay-tm">Team</th>${
+    NPAY_TCOLS.map(([k, l]) => `<th class="${k === npay.sort ? "on" : ""}"><button type="button" data-npaysort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr data-npayteam="${esc(r.abbr)}"><td class="pay-tm"><span class="pay-tn">${payTeamLogo(r.t)}<span><b>${esc(r.t.short || r.abbr)}</b>${payBadge(r.st)}</span></span></td>${
+      NPAY_TCOLS.map(([k]) => `<td class="${k === npay.sort ? "on" : ""}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">From OverTheCap. Cap space is what each team has left under its own ${d.season} cap (the league's ${payM(d.caps[d.season])} plus money carried over from last year and adjustments), and cap spending is everything counting against it: the roster, practice squad, injured reserve and dead money (players released or traded whose bonuses still count). Next year uses OverTheCap's projected ${ny} cap and counts each team's top 51 contracts, the offseason rule. Tap a team for its cap sheet.</p>`;
+}
+function npayPlayersHtml(d) {
+  const rows = [];
+  for (const [abbr, t] of Object.entries(d.teams)) for (const p of t.players) {
+    if (!p[12] || (npay.pos !== "all" && npayGroup(p[4]) !== npay.pos)) continue;
+    rows.push({ abbr, p, apy: p[12], total: p[11], gtd: p[13], pct: p[11] ? p[13] / p[11] * 100 : null, cap: p[5][0], yrs: p[5].filter(v => v != null).length });
+  }
+  const sign = npay.pdir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[npay.psort] ?? -1) - (b[npay.psort] ?? -1)) || b.apy - a.apy);
+  const cols = [["apy", "APY"], ["total", "Total value"], ["gtd", "Guaranteed"], ["pct", "% gtd"], ["cap", `${d.season} cap hit`], ["yrs", "Years left"]];
+  const arrow = k => k === npay.psort ? (npay.pdir === "asc" ? " ▲" : " ▼") : "";
+  const fmt = (r, k) => k === "pct" ? (r.pct == null ? "—" : r.pct.toFixed(0) + "%") : k === "yrs" ? r.yrs : payM(r[k]);
+  return `<div class="lw-controls"><label class="cfb-filter" for="npay-pos"><span>Position</span><select id="npay-pos">${NPAY_GROUPS.map(([k, l]) => `<option value="${k}"${k === npay.pos ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
+  <div class="qblog-wrap"><table class="box qblog pay-tbl pay-pl"><thead><tr><th colspan="2">Player</th>${
+    cols.map(([k, l]) => `<th class="${k === npay.psort ? "on" : ""}"><button type="button" data-npaypsort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
+    rows.slice(0, 150).map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="pay-who">${npayShot(r.p)}<span>${npayLink(r.p)}<small><button type="button" data-npayteam="${esc(r.abbr)}">${esc(r.abbr)}</button>${r.p[4] ? " · " + esc(r.p[4]) : ""}</small></span></td>${
+      cols.map(([k]) => `<td class="${k === npay.psort ? "on" : ""}">${fmt(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">The 150 richest current contracts by average per year (APY)${npay.pos === "all" ? "" : " at this position"}. Total value and guarantees are for the whole deal, as signed; the cap hit is what it counts this season. Years left counts seasons with a cap number on the books, this one included. Tap a column to sort, a player for his page (where the site has one) or a team for its cap sheet.</p>`;
+}
+function npayTeamHtml(d, abbr) {
+  const t = d.teams[abbr], ys = d.years;
+  const used = ys.map((_, i) => t.players.some(p => p[5][i] != null));
+  const st = npayStatus(t.space[0]);
+  const dead0 = t.deadTotal?.[0] ?? t.dead.reduce((s, x) => s + (x[1][0] || 0), 0);
+  const cap0 = t.liabilities[0] != null && t.space[0] != null ? t.liabilities[0] + t.space[0] : null;
+  const facts = [["Cap space", paySigned(t.space[0])], ["Team cap", payM(cap0)], ["Cap spending", payM(t.liabilities[0])], ["Dead money", payM(dead0)],
+    [`${ys[1]} space (proj.)`, d.caps[ys[1]] != null ? paySigned(t.space[1]) : "—"], [`${ys[1]} committed`, payM(t.top51[1])]];
+  const players = t.players.slice().sort((a, b) => (b[5][0] ?? -1) - (a[5][0] ?? -1) || (b[5][1] ?? 0) - (a[5][1] ?? 0));
+  const row = p => `<tr><td class="pay-who">${npayShot(p)}<span>${npayLink(p)}<small>${esc(p[4] || "")}${p[12] ? ` · ${payM(p[12])}/yr` : ""}</small></span></td>${
+    ys.map((y, i) => used[i] ? `<td${i === 0 ? ' class="npay-cur"' : ""}>${p[5][i] == null ? "" : payM(p[5][i])}</td>` : "").join("")}<td>${payM(p[6])}</td><td>${payM(p[7])}</td><td>${payM(p[8])}</td><td>${payM(p[9])}</td><td>${
+    p[10] == null ? "—" : `<span class="${p[10] >= 0 ? "pay-pos" : "pay-neg"}">${paySigned(p[10])}</span>`}</td></tr>`;
+  const head = `<tr><th>Player</th>${ys.map((y, i) => used[i] ? `<th>${y}</th>` : "").join("")}<th>Base</th><th>Prorated bonus</th><th>Gtd salary</th><th>Dead if cut</th><th>Cap savings</th></tr>`;
+  const span = used.filter(Boolean).length + 6;
+  const deadRows = t.dead.filter(x => x[1].some(v => v)).sort((a, b) => (b[1][0] || 0) - (a[1][0] || 0));
+  const list = (title, arr) => arr.length ? `<p class="pp-note"><b>${title} (${payM(arr.reduce((s, x) => s + (x[1] || 0), 0))}):</b> ${arr.map(([n, v]) => `${esc(n)} ${payM(v)}`).join(", ")}.</p>` : "";
+  return `<div class="pay-team">
+    <div class="pay-head"><button type="button" class="pay-back" data-npayback>← All teams</button>
+      <span class="pay-tn big">${payTeamLogo(t)}<span><b>${esc(t.name)}</b>${payBadge(st)}</span></span>
+      <a href="#${fbHash("team-" + t.id)}" class="pay-link">Team page →</a></div>
+    <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${players.map(row).join("")}${
+      deadRows.length ? `<tr class="pay-sub"><td colspan="${span}">Dead money — released or traded players still counting against the cap</td></tr>${deadRows.map(([n, v]) => `<tr><td class="pay-who"><span class="shot noimg" data-init="${esc(initials(n))}"></span><span><b>${esc(n)}</b></span></td>${
+        ys.map((y, i) => used[i] ? `<td>${v[i] == null ? "" : payM(v[i])}</td>` : "").join("")}<td colspan="5"></td></tr>`).join("")}` : ""}
+      <tr class="pay-tot"><td><b>Cap spending</b></td>${ys.map((y, i) => used[i] ? `<td><b>${payM(i === 0 ? t.liabilities[i] : t.top51[i])}</b></td>` : "").join("")}<td colspan="5"></td></tr></tbody></table></div>
+    ${list("Practice squad", t.ps)}${list("Injured reserve", t.ir)}
+    <p class="pp-note">Cap numbers by season from OverTheCap (players with a ${ys[0]} number first). This season's cap number splits into base salary, prorated bonus (signing and option bonuses spread over the deal) and other bonuses. Dead if cut and Cap savings are what releasing him before June 1 would leave on the cap and free up (negative = it would cost cap room). The ${ys[0]} total counts everyone; later seasons count the top 51 contracts.</p>
+  </div>`;
+}
+document.getElementById("view-cfbpayroll").addEventListener("click", e => {
+  const b = e.target.closest("[data-npaytab],[data-npaysort],[data-npaypsort],[data-npayteam],[data-npayback]");
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.npaytab) { npay.tab = ds.npaytab; npay.team = null; }
+  else if (ds.npaysort) { npay.dir = ds.npaysort === npay.sort && npay.dir === "desc" ? "asc" : "desc"; npay.sort = ds.npaysort; }
+  else if (ds.npaypsort) { npay.pdir = ds.npaypsort === npay.psort && npay.pdir === "desc" ? "asc" : "desc"; npay.psort = ds.npaypsort; }
+  else if (ds.npayteam) { npay.team = ds.npayteam; window.scrollTo(0, 0); }
+  else if ("npayback" in ds) npay.team = null;
+  renderNflPayroll();
+});
+document.getElementById("view-cfbpayroll").addEventListener("change", e => {
+  if (e.target.id === "npay-pos") { npay.pos = e.target.value; renderNflPayroll(); }
+});
+document.getElementById("npay-body").addEventListener("error", e => {
+  if (e.target.tagName !== "IMG" || !e.target.closest(".shot")) return;
+  e.target.parentNode.classList.add("noimg");
+  e.target.remove();
+}, true);
+
+/* ====================================================================================================
    MLB payroll: FanGraphs RosterResource contracts (data/mlb/payroll.json from the daily update), measured against
    the competitive balance tax (CBT) thresholds.
    ==================================================================================================== */
@@ -10487,6 +10615,7 @@ const viewFromHash = () => {
   if (t) { state.cfbTeamId = t[1]; return "cfbteam"; }
   if (!h) return startView();
   if ((h === "leaders" || h === "payroll") && BB !== "nba") return "players";  // NBA-only pages
+  if ((h === "cfbleaders" || h === "cfbpayroll") && FB !== "nfl") return "cfbplayers";  // NFL-only pages
   return VIEWS.includes(h) && !["player", "cfbqb", "cfbteam", "team"].includes(h) ? h : "stats";
 };
 // Opening the app (no page in the address) lands on live scores for the sport used last.
@@ -10520,6 +10649,7 @@ function setView(v) {
   if (state.view === "mlbteam" && !state.mlbTeamAbbr) state.view = "mlbteams";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
+  if (state.view === "cfbpayroll" && FB !== "nfl") state.view = "cfbplayers";  // salary caps: NFL only
   if (state.view === "leaders" && BB !== "nba") state.view = "players";  // nightly leaders: NBA only
   if (state.view === "payroll" && BB !== "nba") state.view = "players";  // payrolls: NBA only
   save("st.lastSport", sportOf(state.view));
