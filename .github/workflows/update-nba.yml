@@ -46,6 +46,10 @@ jobs:
         continue-on-error: true  # a bad NFL download shouldn't block the NBA and college updates
         run: python3 scripts/fetch_nfl.py
 
+      - name: Fetch NBA payrolls
+        continue-on-error: true  # Basketball-Reference being down shouldn't block the other sports
+        run: python3 scripts/fetch_nba_payroll.py
+
       - name: Fetch MLB stats
         continue-on-error: true  # FanGraphs or Savant being down shouldn't block the other sports
         run: python3 scripts/fetch_mlb.py

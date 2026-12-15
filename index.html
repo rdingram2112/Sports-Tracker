@@ -1612,6 +1612,62 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 @media (max-width: 600px) { .bt-hint { display: block; } }
 .bt-hint { display: none; font-size: 12.5px; color: var(--muted); margin: -4px 0 4px; }
 /* NFL weekly leaders */
+/* NBA payroll */
+.pay { display: grid; gap: 12px; }
+.pay-tabs { justify-self: start; }
+.pay-caps, .pay-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pay-caps span, .pay-facts span { display: grid; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 92px; }
+.pay-caps small, .pay-facts small { color: var(--muted); font-size: 12px; }
+.pay-caps b, .pay-facts b { font-variant-numeric: tabular-nums; }
+.pay .qblog-wrap { width: fit-content; max-width: 100%; }
+.pay .qblog th, .pay .qblog td { padding-inline: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay th button { all: unset; cursor: pointer; font: inherit; color: inherit; }
+.pay-tbl tr[data-payteam] { cursor: pointer; }
+.pay-tbl tr[data-payteam]:hover b { text-decoration: underline; }
+.pay-tbl .pay-tm, .pay-tbl .pay-who, .pay-tbl .pay-note, .pay-tbl .pay-opts { text-align: left; }
+.pay-tn { display: flex; align-items: center; gap: 8px; }
+.pay-tn > span:last-child { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.pay-tn.big b { font-size: 20px; }
+.pay-tn.big .logo, .pay-tn.big .logo img { width: 36px !important; height: 36px !important; }
+.pay-st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.pay-st.uf { background: #e8eefc; color: #2f4fa8; }
+.pay-st.cs { background: #e3f5e8; color: #17713a; }
+.pay-st.oc { background: #eef0f3; color: #4a5565; }
+.pay-st.tx { background: #fff1d6; color: #8a5a00; }
+.pay-st.a1 { background: #ffe3d1; color: #a1420c; }
+.pay-st.a2 { background: #fde0e0; color: #a51d1d; }
+.pay-bar { position: relative; display: block; height: 12px; min-width: 220px; border-radius: 6px; background: var(--head-bg); margin: 14px 0 18px; }
+.pay-bar.sm { height: 8px; min-width: 160px; margin: 0; }
+.pay-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: #4a8f5c; }
+.pay-fill.uf { background: #5b7fd6; } .pay-fill.oc { background: #8592a3; } .pay-fill.tx { background: #d99a1e; }
+.pay-fill.a1 { background: #e0692a; } .pay-fill.a2 { background: #cf3434; }
+.pay-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--fg); opacity: 0.55; }
+.pay-tick em { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font: 600 11px/1.6 inherit; font-style: normal; color: var(--muted); white-space: nowrap; }
+.pay-team > .pay-bar { max-width: 720px; }
+.pay-team { display: grid; gap: 12px; }
+.pay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.pay-back, .pay-inl { all: unset; cursor: pointer; color: var(--accent); }
+.pay-back:hover, .pay-inl:hover, .pay-link:hover { text-decoration: underline; }
+.pay-link { color: var(--accent); text-decoration: none; margin-left: auto; }
+.pay-who { display: flex; align-items: center; gap: 8px; }
+.pay-who > span:last-child { display: grid; }
+.pay-who button { all: unset; cursor: pointer; font-weight: 600; }
+.pay-who small button { font-weight: 400; color: var(--accent); }
+.pay-who button:hover { text-decoration: underline; }
+.pay-who small { color: var(--muted); font-size: 12px; }
+.pay .shot { width: 30px; height: 30px; flex: none; }
+.pay .shot.noimg::before { font-size: 11px; }
+.pay-opt { font-size: 10px; font-weight: 700; margin-left: 2px; padding: 0 3px; border-radius: 3px; }
+.pay-opt.p { background: #dbe8ff; color: #224fa3; }
+.pay-opt.t { background: #ffe9c7; color: #8a5a00; }
+.pay-pos { color: #17713a; } .pay-neg { color: #b42318; }
+.pay-tbl .pay-note { white-space: normal !important; min-width: 220px; max-width: 360px; font-size: 12px; color: var(--muted); }
+.pay-sub td { text-align: left !important; font-weight: 600; color: var(--muted); background: var(--head-bg); }
+.pay-tot td { border-top: 2px solid var(--line); }
+:root[data-theme="dark"] .pay-pos { color: #5fd38a; } :root[data-theme="dark"] .pay-neg { color: #ff7b72; }
+:root[data-theme="dark"] .pay-st, :root[data-theme="dark"] .pay-opt { filter: brightness(0.85) saturate(1.2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pay-pos { color: #5fd38a; } :root:not([data-theme="light"]) .pay-neg { color: #ff7b72; } }
+@media (max-width: 700px) { .pay-barh { display: none; } .pay-tbl .pay-note { display: none; } }
 .lw { display: grid; gap: 12px; }
 .lw-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .lw-pos button { padding-inline: 10px; }
@@ -1825,6 +1881,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
     </div>
   </section>
 
+  <section id="view-payroll" hidden><div class="pay" id="pay-body"></div></section>
   <section id="view-leaders" hidden>
     <div class="lw">
       <div class="lw-controls">
@@ -2273,10 +2330,10 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam"];
+const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
-  nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"]],
+  nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
@@ -8063,6 +8120,7 @@ function render() {
   headlines.live = "Live scores";
   headlines.player = "Player";
   headlines.leaders = "NBA nightly leaders";
+  headlines.payroll = "NBA payrolls";
   headlines.cfb = `${LG().name} matchups`;
   headlines.cfbteams = `${LG().name} team stats`;
   headlines.cfbplayers = `${LG().name} ` + { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends", EDGE: "edge rushers", DL: "interior defensive linemen", LB: "linebackers", CB: "cornerbacks", S: "safeties" }[cfbpos.pos];
@@ -8074,7 +8132,7 @@ function render() {
   headlines.cfbleaders = "NFL weekly leaders";
   headlines.favs = "Your teams";
   headlines.team = "Team";
-  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "favs"].includes(state.view) || isMlbView(state.view);
+  const noGameWindow = ["players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "standings", "cfbstandings", "team", "cfbrecruit", "cfbleaders", "leaders", "payroll", "favs"].includes(state.view) || isMlbView(state.view);
   document.getElementById("cfb-statbar").hidden = !isFbView(state.view) || ["cfbqb", "cfblive", "cfbstandings", "cfbrecruit", "cfbleaders"].includes(state.view);
   document.querySelector(".cfb-adjwrap").hidden = state.view === "cfbplayers";
   // Sport menu and the views it offers
@@ -8131,6 +8189,7 @@ function render() {
   else if (state.view === "matchups") renderMatchups();
   else if (state.view === "players") renderPlayers();
   else if (state.view === "leaders") renderNbaLeaders();
+  else if (state.view === "payroll") renderNbaPayroll();
   else if (state.view === "live") renderLive();
   else if (state.view === "player") renderPlayerPage();
   else if (state.view === "cfb") renderCfb();
@@ -8366,6 +8425,175 @@ document.getElementById("view-leaders").addEventListener("click", e => {
 });
 document.getElementById("nl-day").addEventListener("change", e => { nl.day = e.target.value; renderNbaLeaders(); });
 document.getElementById("nl-body").addEventListener("error", e => {
+  if (e.target.tagName !== "IMG" || !e.target.closest(".shot")) return;
+  e.target.parentNode.classList.add("noimg");
+  e.target.remove();
+}, true);
+
+/* ====================================================================================================
+   NBA payroll: every team's salary sheet (data/nba/payroll.json from the daily update — Basketball-Reference
+   contracts matched to ESPN players), measured against the cap, tax line and aprons.
+   ==================================================================================================== */
+const pay = { data: null, err: false, loading: false, tab: "teams", team: null, sort: "total", dir: "desc", psort: "sal", pdir: "desc" };
+function payGet() {
+  if (pay.data || pay.loading || pay.err) return pay.data;
+  pay.loading = true;
+  fetch("data/nba/payroll.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { pay.data = d; }).catch(() => { pay.err = true; })
+    .finally(() => { pay.loading = false; if (state.view === "payroll") render(); });
+  return null;
+}
+// $41.2M / $950K
+const payM = v => v == null ? "—" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`;
+const paySigned = v => v == null ? "—" : (v < 0 ? "−" : "+") + payM(Math.abs(v));
+// non-repeater luxury tax: $1.50 per dollar over for the first $5M, then 1.75, 2.50, 3.25 and +0.50 for each $5M after
+function payTax(over) {
+  if (!(over > 0)) return 0;
+  let tax = 0, rate = 1.5, i = 0;
+  while (over > 0) {
+    const chunk = Math.min(over, 5e6);
+    tax += chunk * rate; over -= chunk; i++;
+    rate = i === 1 ? 1.75 : i === 2 ? 2.5 : i === 3 ? 3.25 : rate + 0.5;
+  }
+  return tax;
+}
+function payStatus(total, c) {
+  if (!c || total == null) return null;
+  if (total >= c.apron2) return ["2nd apron", "a2"];
+  if (total >= c.apron1) return ["1st apron", "a1"];
+  if (total >= c.tax) return ["Taxpayer", "tx"];
+  if (total >= c.cap) return ["Over cap", "oc"];
+  if (total < c.floor) return ["Under floor", "uf"];
+  return ["Cap space", "cs"];
+}
+// a payroll bar with ticks at the floor, cap, tax line and both aprons
+function payBar(total, c, compact) {
+  if (!c) return "";
+  // zoomed to the part that matters: from a bit under the floor to a bit past the 2nd apron
+  const lo = c.floor - 25e6, hi = c.apron2 + 20e6, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)).toFixed(2);
+  const st = payStatus(total, c);
+  const ticks = [["floor", "Floor"], ["cap", "Cap"], ["tax", "Tax"], ["apron1", "1st"], ["apron2", "2nd"]]
+    .map(([k, l]) => `<i class="pay-tick" style="left:${pct(c[k])}%" title="${l}: ${payM(c[k])}">${compact ? "" : `<em>${l}</em>`}</i>`).join("");
+  return `<span class="pay-bar${compact ? " sm" : ""}"><b class="pay-fill ${st ? st[1] : ""}" style="width:${pct(total || 0)}%"></b>${ticks}</span>`;
+}
+const payBadge = st => st ? `<span class="pay-st ${st[1]}">${st[0]}</span>` : "";
+const payOpt = o => o === "P" ? `<sup class="pay-opt p" title="Player option">P</sup>` : o === "T" ? `<sup class="pay-opt t" title="Team option">T</sup>` : "";
+const payTeamLogo = t => t.logo ? stLogo(t.logo, t.id) : `<span class="logo"></span>`;
+
+function payTeamRows(d) {
+  const c = d.cap[d.years[0]];
+  return Object.entries(d.teams).map(([abbr, t]) => {
+    const live = t.players.filter(p => !p[7]);
+    const total = t.totals[0] ?? t.players.reduce((s, p) => s + (p[4][0] || 0), 0);
+    const dead = t.players.filter(p => p[7]).reduce((s, p) => s + (p[4][0] || 0), 0);
+    const top = live.filter(p => p[4][0]).sort((a, b) => b[4][0] - a[4][0])[0];
+    return { abbr, t, total, st: payStatus(total, c), cap: c ? c.cap - total : null, taxRoom: c ? c.tax - total : null,
+      a1: c ? c.apron1 - total : null, a2: c ? c.apron2 - total : null, tax: c ? payTax(total - c.tax) : null,
+      n: live.filter(p => p[4][0]).length, dead, next: t.totals[1], top };
+  });
+}
+const PAY_TCOLS = [["total", "Payroll"], ["cap", "vs Cap"], ["taxRoom", "vs Tax"], ["a1", "vs 1st apron"], ["a2", "vs 2nd apron"], ["tax", "Est. tax"], ["n", "Deals"], ["dead", "Dead $"], ["next", "Next yr"]];
+
+function renderNbaPayroll() {
+  const body = document.getElementById("pay-body");
+  document.getElementById("updated").textContent = "";
+  const d = payGet();
+  if (!d) { body.innerHTML = `<div class="gd-msg">${pay.err ? "Couldn't load the payroll data." : "Loading…"}</div>`; return; }
+  const c = d.cap[d.years[0]];
+  if (pay.team && !d.teams[pay.team]) pay.team = null;
+  document.getElementById("updated").textContent = `${d.season} salaries · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  const tabs = `<div class="seg pay-tabs" role="group">${[["teams", "Teams"], ["players", "Top salaries"]].map(([k, l]) =>
+    `<button type="button" data-paytab="${k}" aria-pressed="${!pay.team && pay.tab === k}">${l}</button>`).join("")}</div>`;
+  const capLine = c ? `<div class="pay-caps">${[["Floor", c.floor], ["Cap", c.cap], ["Tax line", c.tax], ["1st apron", c.apron1], ["2nd apron", c.apron2]]
+    .map(([l, v]) => `<span><small>${l}</small><b>${payM(v)}</b></span>`).join("")}</div>` : "";
+  body.innerHTML = tabs + (pay.team ? payTeamHtml(d, pay.team) : capLine + (pay.tab === "players" ? payPlayersHtml(d) : payTeamsHtml(d)));
+}
+
+function payTeamsHtml(d) {
+  const c = d.cap[d.years[0]];
+  const rows = payTeamRows(d);
+  const sign = pay.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[pay.sort] ?? 0) - (b[pay.sort] ?? 0)) || b.total - a.total);
+  const arrow = k => k === pay.sort ? (pay.dir === "asc" ? " ▲" : " ▼") : "";
+  const cell = (r, k) => {
+    const v = r[k];
+    if (k === "n") return v;
+    if (["cap", "taxRoom", "a1", "a2"].includes(k)) return `<span class="${v >= 0 ? "pay-pos" : "pay-neg"}">${paySigned(v)}</span>`;
+    if (k === "tax") return v ? payM(v) : "—";
+    if (k === "dead") return v ? payM(v) : "—";
+    return payM(v);
+  };
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl"><thead><tr><th class="pay-tm">Team</th><th class="pay-barh">${d.years[0]} payroll vs the cap</th>${
+    PAY_TCOLS.map(([k, l]) => `<th class="${k === pay.sort ? "on" : ""}"><button type="button" data-paysort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr data-payteam="${esc(r.abbr)}"><td class="pay-tm"><span class="pay-tn">${payTeamLogo(r.t)}<span><b>${esc(r.t.short || r.abbr)}</b>${payBadge(r.st)}</span></span></td><td class="pay-barh">${payBar(r.total, c, true)}</td>${
+      PAY_TCOLS.map(([k]) => `<td class="${k === pay.sort ? "on" : ""}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">Each team's ${d.years[0]} salary commitments, dead money included, against the league's ${d.years[0]} cap figures. Positive numbers are room under a line, negative are how far over it a team is. Est. tax is the luxury tax bill at the non-repeater rates if the season ended with this payroll (repeat offenders pay more). Deals counts players with a ${d.years[0]} salary; two-way contracts don't count against the cap. Tap a team for its full salary sheet.</p>`;
+}
+
+function payPlayersHtml(d) {
+  const c = d.cap[d.years[0]];
+  const rows = [];
+  for (const [abbr, t] of Object.entries(d.teams)) for (const p of t.players) {
+    if (p[7] || !p[4][0]) continue;
+    const yrs = p[4].filter(v => v != null).length;
+    rows.push({ abbr, t, id: p[0], name: p[1], pos: p[2], age: p[3], sal: p[4][0], pct: c ? p[4][0] / c.cap * 100 : null, yrs,
+      rem: p[4].reduce((s, v) => s + (v || 0), 0), gtd: p[6], opts: p[5], sals: p[4] });
+  }
+  const sign = pay.pdir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[pay.psort] ?? -1) - (b[pay.psort] ?? -1)) || b.sal - a.sal);
+  const cols = [["sal", d.years[0]], ["pct", "% of cap"], ["age", "Age"], ["yrs", "Years"], ["rem", "Total left"], ["gtd", "Guaranteed"]];
+  const arrow = k => k === pay.psort ? (pay.pdir === "asc" ? " ▲" : " ▼") : "";
+  const fmt = (r, k) => k === "pct" ? (r.pct == null ? "—" : r.pct.toFixed(1) + "%") : k === "age" ? (r.age ?? "—") : k === "yrs" ? r.yrs : payM(r[k]);
+  const optTxt = r => r.opts.map((o, i) => o ? `${o === "P" ? "Player" : "Team"} '${d.years[i].slice(-2)}` : "").filter(Boolean).join(", ");
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl pay-pl"><thead><tr><th colspan="2">Player</th>${
+    cols.map(([k, l]) => `<th class="${k === pay.psort ? "on" : ""}"><button type="button" data-paypsort="${k}">${l}${arrow(k)}</button></th>`).join("")}<th>Options</th></tr></thead><tbody>${
+    rows.slice(0, 150).map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="pay-who">${r.id ? headshot(r.id, r.name) : `<span class="shot noimg" data-init="${esc(initials(r.name))}"></span>`}<span>${
+      r.id ? `<button type="button" data-payplayer="${esc(r.id)}">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>`}<small><button type="button" data-payteam="${esc(r.abbr)}">${esc(r.abbr)}</button>${r.pos ? " · " + esc(r.pos) : ""}</small></span></td>${
+      cols.map(([k]) => `<td class="${k === pay.psort ? "on" : ""}">${fmt(r, k)}</td>`).join("")}<td class="pay-opts">${optTxt(r) || "—"}</td></tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">The league's 150 biggest ${d.years[0]} salaries (dead money left out). Years counts seasons left on the deal including this one, option years included; Total left adds them all up, Guaranteed is only the money that can't be taken away. Tap a column to sort, a player for his page or a team for its salary sheet.</p>`;
+}
+
+function payTeamHtml(d, abbr) {
+  const t = d.teams[abbr], c = d.cap[d.years[0]];
+  const live = t.players.filter(p => !p[7] && p[4].some(v => v != null)), dead = t.players.filter(p => p[7] && p[4].some(v => v != null));
+  const twoWay = t.players.filter(p => !p[4].some(v => v != null) && !p[7]);
+  live.sort((a, b) => (b[4][0] || 0) - (a[4][0] || 0) || (b[4][1] || 0) - (a[4][1] || 0));
+  const used = d.years.map((_, i) => t.players.some(p => p[4][i] != null));
+  const yrs = d.years.filter((_, i) => used[i]);
+  const total = t.totals[0], st = payStatus(total, c);
+  const facts = c ? [["Payroll", payM(total)], ["vs Cap", paySigned(c.cap - total)], ["vs Tax", paySigned(c.tax - total)], ["vs 1st apron", paySigned(c.apron1 - total)], ["vs 2nd apron", paySigned(c.apron2 - total)], ["Est. tax bill", payTax(total - c.tax) ? payM(payTax(total - c.tax)) : "None"]] : [["Payroll", payM(total)]];
+  const row = (p, isDead) => `<tr><td class="pay-who">${p[0] ? headshot(p[0], p[1]) : `<span class="shot noimg" data-init="${esc(initials(p[1]))}"></span>`}<span>${
+    p[0] ? `<button type="button" data-payplayer="${esc(p[0])}">${esc(p[1])}</button>` : `<b>${esc(p[1])}</b>`}<small>${[p[2], p[3] != null ? "age " + p[3] : ""].filter(Boolean).join(" · ")}</small></span></td>${
+    d.years.map((y, i) => used[i] ? `<td>${p[4][i] == null ? "" : payM(p[4][i]) + (isDead ? "" : payOpt(p[5][i]))}</td>` : "").join("")}<td>${c && p[4][0] ? (p[4][0] / c.cap * 100).toFixed(1) + "%" : "—"}</td><td>${payM(p[6])}</td><td class="pay-note">${
+    esc((p[8] || []).filter(n => !/is a (player|team) option|are (player|team) options/.test(n)).slice(0, 2).join(" "))}</td></tr>`;
+  const head = `<tr><th>Player</th>${yrs.map(y => `<th>${y}</th>`).join("")}<th>% cap</th><th>Guaranteed</th><th class="pay-note">Notes</th></tr>`;
+  const totals = `<tr class="pay-tot"><td><b>Team total</b></td>${d.years.map((y, i) => used[i] ? `<td><b>${payM(t.totals[i])}</b></td>` : "").join("")}<td>${c ? (total / c.cap * 100).toFixed(0) + "%" : ""}</td><td></td><td></td></tr>`;
+  return `<div class="pay-team">
+    <div class="pay-head"><button type="button" class="pay-back" data-payback>← All teams</button>
+      <span class="pay-tn big">${payTeamLogo(t)}<span><b>${esc(t.name)}</b>${payBadge(st)}</span></span>
+      <a href="${bbHash("team-" + encodeURIComponent(abbr))}" class="pay-link">Team page →</a></div>
+    <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    ${payBar(total, c, false)}
+    <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${live.map(p => row(p, false)).join("")}${
+      dead.length ? `<tr class="pay-sub"><td colspan="${yrs.length + 4}">Dead money — waived or bought-out players still being paid</td></tr>${dead.map(p => row(p, true)).join("")}` : ""}${totals}</tbody></table></div>
+    ${twoWay.length ? `<p class="pp-note"><b>Two-way / unsigned salary:</b> ${twoWay.map(p => p[0] ? `<button type="button" class="pay-inl" data-payplayer="${esc(p[0])}">${esc(p[1])}</button>` : esc(p[1])).join(", ")}.</p>` : ""}
+    <p class="pp-note"><sup class="pay-opt p">P</sup> player option · <sup class="pay-opt t">T</sup> team option. Guaranteed is the money left that the team owes even if it cuts him. Later seasons show what's committed so far; the cap lines are for ${d.years[0]}. Tax estimate uses the non-repeater rates.</p>
+  </div>`;
+}
+
+document.getElementById("view-payroll").addEventListener("click", e => {
+  const b = e.target.closest("[data-paytab],[data-paysort],[data-paypsort],[data-payplayer],[data-payteam],[data-payback]");
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.paytab) { pay.tab = ds.paytab; pay.team = null; }
+  else if (ds.paysort) { pay.dir = ds.paysort === pay.sort && pay.dir === "desc" ? "asc" : "desc"; pay.sort = ds.paysort; }
+  else if (ds.paypsort) { pay.pdir = ds.paypsort === pay.psort && pay.pdir === "desc" ? "asc" : "desc"; pay.psort = ds.paypsort; }
+  else if (ds.payplayer) { openPlayer(ds.payplayer); return; }
+  else if (ds.payteam) { pay.team = ds.payteam; window.scrollTo(0, 0); }
+  else if ("payback" in ds) pay.team = null;
+  renderNbaPayroll();
+});
+document.getElementById("pay-body").addEventListener("error", e => {
   if (e.target.tagName !== "IMG" || !e.target.closest(".shot")) return;
   e.target.parentNode.classList.add("noimg");
   e.target.remove();
@@ -9987,6 +10215,7 @@ const viewFromHash = () => {
   const t = /^cfbteam-(\d+)$/.exec(h);
   if (t) { state.cfbTeamId = t[1]; return "cfbteam"; }
   if (!h) return startView();
+  if ((h === "leaders" || h === "payroll") && BB !== "nba") return "players";  // NBA-only pages
   return VIEWS.includes(h) && !["player", "cfbqb", "cfbteam", "team"].includes(h) ? h : "stats";
 };
 // Opening the app (no page in the address) lands on live scores for the sport used last.
@@ -10021,6 +10250,7 @@ function setView(v) {
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
   if (state.view === "leaders" && BB !== "nba") state.view = "players";  // nightly leaders: NBA only
+  if (state.view === "payroll" && BB !== "nba") state.view = "players";  // payrolls: NBA only
   save("st.lastSport", sportOf(state.view));
   let hash = state.view === "stats" ? "#stats" : state.view === "player" ? "#player-" + state.playerId
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
