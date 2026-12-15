@@ -829,6 +829,8 @@ tr.unq .shot img { opacity: 0.6; }
 .mpo-games tbody tr { cursor: pointer; } .mpo-games tbody tr:hover { background: var(--head-bg); }
 .mpo-games .w { font-weight: 700; } .mpo-dec { font-size: 13px; white-space: nowrap; }
 .mpo-bat td:first-child { white-space: nowrap; }
+.mpo-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.mpo-filter .seg button { display: inline-flex; align-items: center; gap: 6px; }
 /* lines: first round → quarterfinal is straight across; pairs of games join into the next round */
 .cb-in1::before { content: ""; position: absolute; left: calc(-1 * var(--gap)); width: var(--gap); top: 50%; border-top: 2px solid var(--line); }
 .cb-in2::before { content: ""; position: absolute; left: calc(-1 * var(--gap)); width: calc(var(--gap) / 2); top: 25%; height: 50%; border: 2px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; }
@@ -8942,13 +8944,19 @@ function mlbSeriesHtml(s) {
   html += `<h3 class="dc-h">Team totals</h3><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Team</th><th>R</th><th>H</th><th>HR</th><th>BB</th><th>K</th><th>AVG</th><th>OBP</th><th>SLG</th><th>OPS</th><th>ERA</th><th>P K</th><th>P BB</th></tr></thead><tbody>${
     teams.map(t => { const o = obp(t), sl = t.ab ? t.tb / t.ab : null;
       return `<tr><td>${mlbLogo(t.abbr, 16)} <b>${esc(t.abbr)}</b></td><td><b>${t.r}</b></td><td>${t.h}</td><td>${t.hr}</td><td>${t.bb}</td><td>${t.so}</td><td>${rate(t.h, t.ab)}</td><td>${o == null ? "—" : mf.d3(o)}</td><td>${sl == null ? "—" : mf.d3(sl)}</td><td>${o == null || sl == null ? "—" : mf.d3(o + sl)}</td><td>${era(t)}</td><td>${t.pk}</td><td>${t.pbb}</td></tr>`; }).join("")}</tbody></table></div>`;
-  const hitters = Object.values(bat).sort((x, y) => (y.tb + y.bb + y.hbp) - (x.tb + x.bb + x.hbp) || y.pa - x.pa);
+  // one team at a time by default (the higher seed first); "Both" puts them together
+  const order = [ta.abbr, tb.abbr].sort((x, y) => (mpo.seeds?.[mlbTeam(x).mlb]?.seed ?? 9) - (mpo.seeds?.[mlbTeam(y).mlb]?.seed ?? 9));
+  if (mpo.team !== "all" && !order.includes(mpo.team)) mpo.team = order[0];
+  const pick = x => mpo.team === "all" || x.team === mpo.team;
+  html += `<div class="mpo-filter"><span class="dim">Players:</span>${mlbSeg("mpoteam", [...order.map(a => [a, `${mlbLogo(a, 16)} ${esc(a)}`]), ["all", "Both"]], mpo.team, "Show players from")}</div>`;
+  const tm = x => mpo.team === "all" ? ` <small class="dim">${esc(x.team)}</small>` : "";
+  const hitters = Object.values(bat).filter(pick).sort((x, y) => (y.tb + y.bb + y.hbp) - (x.tb + x.bb + x.hbp) || y.pa - x.pa);
   html += `<h3 class="dc-h">Hitting</h3><div class="qblog-wrap"><table class="box qblog mpo-bat"><thead><tr><th>Batter</th><th>G</th><th>AB</th><th>H</th><th>2B</th><th>HR</th><th>R</th><th>RBI</th><th>BB</th><th>K</th><th>SB</th><th>AVG</th><th>OBP</th><th>SLG</th><th>OPS</th></tr></thead><tbody>${
     hitters.map(x => { const o = obp(x), sl = x.ab ? x.tb / x.ab : null;
-      return `<tr><td>${mlbPlayerBtn(x.id, x.name)} <small class="dim">${esc(x.team)}</small></td><td>${x.g}</td><td>${x.ab}</td><td>${x.h}</td><td>${x.d}</td><td>${x.hr}</td><td>${x.r}</td><td>${x.rbi}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.sb}</td><td>${rate(x.h, x.ab)}</td><td>${o == null ? "—" : mf.d3(o)}</td><td>${sl == null ? "—" : mf.d3(sl)}</td><td><b>${o == null || sl == null ? "—" : mf.d3(o + sl)}</b></td></tr>`; }).join("")}</tbody></table></div>`;
-  const pitchers = Object.values(pit).sort((x, y) => y.outs - x.outs);
+      return `<tr><td>${mlbPlayerBtn(x.id, x.name)}${tm(x)}</td><td>${x.g}</td><td>${x.ab}</td><td>${x.h}</td><td>${x.d}</td><td>${x.hr}</td><td>${x.r}</td><td>${x.rbi}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.sb}</td><td>${rate(x.h, x.ab)}</td><td>${o == null ? "—" : mf.d3(o)}</td><td>${sl == null ? "—" : mf.d3(sl)}</td><td><b>${o == null || sl == null ? "—" : mf.d3(o + sl)}</b></td></tr>`; }).join("")}</tbody></table></div>`;
+  const pitchers = Object.values(pit).filter(pick).sort((x, y) => y.outs - x.outs);
   html += `<h3 class="dc-h">Pitching</h3><div class="qblog-wrap"><table class="box qblog mpo-bat"><thead><tr><th>Pitcher</th><th>G/GS</th><th>DEC</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>K</th><th>HR</th><th>PC</th><th>ERA</th><th>K−BB%</th><th>WHIP</th></tr></thead><tbody>${
-    pitchers.map(x => `<tr><td>${mlbPlayerBtn(x.id, x.name)} <small class="dim">${esc(x.team)}</small></td><td>${x.g}/${x.gs}</td><td class="dim">${esc(x.dec.join(", "))}</td><td>${mf.ip(x.outs)}</td><td>${x.h}</td><td>${x.r}</td><td>${x.er}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.hr}</td><td class="dim">${x.np || ""}</td><td><b>${era(x)}</b></td><td>${x.bf ? ((x.so - x.bb) / x.bf * 100).toFixed(1) : "—"}</td><td>${x.outs ? ((x.h + x.bb) * 3 / x.outs).toFixed(2) : "—"}</td></tr>`).join("")}</tbody></table></div>
+    pitchers.map(x => `<tr><td>${mlbPlayerBtn(x.id, x.name)}${tm(x)}</td><td>${x.g}/${x.gs}</td><td class="dim">${esc(x.dec.join(", "))}</td><td>${mf.ip(x.outs)}</td><td>${x.h}</td><td>${x.r}</td><td>${x.er}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.hr}</td><td class="dim">${x.np || ""}</td><td><b>${era(x)}</b></td><td>${x.bf ? ((x.so - x.bb) / x.bf * 100).toFixed(1) : "—"}</td><td>${x.outs ? ((x.h + x.bb) * 3 / x.outs).toFixed(2) : "—"}</td></tr>`).join("")}</tbody></table></div>
     <p class="pp-note">Added up from every game's box score in the series. Hitters are ordered by times on base plus extra bases; pitchers by innings.</p></div>`;
   return html;
 }
@@ -9010,6 +9018,8 @@ document.getElementById("view-mlbstandings").addEventListener("keydown", e => {
 document.getElementById("view-mlbstandings").addEventListener("click", e => {
   const b = e.target.closest("button[data-mlbstview]");
   if (b) { mlbst.view = b.dataset.mlbstview; save("st.mlbStView", mlbst.view); render(); return; }
+  const ft = e.target.closest("button[data-mpoteam]");
+  if (ft) { mpo.team = ft.dataset.mpoteam; render(); return; }
   const sr = e.target.closest("[data-mposeries]");
   if (sr) { mpo.sel = sr.dataset.mposeries; render(); document.querySelector(".mpo-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const pl = e.target.closest("[data-mlbplayer]");
