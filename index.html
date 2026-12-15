@@ -1711,6 +1711,7 @@ td.npay-cur { font-weight: 700; }
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pay-pos { color: #5fd38a; } :root:not([data-theme="light"]) .pay-neg { color: #ff7b72; } }
 @media (max-width: 700px) { .pay-barh { display: none; } .pay-tbl .pay-note { display: none; } }
+.mp-pyear { font: 600 13px var(--font-display); color: var(--muted); letter-spacing: 0.04em; }
 .lw { display: grid; gap: 12px; }
 .lw-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .lw-pos button { padding-inline: 10px; }
@@ -8961,11 +8962,14 @@ function mlbCustomRows(kind, splits, sav) {
 }
 
 // One window's rows as objects, with the derived and Savant numbers; cached
-function mlbRowsOf(kind, win) {
+// a past season's lines for the percentile card (data/mlb/pctl/<year>.json, 2015 on)
+const MLB_PCTL_FIRST = 2015;
+const mlbPctlSeason = year => mlbGet("pctl" + year, `data/mlb/pctl/${year}.json`);
+function mlbRowsOf(kind, win, year) {
   if (win === "custom") { const b = mlbb[kind]; return mlbCustom(kind, b.from, b.to).list || null; }
-  const src = mlb[kind === "hit" ? "hit" : "pit"];
+  const src = year ? mlbPctlSeason(year)?.[kind] : mlb[kind === "hit" ? "hit" : "pit"];
   if (!src) return null;
-  const key = kind + "|" + win;
+  const key = kind + "|" + win + (year ? "|" + year : "");
   if (mlb.rows[key]?.src === src) return mlb.rows[key].list;
   const c = src.cols, sc = src.savantCols;
   const list = (src.rows[win] || []).map(r => {
@@ -8992,10 +8996,10 @@ function mlbRowsOf(kind, win) {
   return list;
 }
 // Percentiles among qualified players (pitchers: among starters or among relievers), stored as <key>Pct
-function mlbPercentiles(kind, win) {
-  const list = mlbRowsOf(kind, win);
+function mlbPercentiles(kind, win, year) {
+  const list = mlbRowsOf(kind, win, year);
   if (!list) return null;
-  const key = "pct|" + kind + "|" + win;
+  const key = "pct|" + kind + "|" + win + (year ? "|" + year : "");
   if (mlb.rows[key]?.list === list) return list;
   const stats = kind === "hit" ? MLB_HIT : MLB_PIT;
   const pools = kind === "hit" ? { all: list.filter(o => o.q) } : { SP: list.filter(o => o.q && o.role === "SP"), RP: list.filter(o => o.q && o.role === "RP") };
@@ -9905,13 +9909,18 @@ const MLB_CARD = {
     ["Stuff", [["fbv", "Fastball velocity"], ["stuff", "Stuff+"], ["loc", "Location+"], ["pitchp", "Pitching+"]]],
     ["Value", [["war", "WAR"]]]],
 };
-function mlbPctCard(kind, id) {
-  const list = mlbPercentiles(kind, mp.win) || [];
+function mlbPctCard(kind, id, year) {
+  // year: a past season (whole season only); otherwise this season, over the chosen window
+  const win = year ? "season" : mp.win;
+  const loading = year && !mlbPctlSeason(year);
+  const list = mlbPercentiles(kind, win, year) || [];
   const me = list.find(o => o.id === id);
   const stats = kind === "hit" ? MLB_HIT : MLB_PIT;
-  const seg = mlbSeg("mpwin", MLB_WINDOWS, mp.win, "Games counted");
+  const seg = year ? `<span class="mp-pyear">${year} season</span>` : mlbSeg("mpwin", MLB_WINDOWS, mp.win, "Games counted");
+  const winText = year ? `the ${year} season` : mlbWinText(mp.win);
   let inner;
-  if (!me) inner = `<div class="gd-msg">No ${kind === "hit" ? "plate appearances" : "innings"} in ${esc(mlbWinText(mp.win))}${mp.win !== "season" ? "; try Season" : ""}.</div>`;
+  if (loading) inner = `<div class="gd-msg">${mlb.err["pctl" + year] ? `Couldn't load ${year}.` : "Loading…"}</div>`;
+  else if (!me) inner = `<div class="gd-msg">No ${kind === "hit" ? "plate appearances" : "innings"} in ${esc(mlbWinText(mp.win))}${mp.win !== "season" ? "; try Season" : ""}.</div>`;
   else {
     inner = `<div class="sv-card">` + MLB_CARD[kind].map(([title, keys]) => {
       const rows = keys.map(([k, label]) => {
@@ -9925,7 +9934,7 @@ function mlbPctCard(kind, id) {
       return rows ? `<h3 class="dc-h">${esc(title)}</h3>${rows}` : "";
     }).join("") + `</div>`;
     const pool = list.filter(o => o.q && (kind === "hit" || o.role === me.role)).length;
-    inner += `<p class="pp-note">Percentiles among ${pool} qualified ${kind === "hit" ? "hitters" : me.role === "SP" ? "starting pitchers" : "relievers"} in ${esc(mlbWinText(mp.win))}, colored like Baseball Savant's: red is better, blue worse, whichever way the stat runs.${me.q ? "" : ` He's under the qualifying minimum, so these compare a small sample with the qualified players.`}${mp.win !== "season" ? " Sprint speed, OAA, arm strength and xwOBA allowed are season-only." : ""}</p>`;
+    inner += `<p class="pp-note">Percentiles among ${pool} qualified ${kind === "hit" ? "hitters" : me.role === "SP" ? "starting pitchers" : "relievers"} in ${esc(winText)}, colored like Baseball Savant's: red is better, blue worse, whichever way the stat runs.${me.q ? "" : ` He's under the qualifying minimum, so these compare a small sample with the qualified players.`}${win !== "season" ? " Sprint speed, OAA, arm strength and xwOBA allowed are season-only." : ""}${year && kind === "hit" && year < 2023 ? ` Bat speed and squared-up rate start in 2023${year < 2020 ? ", arm strength in 2020" : ""}, so ${year} leaves them out.` : ""}${year && kind === "pit" && year < 2020 ? ` Stuff+, Location+ and Pitching+ start in 2020, so ${year} leaves them out.` : ""}</p>`;
   }
   return `<div class="pp-section"><div class="pp-section-head"><h2>${kind === "hit" ? "Hitting" : "Pitching"} percentiles</h2>${seg}</div>${inner}</div>`;
 }
@@ -10211,7 +10220,17 @@ function renderMlbPlayer() {
         html += mlbPctCard(k, id);
         if (k === "pit") html += mlbArsenalHtml(id, person?.pitchHand?.code || P.players[id]?.throws);
       }
-    } else if (active) html += `<p class="pp-note mp-past">Showing ${year}. Percentiles and the pitch arsenal are for ${S.season} only; pick ${S.season} to see them.</p>`;
+    } else if (year >= MLB_PCTL_FIRST) {
+      // a past season (Statcast era): his percentiles that year, hitting and/or pitching as he played
+      const PY = mlbPctlSeason(year);
+      const rowOf = k => PY ? mlbRowsOf(k, "season", year)?.find(o => o.id === id) : null;
+      const ph = rowOf("hit"), pp2 = rowOf("pit");
+      const pitY = !!pp2 && (bio.pos === "P" || bio.pos === "TWP" || primP || pp2.ip >= 30 || !ph);
+      const hitY = !!ph && (!pitY || bio.pos === "TWP" || ph.pa >= 100);
+      if (!PY) html += mlbPctCard(kinds[0] || "hit", id, year);
+      else for (const k of order) if (k === "pit" ? pitY : hitY) html += mlbPctCard(k, id, year);
+      if (active) html += `<p class="pp-note mp-past">Showing ${year}. The pitch arsenal is for ${S.season} only; pick ${S.season} to see it.</p>`;
+    } else if (active) html += `<p class="pp-note mp-past">Showing ${year}. Percentiles start in ${MLB_PCTL_FIRST} (the Statcast era) and the pitch arsenal is for ${S.season} only.</p>`;
     html += kinds.map(k => mlbSplitsHtml(k, id, year, lbl(k))).join("");
     for (const k of order) if ((k === "pit" && (showPit || pRow)) || (k === "hit" && (showHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
   }

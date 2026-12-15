@@ -386,6 +386,47 @@ def past_season(year):
     return d
 
 
+# Percentile cards for past seasons (player pages): the columns the card ranks, from 2015 (Statcast) on
+PCTL_FIRST = 2015
+PCTL_HIT = ["g", "pa", "tg", "woba", "xwoba", "xba", "xslg", "iso", "wrcp", "war", "def", "bsr", "bbp", "kp", "oswing", "con",
+            "ev", "ev90", "brl", "hh", "bat", "squp"]
+PCTL_PIT = ["g", "gs", "ip", "tg", "era", "fip", "siera", "xera", "war", "kp", "bbp", "kbb", "gb", "ev", "brl", "hh", "oswing",
+            "con", "csw", "fstrike", "stuff", "loc", "pitchp", "fbv"]
+
+
+def pctl_season(year):
+    """A past season's lines for the percentile card (FanGraphs plus Savant's running, fielding and expected
+    stats), in the same shape as hitters.json / pitchers.json's season rows. Past seasons don't change: read once."""
+    path = DIR / "pctl" / f"{year}.json"
+    if path.exists():
+        return
+    print(f"percentile season {year}…")
+    hcols = [c for c in HIT_COLS if c[0] in PCTL_HIT]
+    pcols = [c for c in PIT_COLS if c[0] in PCTL_PIT]
+    teams = fg_team_map(fg_rows("bat", year, team="0,ts"))
+    hp, hr = player_rows(fg_rows("bat", year), hcols, teams, "hit")
+    pp, pr = player_rows(fg_rows("pit", year), pcols, teams, "pit")
+    sav_hit = savant_hitters(year)
+    xstats = {}
+    try:
+        for r in get_csv(f"{SAVANT}/leaderboard/expected_statistics?type=pitcher&year={year}&position=&team=&min=1&csv=true"):
+            xstats[str(r["player_id"])] = [num(r.get("est_woba")), num(r.get("est_ba")), num(r.get("est_slg")), num(r.get("woba"))]
+    except Exception as e:
+        print("  pitcher expected stats failed:", e, file=sys.stderr)
+    if len(hr) < 300 or len(pr) < 300:
+        print(f"  {year}: only {len(hr)} hitters / {len(pr)} pitchers, not saving", file=sys.stderr)
+        return
+    write(f"pctl/{year}.json", {
+        "season": year,
+        "hit": {"cols": ["id", "team", "tms"] + [c[0] for c in hcols], "players": {k: {"name": v["name"]} for k, v in hp.items()},
+                "rows": {"season": hr}, "savantCols": ["sprint", "hp1b", "oaa", "frp", "arm", "fpos"],
+                "savant": {k: v for k, v in sav_hit.items() if k in hp}},
+        "pit": {"cols": ["id", "team", "tms"] + [c[0] for c in pcols], "players": {k: {"name": v["name"]} for k, v in pp.items()},
+                "rows": {"season": pr}, "savantCols": ["xwoba", "xba", "xslg", "woba"],
+                "savant": {k: v for k, v in xstats.items() if k in pp}},
+    })
+
+
 # Career-table shading: which way each stat runs (True: higher is better). Stats left out stay unshaded.
 CAREER_PCT = {
     "hit": {"avg": True, "obp": True, "slg": True, "iso": True, "bbp": True, "kp": False, "woba": True, "xwoba": True,
@@ -574,6 +615,11 @@ def main():
     print("Careers…")
     names = {**{k: v["name"] for k, v in hplayers.items()}, **{k: v["name"] for k, v in pplayers.items()}}
     build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names)
+    for y in range(PCTL_FIRST, season):  # past seasons' percentile cards (each read once)
+        try:
+            pctl_season(y)
+        except Exception as e:
+            print(f"  percentile season {y} failed: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":
