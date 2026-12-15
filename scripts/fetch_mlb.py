@@ -99,7 +99,7 @@ TEAM_BAT_COLS = [c for c in HIT_COLS if c[0] in {
 TEAM_PIT_COLS = [c for c in PIT_COLS if c[0] in {
     "ip", "era", "fip", "xfip", "siera", "war", "kp", "bbp", "kbb", "hr9", "whip", "babip", "lob", "gb", "ev", "brl", "hh",
     "swstr", "csw", "oswing", "stuff", "loc", "pitchp", "fbv", "sv", "er"}]
-CAREER_HIT = ["g", "pa", "hr", "r", "rbi", "sb", "avg", "obp", "slg", "iso", "bbp", "kp", "woba", "xwoba", "wrcp",
+CAREER_HIT = ["g", "pa", "hr", "r", "rbi", "sb", "avg", "obp", "slg", "ops", "iso", "bbp", "kp", "woba", "xwoba", "wrcp",
               "ev", "brl", "hh", "oswing", "zcon", "bsr", "def", "war"]
 CAREER_PIT = ["g", "gs", "ip", "w", "l", "sv", "era", "fip", "xfip", "siera", "xera", "kp", "bbp", "kbb", "swstr", "csw",
               "gb", "brl", "hh", "stuff", "fbv", "war"]
@@ -429,7 +429,7 @@ def pctl_season(year):
 
 # Career-table shading: which way each stat runs (True: higher is better). Stats left out stay unshaded.
 CAREER_PCT = {
-    "hit": {"avg": True, "obp": True, "slg": True, "iso": True, "bbp": True, "kp": False, "woba": True, "xwoba": True,
+    "hit": {"avg": True, "obp": True, "slg": True, "ops": True, "iso": True, "bbp": True, "kp": False, "woba": True, "xwoba": True,
             "wrcp": True, "ev": True, "brl": True, "hh": True, "oswing": False, "zcon": True, "bsr": True, "def": True, "war": True},
     "pit": {"era": False, "fip": False, "xfip": False, "siera": False, "xera": False, "kp": True, "bbp": False, "kbb": True,
             "swstr": True, "csw": True, "gb": True, "brl": False, "hh": False, "stuff": True, "fbv": True, "war": True},
@@ -446,6 +446,14 @@ def team_games(hit_rows, hit_cols):
             tg[r[ix["team"]]] = max(tg.get(r[ix["team"]], 0), r[ix["g"]] or 0)
     vals = sorted(v for v in tg.values() if v)
     return tg, (vals[len(vals) // 2] if vals else 162)
+
+
+def with_ops(rows, cols):
+    """Hitting rows with OPS (OBP + SLG) added as a last column, for the career tables."""
+    if "ops" in cols:
+        return rows, cols
+    o, s = cols.index("obp"), cols.index("slg")
+    return [r + [round(r[o] + r[s], 3) if r[o] is not None and r[s] is not None else None] for r in rows], cols + ["ops"]
 
 
 def season_percentiles(kind, rows, cols, tgs):
@@ -513,9 +521,10 @@ def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names):
             continue
         tgs = team_games(d["hit"]["rows"], d["hit"]["cols"])
         for kind, want in (("hit", hc), ("pit", pc)):
-            block = d[kind]
-            add(year, kind, block["rows"], block["cols"], want, season_percentiles(kind, block["rows"], block["cols"], tgs), d.get("names", {}))
+            rows, cols = (d[kind]["rows"], d[kind]["cols"]) if kind == "pit" else with_ops(d[kind]["rows"], d[kind]["cols"])
+            add(year, kind, rows, cols, want, season_percentiles(kind, rows, cols, tgs), d.get("names", {}))
     tgs = team_games(cur_hit, hit_cols)
+    cur_hit, hit_cols = with_ops(cur_hit, hit_cols)
     for kind, rows, cols, want in (("hit", cur_hit, hit_cols, hc), ("pit", cur_pit, pit_cols, pc)):
         add(season, kind, rows, cols, want, season_percentiles(kind, rows, cols, tgs), names)
     shards = [{} for _ in range(CAREER_SHARDS)]

@@ -1850,6 +1850,7 @@ i.npay-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px
 tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .mlb-career tr.mp-cur td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
 .mlb-career .linkish { font-weight: 600; }
+.mlb-career th.grp, .mlb-career td.grp { border-left: 3px solid var(--fg); }
 .mp-ctot-h { margin-top: 14px; } .mp-ctot td.tl { white-space: nowrap; }
 #view-mlbteam .qblog td:first-child { white-space: nowrap; }
 .mt-sched tr { cursor: pointer; }
@@ -9991,10 +9992,14 @@ function mlbCareerHtml(kind, id) {
   if (!rows.length) return "";
   const cols = C.cols[kind], ix = Object.fromEntries(cols.map((k, i) => [k, i]));
   const spec = kind === "hit"
-    ? [["g", "G", mf.i], ["pa", "PA", mf.i], ["hr", "HR", mf.i], ["sb", "SB", mf.i], ["avg", "AVG", mf.d3], ["obp", "OBP", mf.d3], ["slg", "SLG", mf.d3], ["bbp", "BB%", v => v.toFixed(1)], ["kp", "K%", v => v.toFixed(1)],
-      ["woba", "wOBA", mf.d3], ["xwoba", "xwOBA", mf.d3], ["wrcp", "wRC+", mf.i], ["ev", "EV", mf.d1], ["brl", "BRL%", v => v.toFixed(1)], ["hh", "HH%", v => v.toFixed(1)], ["oswing", "CHASE%", v => v.toFixed(1)], ["bsr", "BsR", mf.s1], ["def", "DEF", mf.s1], ["war", "WAR", mf.d1]]
+    ? [["g", "G", mf.i], ["pa", "PA", mf.i], ["hr", "HR", mf.i], ["r", "R", mf.i], ["rbi", "RBI", mf.i], ["sb", "SB", mf.i],
+      ["avg", "AVG", mf.d3, 1], ["obp", "OBP", mf.d3], ["slg", "SLG", mf.d3], ["ops", "OPS", mf.d3], ["woba", "wOBA", mf.d3], ["xwoba", "xwOBA", mf.d3], ["wrcp", "wRC+", mf.i], ["war", "WAR", mf.d1],
+      ["bbp", "BB%", v => v.toFixed(1), 1], ["kp", "K%", v => v.toFixed(1)], ["ev", "EV", mf.d1], ["hh", "HH%", v => v.toFixed(1)], ["brl", "BRL%", v => v.toFixed(1)], ["oswing", "CHASE%", v => v.toFixed(1)],
+      ["bsr", "BsR", mf.s1, 1], ["def", "DEF", mf.s1]]
     : [["g", "G", mf.i], ["gs", "GS", mf.i], ["ip", "IP", mf.ip], ["w", "W", mf.i], ["l", "L", mf.i], ["sv", "SV", mf.i], ["era", "ERA", mf.d2], ["fip", "FIP", mf.d2], ["xfip", "xFIP", mf.d2], ["siera", "SIERA", mf.d2], ["xera", "xERA", mf.d2],
       ["kp", "K%", v => v.toFixed(1)], ["bbp", "BB%", v => v.toFixed(1)], ["kbb", "K-BB%", v => v.toFixed(1)], ["csw", "CSW%", v => v.toFixed(1)], ["brl", "BRL%", v => v.toFixed(1)], ["gb", "GB%", v => v.toFixed(1)], ["stuff", "STUFF+", mf.i], ["fbv", "FBV", mf.d1], ["war", "WAR", mf.d1]];
+  const gs = sp => sp[3] ? ' class="grp"' : "";  // first column of a group: bold bar on its left
+  const pcOf = (pc, k) => pc && ix[k] != null ? pc[ix[k] - 2] : null;
   const pcts = [...(C.players[id]?.[kind + "Pct"] || [])];
   // before 2015 (no FanGraphs file here): MLB's standard lines, so the table runs back to his debut
   const Y = mlbYears(id), first = Math.min(...rows.map(r => r[0]));
@@ -10011,6 +10016,7 @@ function mlbCareerHtml(kind, id) {
         const pa = st.plateAppearances || 0;
         set("pa", pa); set("hr", st.homeRuns); set("r", st.runs); set("rbi", st.rbi); set("sb", st.stolenBases);
         set("avg", num(st.avg)); set("obp", num(st.obp)); set("slg", num(st.slg)); set("iso", num(st.slg) != null && num(st.avg) != null ? num(st.slg) - num(st.avg) : null);
+        set("ops", num(st.obp) != null && num(st.slg) != null ? num(st.obp) + num(st.slg) : null);
         set("bbp", pa ? Math.round(st.baseOnBalls / pa * 1000) / 10 : null); set("kp", pa ? Math.round(st.strikeOuts / pa * 1000) / 10 : null);
       } else {
         const bf = st.battersFaced || 0;
@@ -10028,9 +10034,10 @@ function mlbCareerHtml(kind, id) {
   const wt = kind === "hit" ? "pa" : "ip";
   const totals = {};
   for (const [k] of spec) {
+    if (!(k in ix) && k !== "ops") continue;
     if (SUM.includes(k)) { totals[k] = rows.reduce((a, r) => a + (r[ix[k]] || 0), 0); continue; }
     let num = 0, den = 0;
-    for (const r of rows) { const v = r[ix[k]], w = r[ix[wt]] || 0; if (v != null && w) { num += v * w; den += w; } }
+    for (const r of rows) { const v = k in ix ? r[ix[k]] : (r[ix.obp] != null && r[ix.slg] != null ? r[ix.obp] + r[ix.slg] : null), w = r[ix[wt]] || 0; if (v != null && w) { num += v * w; den += w; } }
     totals[k] = den ? num / den : null;
   }
   const CT = mlbCareerTotals(id), off = CT?.R?.[kind];
@@ -10039,19 +10046,21 @@ function mlbCareerHtml(kind, id) {
     if (kind === "hit") {
       for (const k of ["avg", "obp", "slg"]) if (num(off[k]) != null) totals[k] = num(off[k]);
       if (totals.slg != null && totals.avg != null) totals.iso = totals.slg - totals.avg;
+      if (totals.slg != null && totals.obp != null) totals.ops = totals.obp + totals.slg;
       if (off.plateAppearances) { totals.bbp = off.baseOnBalls / off.plateAppearances * 100; totals.kp = off.strikeOuts / off.plateAppearances * 100; }
     } else {
       if (num(off.era) != null) totals.era = num(off.era);
       if (off.battersFaced && off.battersFaced >= (off.outs ?? mlbIpOuts(off.inningsPitched)) + (off.hits || 0) + (off.baseOnBalls || 0)) { totals.kp = off.strikeOuts / off.battersFaced * 100; totals.bbp = off.baseOnBalls / off.battersFaced * 100; totals.kbb = totals.kp - totals.bbp; }
     }
   }
-  const totCell = (k, fn) => { const v = totals[k]; if (v == null) return "<td></td>"; return `<td>${SUM.includes(k) ? fn(Math.round(v * 10) / 10) : fn(/^(g|gs|w|l|sv|hr|sb|pa|ip|wrcp|stuff)$/.test(k) ? Math.round(v) : v)}</td>`; };
-  return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${
+  const totCell = (k, fn, g) => { const v = totals[k], c = g ? ' class="grp"' : ""; if (v == null) return `<td${c}></td>`; return `<td${c}>${SUM.includes(k) ? fn(Math.round(v * 10) / 10) : fn(/^(g|gs|w|l|sv|hr|sb|pa|ip|wrcp|stuff)$/.test(k) ? Math.round(v) : v)}</td>`; };
+  return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(sp => `<th${gs(sp)}>${sp[1]}</th>`).join("")}</tr></thead><tbody>${
     order.map(i => { const r = rows[i], pc = pcts[i];
-      return `<tr class="${r[0] === mp.shown ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbTeam(r[ix.team]).logo ? mlbLogo(r[ix.team], 16) + " " : ""}${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
-    <tr class="totals"><td>Career</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn]) => totCell(k, fn)).join("")}</tr></tbody></table></div>
+      return `<tr class="${r[0] === mp.shown ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbTeam(r[ix.team]).logo ? mlbLogo(r[ix.team], 16) + " " : ""}${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(sp => { const [k, , fn] = sp, v = k in ix ? r[ix[k]] : k === "ops" && r[ix.obp] != null && r[ix.slg] != null ? r[ix.obp] + r[ix.slg] : null;
+        return `<td${gs(sp)}${pc ? savantCell(pcOf(pc, k), pc[0]) : ""}>${v == null ? "—" : fn(v)}</td>`; }).join("")}</tr>`; }).join("")}
+    <tr class="totals"><td>Career</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn, g]) => totCell(k, fn, g)).join("")}</tr></tbody></table></div>
     ${mlbCareerSummary(kind, CT, totals)}
-    <p class="pp-note">Regular season, oldest first; tap a year to see its splits and game log. FanGraphs' lines back to 1871; plate discipline and batted-ball columns start in 2002 and Statcast ones (exit velocity, barrels, xwOBA, Stuff+) in 2015, so earlier cells are blank. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The career row adds up counting stats, BsR, DEF and WAR; AVG, OBP, SLG, ERA, K% and BB% are his official career figures, and the other rates are averaged over his seasons, weighted by ${kind === "hit" ? "plate appearances" : "innings"}.</p></div>`;
+    <p class="pp-note">Regular season, oldest first; tap a year to see its splits and game log. FanGraphs' lines back to 1871; plate discipline and batted-ball columns start in 2002 and Statcast ones (exit velocity, barrels, xwOBA, Stuff+) in 2015, so earlier cells are blank. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The career row adds up counting stats, BsR, DEF and WAR; AVG, OBP, SLG, OPS, ERA, K% and BB% are his official career figures, and the other rates are averaged over his seasons, weighted by ${kind === "hit" ? "plate appearances" : "innings"}.</p></div>`;
 }
 /* ---------- Splits, added up from his game logs (so they work for any season back to his debut) ---------- */
 function mlbAgg(kind, games) {
