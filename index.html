@@ -1645,6 +1645,9 @@ dialog#search-dialog::backdrop { background: rgba(10, 15, 22, 0.45); }
 .live-cards > .gd-msg { grid-column: 1 / -1; }
 .mlb-board { display: grid; gap: 14px; }
 .mlb-controls { justify-content: flex-start; }
+.mlb-range { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.mlb-range label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.mlb-range input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; color-scheme: light dark; }
 .mlb-note { margin: 0; font-size: 13px; color: var(--muted); }
 .mlbt .ls { display: none; }
 .mlbt td .pv { white-space: nowrap; }
@@ -8494,8 +8497,94 @@ const MLB_PIT_GROUPS = [["std", "Standard"], ["run", "Run prevention"], ["k", "S
 const MLB_DEFAULT_SORT = { std: "wrcp", val: "war", disc: "bbp", bb: "brl", exp: "xwoba", trk: "bat", run: "sprint",
   "p-std": "era", "p-run": "fip", "p-k": "kbb", "p-bip": "brl", "p-mod": "stuff" };
 
+/* ---------- Custom date ranges: MLB's Stats API (counting stats) + Baseball Savant's search grouped by player
+   (Statcast numbers), both fetched in the browser. FanGraphs-only stats stay blank. ---------- */
+const mlbCsv = text => {
+  const out = []; let row = [], cell = "", q = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); out.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  const [head, ...rows] = out.filter(r => r.length > 1);
+  return (rows || []).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+};
+const mlbCustomKey = (kind, from, to) => `${kind}|${from}|${to}`;
+function mlbCustom(kind, from, to) {
+  const key = mlbCustomKey(kind, from, to), c = (mlb.custom ||= {})[key];
+  if (c) return c;
+  const year = from.slice(0, 4), grp = kind === "hit" ? "hitting" : "pitching";
+  mlb.custom[key] = { loading: true };
+  const sav = `https://baseballsavant.mlb.com/statcast_search/csv?all=true&hfGT=R%7C&hfSea=${year}%7C&player_type=${kind === "hit" ? "batter" : "pitcher"}&game_date_gt=${from}&game_date_lt=${to}&group_by=name&min_pitches=0&min_results=0&min_pas=0&sort_col=pitches&sort_order=desc`;
+  Promise.all([
+    fetch(`https://statsapi.mlb.com/api/v1/stats?stats=byDateRange&group=${grp}&sportId=1&season=${year}&startDate=${from}&endDate=${to}&playerPool=ALL&limit=4000&gameType=R`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(sav).then(r => r.ok ? r.text() : "").then(mlbCsv).catch(() => []),
+  ]).then(([api, sv]) => { mlb.custom[key] = { list: mlbCustomRows(kind, api.stats?.[0]?.splits || [], sv) }; })
+    .catch(() => { mlb.custom[key] = { err: true }; })
+    .finally(() => { if (state.view === "mlbhitters" || state.view === "mlbpitchers") render(); });
+  return mlb.custom[key];
+}
+function mlbCustomRows(kind, splits, sav) {
+  const n = v => { if (v == null || v === "") return null; const x = Number(v); return Number.isFinite(x) ? x : null; };
+  const pc = v => { const x = n(v); return x == null ? null : Math.round(x * 10) / 10; };
+  const S = {}; for (const r of sav) S[r.player_id] = r;
+  const src = mlb[kind === "hit" ? "hit" : "pit"];
+  // team games in the range, read off the players (someone nearly always plays them all)
+  const tgs = {};
+  for (const x of splits) { const a = mlbAbbr(x.team); if (a && (x.numTeams || 1) === 1) tgs[a] = Math.max(tgs[a] || 0, x.stat?.gamesPlayed || 0); }
+  const vals = Object.values(tgs).sort((a, b) => a - b), med = vals[vals.length >> 1] || 1;
+  // league numbers for the range: runs per PA and wOBA (for the wRC+ estimate), and the FIP constant
+  let lgR = 0, lgPA = 0, lgW = 0, lgWd = 0, lgER = 0, lgOuts = 0, lgHR = 0, lgBB = 0, lgHBP = 0, lgK = 0;
+  for (const x of splits) {
+    const st = x.stat || {};
+    if (kind === "hit") { lgR += st.runs || 0; lgPA += st.plateAppearances || 0; const sv = S[x.player.id]; if (sv && n(sv.woba) != null && n(sv.pa)) { lgW += n(sv.woba) * n(sv.pa); lgWd += n(sv.pa); } }
+    else { lgER += st.earnedRuns || 0; lgOuts += st.outs ?? mlbIpOuts(st.inningsPitched); lgHR += st.homeRuns || 0; lgBB += st.baseOnBalls || 0; lgHBP += st.hitByPitch || 0; lgK += st.strikeOuts || 0; }
+  }
+  const lgRPA = lgPA ? lgR / lgPA : null, lgWoba = lgWd ? lgW / lgWd : null, WOBA_SCALE = 1.23;
+  const cFip = lgOuts ? lgER * 27 / lgOuts - (13 * lgHR + 3 * (lgBB + lgHBP) - 2 * lgK) / (lgOuts / 3) : 3.1;
+  return splits.map(x => {
+    const st = x.stat || {}, sv = S[x.player.id] || {}, id = String(x.player.id), team = mlbAbbr(x.team) || x.team?.abbreviation || "";
+    const p = src?.players?.[id] || {};
+    const o = { kind, id, name: x.player.fullName, team, tms: x.numTeams || 1, g: st.gamesPlayed || 0, tg: (x.numTeams || 1) === 1 ? tgs[team] || med : med,
+      hand: kind === "hit" ? p.bats : p.throws, pos: p.pos || x.position?.abbreviation || "" };
+    const swings = n(sv.swings), whiffs = n(sv.whiffs), pitches = n(sv.pitches);
+    o.whiff = swings ? Math.round(whiffs / swings * 1000) / 10 : null;
+    o.swstr = pitches ? Math.round(whiffs / pitches * 1000) / 10 : null;
+    o.ev = n(sv.launch_speed); o.la = n(sv.launch_angle); o.hh = pc(sv.hardhit_percent); o.brl = pc(sv.barrels_per_bbe_percent); o.xwoba = n(sv.xwoba);
+    if (kind === "hit") {
+      const pa = st.plateAppearances || 0, ab = st.atBats || 0;
+      Object.assign(o, { pa, hr: st.homeRuns || 0, r: st.runs || 0, rbi: st.rbi || 0, sb: st.stolenBases || 0,
+        avg: ab ? st.hits / ab : null, obp: n(st.obp), slg: n(st.slg), bbp: pa ? Math.round(st.baseOnBalls / pa * 1000) / 10 : null, kp: pa ? Math.round(st.strikeOuts / pa * 1000) / 10 : null,
+        woba: n(sv.woba), xba: n(sv.xba), xslg: n(sv.xslg), babip: n(st.babip), bat: n(sv.bat_speed) });
+      o.iso = o.slg != null && o.avg != null ? o.slg - o.avg : null;
+      o.ops = o.obp != null && o.slg != null ? o.obp + o.slg : null;
+      o.wdiff = o.woba != null && o.xwoba != null ? o.woba - o.xwoba : null;
+      o.wrcp = o.woba != null && lgWoba && lgRPA ? Math.round(((o.woba - lgWoba) / WOBA_SCALE + lgRPA) / lgRPA * 100) : null;
+      o.q = pa >= 3.1 * o.tg;
+      o.posGroup = ["LF", "CF", "RF", "OF"].includes(o.pos) ? "OF" : o.pos === "TWP" ? "DH" : o.pos;
+    } else {
+      const outs = st.outs ?? mlbIpOuts(st.inningsPitched), bf = st.battersFaced || 0;
+      Object.assign(o, { gs: st.gamesStarted || 0, ip: outs, w: st.wins || 0, l: st.losses || 0, sv: st.saves || 0, hld: st.holds || 0, so: st.strikeOuts || 0,
+        era: outs ? st.earnedRuns * 27 / outs : null, whip: outs ? (st.hits + st.baseOnBalls) * 3 / outs : null,
+        fip: outs ? (13 * (st.homeRuns || 0) + 3 * ((st.baseOnBalls || 0) + (st.hitByPitch || 0)) - 2 * (st.strikeOuts || 0)) / (outs / 3) + cFip : null,
+        kp: bf ? Math.round(st.strikeOuts / bf * 1000) / 10 : null, bbp: bf ? Math.round(st.baseOnBalls / bf * 1000) / 10 : null,
+        babip: (() => { const ab = st.atBats || 0, d = ab - (st.strikeOuts || 0) - (st.homeRuns || 0) + (st.sacFlies || 0); return d > 0 ? (st.hits - (st.homeRuns || 0)) / d : null; })() });
+      o.kbb = o.kp != null && o.bbp != null ? Math.round((o.kp - o.bbp) * 10) / 10 : null;
+      o.role = o.gs * 2 >= o.g && o.gs > 0 ? "SP" : "RP";
+      o.q = o.role === "SP" ? outs / 3 >= o.tg : outs / 3 >= o.tg / 3;
+    }
+    return o;
+  });
+}
+
 // One window's rows as objects, with the derived and Savant numbers; cached
 function mlbRowsOf(kind, win) {
+  if (win === "custom") { const b = mlbb[kind]; return mlbCustom(kind, b.from, b.to).list || null; }
   const src = mlb[kind === "hit" ? "hit" : "pit"];
   if (!src) return null;
   const key = kind + "|" + win;
@@ -8567,7 +8656,9 @@ const mlbShowOk = (show, team) => {
 const mlbSel = (id, label, opts, val) => `<label class="cfb-filter" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
 const mlbSeg = (attr, opts, val, aria) => `<div class="seg" role="group" aria-label="${aria}">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${v === val}">${l}</button>`).join("")}</div>`;
 const mlbBar = pc => { const tone = pc == null ? "" : pc >= 80 ? " hi" : pc <= 20 ? " lo" : ""; return `<span class="pbar${tone}"${pc == null ? "" : ` title="${ordinal(pc)} percentile" aria-label="${ordinal(pc)} percentile"`}>${pc == null ? "" : `<i style="width:${Math.max(4, pc)}%"></i>`}</span>`; };
-const mlbWinText = win => {
+const mlbWinText = (win, kind) => {
+  const f2 = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  if (win === "custom") { const b = mlbb[kind || "hit"]; return `${f2(b.from)} – ${f2(b.to)}`; }
   const w = mlb.season?.windows?.[win];
   if (!w || win === "season") return "the season";
   const f = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -8590,9 +8681,25 @@ function renderMlbBoard(kind) {
   const groups = kind === "hit" ? MLB_HIT_GROUPS : MLB_PIT_GROUPS;
   if (!groups.some(g => g[0] === S.group)) S.group = groups[0][0];
   const all = kind === "hit" ? MLB_HIT : MLB_PIT;
+  // custom range: defaults to the last week with games; a range stays inside one season (Statcast: 2015 on)
+  if (S.win === "custom") {
+    const last = season.last;
+    if (!S.to || !/^\d{4}-\d\d-\d\d$/.test(S.to)) S.to = last;
+    if (!S.from || !/^\d{4}-\d\d-\d\d$/.test(S.from)) S.from = mlbDayAdd(S.to, -6);
+    if (S.from > S.to) [S.from, S.to] = [S.to, S.from];
+    if (S.from.slice(0, 4) !== S.to.slice(0, 4)) S.from = S.to.slice(0, 4) + "-03-01";
+  }
   let stats = all.filter(st => st.g.includes(S.group) && (!st.rp || S.pos !== "SP"));
+  // custom ranges: drop the columns that source can't fill (FanGraphs-only stats)
+  if (S.win === "custom") {
+    const cl = mlbCustom(kind, S.from || "", S.to || "").list;
+    if (cl?.length) { const keep = stats.filter(x => cl.some(o => o[x.k] != null)); if (keep.length) stats = keep; }
+  }
   const sortKey = kind === "hit" ? S.group : "p-" + S.group;
   if (!stats.some(st => st.k === S.sort)) { S.sort = MLB_DEFAULT_SORT[sortKey] || stats[0].k; S.dir = "best"; }
+  if (!stats.some(st => st.k === S.sort)) S.sort = stats[0].k;  // a custom range can lack the default (WAR)
+  const rangeNote = S.win === "custom" ? `<p class="pp-note mlb-rangenote">One season at a time, 2015 on (Statcast). Changing one date to another year moves the other into that year too.</p>` : "";
+  const cust = S.win === "custom" ? mlbCustom(kind, S.from, S.to) : null;
   const list = mlbPercentiles(kind, S.win) || [];
   let rows = list.filter(o => (S.all ? (kind === "hit" ? o.pa > 0 : o.ip > 0) : o.q) && mlbShowOk(S.show, o.team));
   if (kind === "hit" && S.pos !== "all") rows = rows.filter(o => o.posGroup === S.pos);
@@ -8616,17 +8723,21 @@ function renderMlbBoard(kind) {
     }).join("");
     return `<tr class="prow${o.q ? "" : " unq"}" data-mlbplayer="${esc(o.id)}"><td><button type="button" class="pbtn" aria-label="${esc(o.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${mlbShot(o.id, o.name)}<div class="tn"><b>${esc(o.name)}</b><span>${mlbLogo(t, 14)}${esc(t)}${o.tms > 1 ? "*" : ""} · ${esc(sub)}</span></div></div></button></td>
       <td class="dim">${kind === "hit" ? o.g : `${o.g}/${o.gs}`}</td>${cells}</tr>`;
-  }).join("") || `<tr><td colspan="${stats.length + 2}" class="ploading">No ${S.all ? "" : "qualified "}players match.</td></tr>`;
+  }).join("") || `<tr><td colspan="${stats.length + 2}" class="ploading">${cust?.loading ? `Loading ${esc(mlbWinText("custom", kind))} from MLB and Baseball Savant…` : cust?.err ? "Couldn't load that range. Try again in a moment." : `No ${S.all ? "" : "qualified "}players match.`}</td></tr>`;
   const qualText = kind === "hit" ? "3.1 plate appearances per team game" : S.pos === "RP" ? "a third of an inning per team game" : S.pos === "SP" ? "an inning per team game" : "an inning per team game for starters, a third of one for relievers";
-  const savNote = stats.some(x => x.sav) && S.win !== "season" ? " Savant's sprint speed, OAA, arm strength and pitchers' xwOBA are season numbers, so they're blank for the shorter windows." : "";
+  const savNote = S.win === "custom"
+    ? (kind === "hit" ? " Custom ranges add up MLB's box-score stats and Baseball Savant's Statcast data for those dates. FanGraphs-only numbers (WAR, OFF, BsR, DEF, chase and zone rates, EV90, pull and ground-ball rates) and Savant's season-only sprint speed and fielding are blank. wRC+ here is an estimate from wOBA against the league in the same dates, not park-adjusted."
+      : " Custom ranges add up MLB's box-score stats and Baseball Savant's Statcast data for those dates. FanGraphs-only numbers (WAR, xFIP, SIERA, CSW, chase rates, Stuff+ and the pitch models, LOB%) and xERA are blank. FIP uses a constant worked out from the whole league in the same dates.")
+    : stats.some(x => x.sav) && S.win !== "season" ? " Savant's sprint speed, OAA, arm strength and pitchers' xwOBA are season numbers, so they're blank for the shorter windows." : "";
   box.innerHTML = `<div class="cfb-controls mlb-controls">
-      ${mlbSeg("mlbwin", MLB_WINDOWS, S.win, "Games counted")}
+      ${mlbSeg("mlbwin", [...MLB_WINDOWS, ["custom", "Custom"]], S.win, "Games counted")}
+      ${S.win === "custom" ? `<div class="mlb-range"><label>From <input type="date" id="mlb-from" value="${esc(S.from)}" min="2015-03-01" max="${esc(season.last)}"></label><label>To <input type="date" id="mlb-to" value="${esc(S.to)}" min="2015-03-01" max="${esc(season.last)}"></label></div>` : ""}
       ${mlbSel("mlb-group", "Stats", groups, S.group)}
       ${mlbSel("mlb-pos", kind === "hit" ? "Position" : "Role", posOpts, S.pos)}
       ${mlbSel("mlb-show", "Show", mlbShowOpts(), S.show)}
       <label class="cfb-check" for="mlb-allq"><input type="checkbox" id="mlb-allq"${S.all ? " checked" : ""}> <span>Include players under the minimums</span></label>
     </div>
-    <p class="cfb-statnote mlb-note">${esc(`${PCT_NOTE.replace(" at the position", kind === "pit" ? " in the same role (starters or relievers)" : "")}Stats cover ${mlbWinText(S.win)}. Qualified: ${qualText}${S.win === "season" ? "" : " in the window"}.${savNote}`)}${kind === "hit" ? " * played for more than one team (the last one shown)." : ""}</p>
+    ${rangeNote}<p class="cfb-statnote mlb-note">${esc(`${PCT_NOTE.replace(" at the position", kind === "pit" ? " in the same role (starters or relievers)" : "")}Stats cover ${mlbWinText(S.win, kind)}. Qualified: ${qualText}${S.win === "season" ? "" : " in the window"}.${savNote}`)}${kind === "hit" ? " * played for more than one team (the last one shown)." : ""}</p>
     <div class="table-box"><table class="ptable cfbt cfbp mlbt" data-kind="${kind}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     ${total > limit ? `<div class="pmore"><button type="button" id="mlb-more">${S.more ? `Show top ${limit}` : `Show all ${total} players`}</button></div>` : ""}
     ${mlbGlossary(kind, S.group)}`;
@@ -8666,6 +8777,13 @@ for (const id of ["view-mlbhitters", "view-mlbpitchers"]) {
     else if (e.target.id === "mlb-pos") S.pos = e.target.value;
     else if (e.target.id === "mlb-show") S.show = e.target.value;
     else if (e.target.id === "mlb-allq") S.all = e.target.checked;
+    else if (e.target.id === "mlb-from" || e.target.id === "mlb-to") {
+      // a range stays inside one season: moving one end to another year brings the other end along
+      const v = e.target.value, isFrom = e.target.id === "mlb-from";
+      if (!v) return;
+      if (isFrom) { S.from = v; if (S.to?.slice(0, 4) !== v.slice(0, 4) || S.to < v) { const end = v.slice(0, 4) + "-10-05", last = mlb.season?.last || end; S.to = end < last ? end : last; } }
+      else { S.to = v; if (S.from?.slice(0, 4) !== v.slice(0, 4) || S.from > v) S.from = v.slice(0, 4) + "-03-01"; }
+    }
     else return;
     S.more = false;
     mlbSaveBoard(kind);
@@ -9471,8 +9589,8 @@ function mlbAgg(kind, games) {
   return t;
 }
 const MLB_SPLIT_COLS = {
-  hit: [["G", t => t.g], ["PA", t => t.pa], ["AB", t => t.ab], ["R", t => t.r], ["H", t => t.h], ["2B", t => t.d], ["3B", t => t.t], ["HR", t => t.hr],
-    ["RBI", t => t.rbi], ["BB", t => t.bb], ["K", t => t.so], ["SB", t => t.sb],
+  hit: [["G", t => t.g], ["PA", t => t.pa], ["AB", t => t.ab], ["R", t => t.r ?? "—"], ["H", t => t.h], ["2B", t => t.d], ["3B", t => t.t], ["HR", t => t.hr],
+    ["RBI", t => t.rbi], ["BB", t => t.bb], ["K", t => t.so], ["SB", t => t.sb ?? "—"],
     ["AVG", t => t.ab ? mf.d3(t.h / t.ab) : "—"],
     ["OBP", t => { const d = t.ab + t.bb + t.hbp + t.sf; return d ? mf.d3((t.h + t.bb + t.hbp) / d) : "—"; }],
     ["SLG", t => t.ab ? mf.d3((t.h + t.d + 2 * t.t + 3 * t.hr) / t.ab) : "—"],
@@ -9480,21 +9598,32 @@ const MLB_SPLIT_COLS = {
     ["ISO", t => t.ab ? mf.d3((t.d + 2 * t.t + 3 * t.hr) / t.ab) : "—"],
     ["BABIP", t => { const d = t.ab - t.so - t.hr + t.sf; return d > 0 ? mf.d3((t.h - t.hr) / d) : "—"; }],
     ["K%", t => t.pa ? (t.so / t.pa * 100).toFixed(1) : "—"], ["BB%", t => t.pa ? (t.bb / t.pa * 100).toFixed(1) : "—"]],
-  pit: [["G", t => t.g], ["GS", t => t.gs], ["W", t => t.w], ["L", t => t.l], ["SV", t => t.sv], ["HLD", t => t.hld], ["IP", t => mf.ip(t.outs)],
-    ["H", t => t.h], ["ER", t => t.er], ["HR", t => t.hr], ["BB", t => t.bb], ["K", t => t.so],
-    ["ERA", t => t.outs ? `<b>${(t.er * 27 / t.outs).toFixed(2)}</b>` : "—"], ["WHIP", t => t.outs ? ((t.h + t.bb) * 3 / t.outs).toFixed(2) : "—"],
+  pit: [["G", t => t.g], ["GS", t => t.gs ?? "—"], ["W", t => t.w ?? "—"], ["L", t => t.l ?? "—"], ["SV", t => t.sv ?? "—"], ["HLD", t => t.hld ?? "—"], ["IP", t => mf.ip(t.outs)],
+    ["H", t => t.h], ["ER", t => t.er ?? "—"], ["HR", t => t.hr], ["BB", t => t.bb], ["K", t => t.so],
+    ["ERA", t => t.outs && t.er != null ? `<b>${(t.er * 27 / t.outs).toFixed(2)}</b>` : "—"], ["WHIP", t => t.outs ? ((t.h + t.bb) * 3 / t.outs).toFixed(2) : "—"],
     ["K%", t => t.bf ? (t.so / t.bf * 100).toFixed(1) : "—"], ["BB%", t => t.bf ? (t.bb / t.bf * 100).toFixed(1) : "—"],
     ["K−BB%", t => t.bf ? ((t.so - t.bb) / t.bf * 100).toFixed(1) : "—"], ["AVG", t => t.ab ? mf.d3(t.h / t.ab) : "—"], ["HR/9", t => t.outs ? (t.hr * 27 / t.outs).toFixed(2) : "—"]],
 };
 const MLB_ROUND = { F: "Wild Card", D: "Division Series", L: "LCS", W: "World Series" };
+// regular-season lines against left- and right-handers (MLB's situational splits; none before about the 1950s)
+function mlbVsHand(id, grp, season) {
+  const key = `${id}|${grp}|${season}`, c = (mlb.vsHand ||= {})[key];
+  if (c) return c.loading ? null : c.data;
+  mlb.vsHand[key] = { loading: true };
+  fetch(`https://statsapi.mlb.com/api/v1/people/${id}/stats?stats=statSplits&sitCodes=vl,vr&group=${grp}&season=${season}&gameType=R`).then(r => r.json())
+    .then(j => { mlb.vsHand[key] = { data: j.stats?.[0]?.splits || [] }; }).catch(() => { mlb.vsHand[key] = { data: [] }; })
+    .finally(() => { if (state.view === "mlbplayer") render(); });
+  return null;
+}
 function mlbSplitsHtml(kind, id, season, label) {
   const grp = kind === "hit" ? "hitting" : "pitching";
-  const reg = mlbGameLog(id, grp, season), post = mlbPostLog(id, grp, season), asg = mlbAsgDate(season);
+  const reg = mlbGameLog(id, grp, season), post = mlbPostLog(id, grp, season), asg = mlbAsgDate(season), hand = mlbVsHand(id, grp, season);
   const title = `${season} splits${label}`;
-  if (!reg || !post || asg === undefined) return `<div class="pp-section"><h2>${title}</h2><div class="gd-msg">Loading…</div></div>`;
+  if (!reg || !post || asg === undefined || !hand) return `<div class="pp-section"><h2>${title}</h2><div class="gd-msg">Loading…</div></div>`;
   if (!reg.length && !post.length) return "";
   const cols = MLB_SPLIT_COLS[kind];
-  const row = (name, games, cls = "") => games.length ? `<tr class="${cls}"><td class="tl">${name}</td>${cols.map(([, f]) => `<td>${f(mlbAgg(kind, games))}</td>`).join("")}</tr>` : "";
+  const line = (name, t, cls = "") => `<tr class="${cls}"><td class="tl">${name}</td>${cols.map(([, f]) => `<td>${f(t)}</td>`).join("")}</tr>`;
+  const row = (name, games, cls = "") => games.length ? line(name, mlbAgg(kind, games), cls) : "";
   const grpRow = name => `<tr class="mp-grp"><td class="tl" colspan="${cols.length + 1}">${name}</td></tr>`;
   let body = "";
   if (reg.length) {
@@ -9505,6 +9634,16 @@ function mlbSplitsHtml(kind, id, season, label) {
     const has = (m, lo, hi) => reg.some(g => { const x = Number(g.date.slice(5, 7)); return x >= lo && x <= hi && x !== m; });
     body += row("Regular season", reg, "mp-tot") + grpRow("By month") +
       Object.keys(byMonth).sort((a, b) => a - b).map(m => row(m == 4 && has(4, 1, 3) ? "March/April" : m == 9 && has(9, 10, 12) ? "September/October" : mname(m), byMonth[m])).join("");
+    // a traded player gets a row per team and a combined one (no team): take the combined
+    const vs = ["vl", "vr"].map(c => { const xs = hand.filter(x => x.split?.code === c); return xs.find(x => !x.team) || xs[0]; }).filter(x => x?.stat);
+    if (vs.length) {
+      body += grpRow(kind === "hit" ? "vs pitcher hand" : "vs batter hand") + vs.map(x => {
+        const t = mlbAgg(kind, [x]);
+        t.g = x.stat.gamesPlayed ?? t.g;
+        for (const k of kind === "pit" ? ["gs", "w", "l", "sv", "hld", "er"] : ["r", "sb"]) t[k] = null;  // not kept by hand
+        return line(`vs ${x.split.code === "vl" ? "left" : "right"}-handed ${kind === "hit" ? "pitchers" : "batters"}`, t);
+      }).join("");
+    }
     if (asg) body += grpRow("All-Star break") + row("Before the All-Star Game", reg.filter(g => g.date < asg)) + row("After the All-Star Game", reg.filter(g => g.date > asg));
   }
   if (post.length) {
@@ -9515,7 +9654,7 @@ function mlbSplitsHtml(kind, id, season, label) {
     }
   }
   return `<div class="pp-section"><h2>${title}</h2><div class="qblog-wrap"><table class="box qblog mp-splits"><thead><tr><th class="tl">Split</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="pp-note">Added up from his ${season} game logs (MLB's Stats API).${asg ? ` The All-Star Game was ${new Date(asg + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}.` : season >= 1933 ? " No All-Star Game that year." : ""}${kind === "pit" ? " AVG is batting average allowed." : ""}</p></div>`;
+    <p class="pp-note">Added up from his ${season} game logs (MLB's Stats API); the left/right lines are MLB's own splits, regular season only${kind === "pit" ? ", where G is games he faced at least one such batter" : ", where G is games he faced at least one such pitcher"}.${asg ? ` The All-Star Game was ${new Date(asg + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}.` : season >= 1933 ? " No All-Star Game that year." : ""}${kind === "pit" ? " AVG is batting average allowed." : ""}</p></div>`;
 }
 // a pitcher's decision in one game: W, L, SV, HLD, BS (a blown save can come with a W or L); starters with none get ND
 function mlbDec(st) {
