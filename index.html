@@ -991,6 +991,8 @@ button.ct-opp:hover .full { text-decoration: underline; }
   display: grid; place-items: center;
 }
 .pp-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
+img.mlbhs { opacity: 0; transition: opacity .15s; } img.mlbhs.ok { opacity: 1; }
+.pp-photo img.mlbhs { object-position: center; }
 .pp-photo.noimg::before { content: attr(data-init); font: 700 44px var(--font-display); color: var(--muted); }
 .pp-id { display: grid; gap: 6px; min-width: 0; }
 .pp-head.has-awards { grid-template-columns: auto 1fr minmax(200px, 300px); grid-template-areas: "photo id awards"; align-items: start; }
@@ -8376,8 +8378,25 @@ document.getElementById("nl-body").addEventListener("error", e => {
 const isMlbView = v => !!v && v.startsWith("mlb");
 const mlb = { loading: {}, err: {}, rows: {}, careers: {}, people: {}, logs: {} };
 const MLB_WINDOWS = [["season", "Season"], ["l30", "Last 30 days"], ["l14", "Last 14 days"]];
-const mlbPhoto = (id, w = 96) => `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_${w},q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/67/current`;
-const mlbShot = (id, name, size = 34) => `<span class="shot" data-init="${esc(initials(name || ""))}"><img src="${mlbPhoto(id)}" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
+// MLB's "silo" headshot: head and shoulders with room around them (the "67" crop is face-only and too tight)
+const mlbPhoto = (id, w = 96) => `https://img.mlbstatic.com/mlb-photos/image/upload/w_${w},q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/silo/current`;
+const mlbShot = (id, name, size = 34) => `<span class="shot" data-init="${esc(initials(name || ""))}"><img class="mlbhs" crossorigin="anonymous" src="${mlbPhoto(id)}" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
+// a player with no photo gets MLB's generic graphic (a white home plate on navy) rather than an error: spot it
+// (navy corner, white middle) and show his initials instead. Photos stay hidden until checked, so it never flashes.
+function mlbGenericShot(im) {
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 16;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data, px = (i, j) => d.slice((j * 16 + i) * 4, (j * 16 + i) * 4 + 4);
+    const [r, g, b, a] = px(0, 0), [r2, g2, b2] = px(8, 7);
+    return a > 200 && b > 70 && b > r + 40 && b > g + 30 && r2 > 215 && g2 > 215 && b2 > 200;
+  } catch { return false; }
+}
+document.addEventListener("load", e => {
+  const im = e.target;
+  if (im.tagName !== "IMG" || !im.classList.contains("mlbhs")) return;
+  if (mlbGenericShot(im)) { im.parentNode?.classList.add("noimg"); im.remove(); } else im.classList.add("ok");
+}, true);
 // a data file from the daily update, loaded once; re-renders the MLB page when it arrives
 function mlbGet(key, path) {
   if (mlb[key]) return mlb[key];
@@ -9791,7 +9810,7 @@ function renderMlbPlayer() {
   if (isHit) line.push(fact("This season", `${hRow.avg != null ? mf.d3(hRow.avg) : "—"}/${hRow.obp != null ? mf.d3(hRow.obp) : "—"}/${hRow.slg != null ? mf.d3(hRow.slg) : "—"} · ${hRow.hr} HR`), fact("wRC+ · WAR", `${hRow.wrcp ?? "—"} · ${hRow.war != null ? hRow.war.toFixed(1) : "—"}`));
   if (isPit) line.push(fact(isHit ? "Pitching" : "This season", `${mf.ip(pRow.ip)} IP · ${pRow.era != null ? pRow.era.toFixed(2) : "—"} ERA · ${pRow.so} K`), fact("FIP · WAR", `${pRow.fip != null ? pRow.fip.toFixed(2) : "—"} · ${pRow.war != null ? pRow.war.toFixed(1) : "—"}`));
   const head = `<div class="pp-head">
-    <div class="pp-photo" data-init="${esc(initials(name))}"><img src="${mlbPhoto(id, 360)}" alt="${esc(name)}" width="168" height="168"></div>
+    <div class="pp-photo" data-init="${esc(initials(name))}"><img class="mlbhs" crossorigin="anonymous" src="${mlbPhoto(id, 360)}" alt="${esc(name)}" width="168" height="168"></div>
     <div class="pp-id">
       <div class="pp-team"${team && t.mlb ? ` data-mlbteam="${esc(team)}"` : ""}>${team && t.logo ? mlbLogo(team, 26) : ""}<span>${active ? "" : "Last with "}${esc(t.name || team)}${person?.primaryPosition ? ` · ${esc(person.primaryPosition.abbreviation)}` : bio.pos ? ` · ${esc(bio.pos)}` : ""}${person?.primaryNumber ? ` · #${esc(person.primaryNumber)}` : ""}</span></div>
       <dl class="pp-facts">
