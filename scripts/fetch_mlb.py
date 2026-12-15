@@ -26,6 +26,7 @@ If FanGraphs can't be reached the existing files are left as they are, so the si
 import csv
 import io
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -38,8 +39,8 @@ FG = "https://www.fangraphs.com/api/leaders/major-league/data"
 SAVANT = "https://baseballsavant.mlb.com"
 STATSAPI = "https://statsapi.mlb.com/api/v1"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb"
-FIRST_PAST_SEASON = 2015  # the Statcast era: xwOBA, barrels and exit velocity exist from here
-CAREER_SHARDS = 20
+FIRST_PAST_SEASON = 1871  # the first major-league season (the National Association); Statcast columns start in 2015
+CAREER_SHARDS = 100
 UA = "sports-tracker"  # a browser-like agent is turned away by FanGraphs' bot check
 
 # ESPN abbreviation -> (MLB team id, FanGraphs abbreviation, league, division)
@@ -178,7 +179,7 @@ def fg_rows(stats, season, start=None, end=None, team=None, retries_label=""):
 
 def fg_team_map(team_rows):
     """FanGraphs team id -> ESPN abbreviation, from a team leaderboard."""
-    return {r.get("teamid"): FG_TO_ESPN.get(r.get("TeamNameAbb")) for r in team_rows}
+    return {r.get("teamid"): FG_TO_ESPN.get(r.get("TeamNameAbb")) or r.get("TeamNameAbb") for r in team_rows}
 
 
 def player_rows(rows, cols, fg_team, kind):
@@ -189,7 +190,8 @@ def player_rows(rows, cols, fg_team, kind):
         if not mid:
             continue
         mid = int(mid)
-        abbr = FG_TO_ESPN.get(r.get("TeamNameAbb"))
+        raw = str(r.get("TeamNameAbb") or "")
+        abbr = FG_TO_ESPN.get(raw) or ("" if re.match(r"^\d+ Tms$", raw) else raw)  # a team long gone keeps FanGraphs' abbreviation
         tms = 1
         if not abbr:  # "2 Tms": FanGraphs gives the team he finished with
             abbr = fg_team.get(r.get("playerTeamId")) or ""
@@ -393,12 +395,27 @@ CAREER_PCT = {
 }
 
 
-def season_percentiles(kind, rows, cols, tg):
+def team_games(hit_rows, hit_cols):
+    """Games each team played, read off its players (someone nearly always plays every game). Schedules ran from a
+    few dozen games (1870s, the Negro Leagues) to 154 and 162, with strikes and 2020 in between."""
+    ix = {k: i for i, k in enumerate(hit_cols)}
+    tg = {}
+    for r in hit_rows:
+        if (r[ix["tms"]] or 1) == 1 and r[ix["team"]]:
+            tg[r[ix["team"]]] = max(tg.get(r[ix["team"]], 0), r[ix["g"]] or 0)
+    vals = sorted(v for v in tg.values() if v)
+    return tg, (vals[len(vals) // 2] if vals else 162)
+
+
+def season_percentiles(kind, rows, cols, tgs):
     """{player id: ([percentile or None per career column], qualified)} for one season, against that season's qualified
-    players (hitters 3.1 PA per team game; starters 1 IP and relievers 1/3 IP per team game, each against their own role)."""
+    players: hitters 3.1 PA per team game; starters 1 IP and relievers 1/3 IP per team game, each against their own
+    role. Team games are his own team's (the season's median for a player who changed teams)."""
+    by_team, median = tgs
     ix = {k: i for i, k in enumerate(cols)}
     role = lambda r: "all" if kind == "hit" else ("SP" if (r[ix["gs"]] or 0) > 0 and (r[ix["gs"]] or 0) * 2 >= (r[ix["g"]] or 0) else "RP")
     def qual(r):
+        tg = by_team.get(r[ix["team"]], median) if (r[ix["tms"]] or 1) == 1 else median
         if kind == "hit":
             return (r[ix["pa"]] or 0) >= 3.1 * tg
         return (r[ix["ip"]] or 0) >= (tg * 3 if role(r) == "SP" else tg)  # ip is in outs
@@ -411,7 +428,7 @@ def season_percentiles(kind, rows, cols, tg):
     out = {}
     want = (CAREER_HIT if kind == "hit" else CAREER_PIT)
     for r in rows:
-        q, ro, pct = qual(r), role(r), []
+        q, pct = qual(r), []
         for k in want:
             higher, v, vals = CAREER_PCT[kind].get(k), r[ix[k]] if k in ix else None, pools.get((role(r), k), [])
             if higher is None or v is None or len(vals) < 5:
@@ -425,42 +442,52 @@ def season_percentiles(kind, rows, cols, tg):
     return out
 
 
-def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names, tg=162):
-    """Season-by-season lines for everyone who played this season, sharded by MLB id."""
+def build_careers(season, cur_hit, cur_pit, hit_cols, pit_cols, names):
+    """Season-by-season lines for every major-leaguer since 1871, sharded by MLB id, plus people.json (name, first
+    and last season, last team, games) for search."""
     hc = ["id", "team", "tms"] + CAREER_HIT
     pc = ["id", "team", "tms"] + CAREER_PIT
     pick = lambda row, cols, want: [row[cols.index(k)] for k in want]
-    current = {str(r[0]) for r in cur_hit} | {str(r[0]) for r in cur_pit}
-    careers = {}
+    careers, people = {}, {}
+    def add(year, kind, rows, cols, want, pcts, nm):
+        gi = cols.index("g")
+        for r in rows:
+            pid = str(r[0])
+            pct, q = pcts[pid]
+            c = careers.setdefault(pid, {"hit": [], "pit": [], "hitPct": [], "pitPct": []})
+            c[kind].append([year] + pick(r, cols, want)[1:])
+            c[kind + "Pct"].append([1 if q else 0] + pct)
+            p = people.setdefault(pid, [nm.get(pid) or pid, year, year, "", 0, 0, 0])
+            p[1], p[2] = min(p[1], year), max(p[2], year)
+            if year >= p[2] and r[1]:
+                p[3] = r[1]
+            p[4 if kind == "hit" else 5] += r[gi] or 0
+            if nm.get(pid):
+                p[0] = nm[pid]
     for year in range(FIRST_PAST_SEASON, season):
         try:
             d = past_season(year)
         except Exception as e:
             print(f"  past season {year} failed: {e}", file=sys.stderr)
             continue
-        for kind, block, want in (("hit", d["hit"], hc), ("pit", d["pit"], pc)):
-            for r in block["rows"]:
-                pid = str(r[0])
-            pcts = season_percentiles(kind, block["rows"], block["cols"], 60 if year == 2020 else 162)
-            for r in block["rows"]:
-                pid = str(r[0])
-                if pid in current:
-                    pct, q = pcts[pid]
-                    c = careers.setdefault(pid, {"hit": [], "pit": [], "hitPct": [], "pitPct": []})
-                    c[kind].append([year] + pick(r, block["cols"], want)[1:])
-                    c[kind + "Pct"].append([1 if q else 0] + pct)
+        tgs = team_games(d["hit"]["rows"], d["hit"]["cols"])
+        for kind, want in (("hit", hc), ("pit", pc)):
+            block = d[kind]
+            add(year, kind, block["rows"], block["cols"], want, season_percentiles(kind, block["rows"], block["cols"], tgs), d.get("names", {}))
+    tgs = team_games(cur_hit, hit_cols)
     for kind, rows, cols, want in (("hit", cur_hit, hit_cols, hc), ("pit", cur_pit, pit_cols, pc)):
-        pcts = season_percentiles(kind, rows, cols, tg)
-        for r in rows:
-            pct, q = pcts[str(r[0])]
-            c = careers.setdefault(str(r[0]), {"hit": [], "pit": [], "hitPct": [], "pitPct": []})
-            c[kind].append([season] + pick(r, cols, want)[1:])
-            c[kind + "Pct"].append([1 if q else 0] + pct)
+        add(season, kind, rows, cols, want, season_percentiles(kind, rows, cols, tgs), names)
     shards = [{} for _ in range(CAREER_SHARDS)]
     for pid, c in careers.items():
         shards[int(pid) % CAREER_SHARDS][pid] = {k: v for k, v in c.items() if v}
     for i, s in enumerate(shards):
         write(f"careers/{i}.json", {"cols": {"hit": ["season"] + hc[1:], "pit": ["season"] + pc[1:]}, "players": s})
+    # people: name, first season, last season, last team, games batting, games pitching, 1 if active
+    cur = {str(r[0]) for r in cur_hit} | {str(r[0]) for r in cur_pit}
+    for pid in cur:
+        if pid in people:
+            people[pid][6] = 1
+    write("people.json", {"cols": ["name", "first", "last", "team", "gHit", "gPit", "active"], "players": people})
 
 
 def main():
@@ -546,9 +573,7 @@ def main():
                                                       "rv100", "whiff", "putaway", "xwoba", "hh", "n"], "players": arsenal})
     print("Careers…")
     names = {**{k: v["name"] for k, v in hplayers.items()}, **{k: v["name"] for k, v in pplayers.items()}}
-    played = [t["w"] + t["l"] for t in team_info.values() if t["w"] is not None and t["l"] is not None]
-    tg = round(sum(played) / len(played)) if played else 162
-    build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names, tg)
+    build_careers(season, hit["season"], pit["season"], hit_cols, pit_cols, names)
 
 
 if __name__ == "__main__":

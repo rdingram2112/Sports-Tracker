@@ -90,6 +90,16 @@ def baseball(rows):
             p = d["players"].get(pid, {})
             if pid not in best or n > best[pid][0]:
                 best[pid] = (n, [p.get("name", pid), "mlb", "player", pid, r[1], p.get("pos", ""), "", n])
+    # every major-leaguer since 1871 (people.json, from the career files): retired players show their years,
+    # and everyone ranks by career games
+    people = read("mlb/people.json")
+    if people:
+        for pid, (name, first, last, team, gh, gp, active) in people["players"].items():
+            games = max(gh, gp)
+            if pid in best:
+                best[pid][1][7] = games
+            elif not active:
+                best[pid] = (games, [name, "mlb", "player", pid, team, f"{first}–{last}" if first != last else str(first), "", games])
     rows.extend(v[1] for v in best.values())
 
 

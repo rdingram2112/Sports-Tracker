@@ -9328,7 +9328,7 @@ function mlbPostLog(id, grp, season) {
   return post.map(g => MLB_ROUND[g.gameType] ? g : { ...g, gameType: R[g.game?.gamePk] || g.gameType });
 }
 function mlbCareer(id) {
-  const shard = Number(id) % 20;
+  const shard = Number(id) % 100;
   const c = mlb.careers[shard];
   if (c?.data) return c.data;
   if (!c) {
@@ -9448,9 +9448,9 @@ function mlbCareerHtml(kind, id) {
   const order = rows.map((r, i) => i).sort((a, b) => rows[a][0] - rows[b][0]);
   return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${
     order.map(i => { const r = rows[i], pc = pcts[i];
-      return `<tr class="${r[0] === mp.year ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbLogo(r[ix.team], 16)} ${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
+      return `<tr class="${r[0] === mp.year ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbTeam(r[ix.team]).logo ? mlbLogo(r[ix.team], 16) + " " : ""}${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
     <tr class="totals"><td>Total</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn]) => `<td>${totals[k] == null ? "" : fn(Math.round(totals[k] * 10) / 10)}</td>`).join("")}</tr></tbody></table></div>
-    <p class="pp-note">Regular season, oldest first; tap a year to see its splits and game log. From 2015 on (the Statcast era) these are FanGraphs' lines; earlier seasons are MLB's standard stats, so the advanced columns are blank. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
+    <p class="pp-note">Regular season, oldest first; tap a year to see its splits and game log. FanGraphs' lines back to 1871; plate discipline and batted-ball columns start in 2002 and Statcast ones (exit velocity, barrels, xwOBA, Stuff+) in 2015, so earlier cells are blank. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
 }
 /* ---------- Splits, added up from his game logs (so they work for any season back to his debut) ---------- */
 function mlbAgg(kind, games) {
@@ -9564,10 +9564,25 @@ function renderMlbPlayer() {
   // a hitter if he batted as a position player; a pitcher if he pitched (two-way players are both; position players mopping up count as hitters)
   const isPit = !!pRow && (bio.pos === "P" || P.players[id]?.pos === "P" || bio.pos === "TWP" || (pRow.ip >= 30));
   const isHit = !!hRow && (!isPit || bio.pos === "TWP" || hRow.pa >= 100);
-  const team = person?.currentTeam ? mlbAbbr(person.currentTeam) : (bio.cur || bio.team || "");
+  // a player who isn't in this season's files: a past major-leaguer, from his career lines (every season since 1871)
+  const active = !!(hRow || pRow);
+  const C = mlbCareer(id), crow = C?.players?.[id];
+  if (!active && !person) { el.innerHTML = `<div class="gd-msg">Loading…</div>`; return; }
+  const cRows = k => crow?.[k] || [];
+  const cg = k => cRows(k).reduce((a, r) => a + (r[C.cols[k].indexOf("g")] || 0), 0);
+  const primP = person?.primaryPosition?.abbreviation === "P";
+  const showPit = isPit || (!active && cg("pit") > 0 && (primP || cg("pit") >= 20));
+  const showHit = isHit || (!active && cg("hit") > 0 && !primP);
+  const cYears = [...cRows("hit"), ...cRows("pit")].map(r => r[0]);
+  const lastYear = Number(person?.lastPlayedDate?.slice(0, 4)) || (cYears.length ? Math.max(...cYears) : S.season);
+  const firstYear = Number(person?.mlbDebutDate?.slice(0, 4)) || (cYears.length ? Math.min(...cYears) : lastYear);
+  const lastTeam = (() => { const all = [...cRows("hit"), ...cRows("pit")].sort((a, b) => b[0] - a[0]); return all.find(r => r[1])?.[1] || ""; })();
+  if (!active) document.getElementById("season").textContent = `MLB · ${firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`}`;
+  const team = active ? (person?.currentTeam ? mlbAbbr(person.currentTeam) : (bio.cur || bio.team || "")) : lastTeam;
   const t = mlbTeam(team);
   const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : "";
-  const age = person?.currentAge || bio.age;
+  const age = person?.deathDate ? "" : person?.currentAge || bio.age;
+  const dt = d => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
   const draft = person?.drafts?.length ? (d => `${d.year}: Rd ${d.pickRound}, Pk ${d.pickNumber}${d.team ? ` (${esc(mlbAbbr(d.team) || d.team.abbreviation || "")})` : ""}`)(person.drafts[person.drafts.length - 1]) : "";
   const line = [];
   if (isHit) line.push(fact("This season", `${hRow.avg != null ? mf.d3(hRow.avg) : "—"}/${hRow.obp != null ? mf.d3(hRow.obp) : "—"}/${hRow.slg != null ? mf.d3(hRow.slg) : "—"} · ${hRow.hr} HR`), fact("wRC+ · WAR", `${hRow.wrcp ?? "—"} · ${hRow.war != null ? hRow.war.toFixed(1) : "—"}`));
@@ -9575,27 +9590,27 @@ function renderMlbPlayer() {
   const head = `<div class="pp-head">
     <div class="pp-photo" data-init="${esc(initials(name))}"><img src="${mlbPhoto(id, 360)}" alt="${esc(name)}" width="168" height="168"></div>
     <div class="pp-id">
-      <div class="pp-team"${team ? ` data-mlbteam="${esc(team)}"` : ""}>${team ? mlbLogo(team, 26) : ""}<span>${esc(t.name || team)}${person?.primaryPosition ? ` · ${esc(person.primaryPosition.abbreviation)}` : bio.pos ? ` · ${esc(bio.pos)}` : ""}${person?.primaryNumber ? ` · #${esc(person.primaryNumber)}` : ""}</span></div>
+      <div class="pp-team"${team && t.mlb ? ` data-mlbteam="${esc(team)}"` : ""}>${team && t.logo ? mlbLogo(team, 26) : ""}<span>${active ? "" : "Last with "}${esc(t.name || team)}${person?.primaryPosition ? ` · ${esc(person.primaryPosition.abbreviation)}` : bio.pos ? ` · ${esc(bio.pos)}` : ""}${person?.primaryNumber ? ` · #${esc(person.primaryNumber)}` : ""}</span></div>
       <dl class="pp-facts">
         ${fact("Bats / throws", person ? `${esc(person.batSide?.code || "")} / ${esc(person.pitchHand?.code || "")}` : "")}
         ${fact("Age", age ? String(age) : "")}
         ${fact("Height / weight", person ? esc([person.height, person.weight ? person.weight + " lbs" : ""].filter(Boolean).join(", ")) : "")}
         ${fact("Born", person ? esc([person.birthCity, person.birthStateProvince || person.birthCountry].filter(Boolean).join(", ")) : "")}
         ${fact("Draft", esc(draft))}${fact("MLB debut", person?.mlbDebutDate ? new Date(person.mlbDebutDate + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "")}
+        ${active ? "" : fact("Career WAR", crow ? (["hit", "pit"].reduce((a, k) => a + cRows(k).reduce((b, r) => b + (r[C.cols[k].indexOf("war")] || 0), 0), 0)).toFixed(1) : "") + fact("Last game", dt(person?.lastPlayedDate)) + fact("Died", person?.deathDate ? esc(dt(person.deathDate) + (person.deathCity ? `, ${person.deathCity}` : "")) : "")}
         ${line.join("")}
       </dl>
-      <div class="mp-links"><a href="https://baseballsavant.mlb.com/savant-player/${encodeURIComponent(id)}" target="_blank" rel="noopener">Savant ↗</a>${(H.players[id]?.fg || P.players[id]?.fg) ? `<a href="https://www.fangraphs.com/players/x/${encodeURIComponent(H.players[id]?.fg || P.players[id]?.fg)}/stats" target="_blank" rel="noopener">FanGraphs ↗</a>` : ""}</div>
+      <div class="mp-links">${lastYear >= 2015 ? `<a href="https://baseballsavant.mlb.com/savant-player/${encodeURIComponent(id)}" target="_blank" rel="noopener">Savant ↗</a>` : `<a href="https://www.mlb.com/player/${encodeURIComponent(id)}" target="_blank" rel="noopener">MLB.com ↗</a>`}${(H.players[id]?.fg || P.players[id]?.fg) ? `<a href="https://www.fangraphs.com/players/x/${encodeURIComponent(H.players[id]?.fg || P.players[id]?.fg)}/stats" target="_blank" rel="noopener">FanGraphs ↗</a>` : ""}</div>
     </div></div>`;
   let html = head;
-  if (!isHit && !isPit) html += `<div class="pp-section"><div class="gd-msg">He didn't play in the majors in ${S.season}.</div></div>`;
-  const order = isPit && !(isHit && hRow.pa > pRow.tbf) ? ["pit", "hit"] : ["hit", "pit"];
-  // the season picked (any he played, back to his debut) and which sides of his game to show for it
-  const Y = mlbYears(id), year = mp.year || S.season;
+  const order = active ? (isPit && !(isHit && hRow.pa > pRow.tbf) ? ["pit", "hit"] : ["hit", "pit"]) : (primP || cg("pit") > cg("hit") ? ["pit", "hit"] : ["hit", "pit"]);
+  // the season picked (any he played, back to his debut; a past player's last season to start) and which sides of his game to show for it
+  const Y = mlbYears(id), year = mp.year || (active ? S.season : lastYear);
   const yearsOf = k => Y ? Y[k].filter(x => (x.sport?.id ?? 1) === 1 && x.stat?.gamesPlayed > 0).map(x => Number(x.season)) : [];
-  const years = [...new Set([...yearsOf("hit"), ...yearsOf("pit"), S.season])].sort((a, b) => b - a);
+  const years = [...new Set([...yearsOf("hit"), ...yearsOf("pit"), ...cYears, active ? S.season : year])].sort((a, b) => b - a);
   const playedIn = (k, y) => !Y || yearsOf(k).includes(y);
-  const isPitcherType = isPit || (!isHit && (person?.primaryPosition?.abbreviation === "P"));
-  let kinds = order.filter(k => (k === "pit" ? isPit : isHit) && playedIn(k, year));
+  const isPitcherType = showPit && (!showHit || primP);
+  let kinds = order.filter(k => (k === "pit" ? showPit : showHit) && playedIn(k, year));
   if (!kinds.length) kinds = [isPitcherType ? "pit" : "hit"].filter(k => playedIn(k, year));
   if (!kinds.length && Y) kinds = ["pit", "hit"].filter(k => playedIn(k, year)).slice(0, 1);
   const both = kinds.length > 1, lbl = k => both ? (k === "hit" ? " (batting)" : " (pitching)") : "";
@@ -9604,17 +9619,16 @@ function renderMlbPlayer() {
   if (mp.tab === "log") {
     html += kinds.map(k => mlbLogHtml(k, id, year, lbl(k))).join("") || `<div class="pp-section"><div class="gd-msg">No games in ${year}.</div></div>`;
   } else {
-    if (year === S.season) {
+    if (active && year === S.season) {
       for (const k of order) {
         if (k === "pit" && !isPit) continue;
         if (k === "hit" && !isHit) continue;
         html += mlbPctCard(k, id);
         if (k === "pit") html += mlbArsenalHtml(id, person?.pitchHand?.code || P.players[id]?.throws);
       }
-    } else html += `<p class="pp-note mp-past">Showing ${year}. Percentiles and the pitch arsenal are for ${S.season} only; pick ${S.season} to see them.</p>`;
+    } else if (active) html += `<p class="pp-note mp-past">Showing ${year}. Percentiles and the pitch arsenal are for ${S.season} only; pick ${S.season} to see them.</p>`;
     html += kinds.map(k => mlbSplitsHtml(k, id, year, lbl(k))).join("");
-    for (const k of order) if ((k === "pit" && (isPit || pRow)) || (k === "hit" && (isHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
-    if (!isHit && !isPit) { html += mlbCareerHtml("hit", id) + mlbCareerHtml("pit", id); }
+    for (const k of order) if ((k === "pit" && (showPit || pRow)) || (k === "hit" && (showHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
   }
   el.innerHTML = html;
   el.querySelector(".pp-photo img")?.addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
@@ -9840,7 +9854,7 @@ function runSearch() {
   const raw = document.getElementById("search-input").value;
   const q = normName(raw);
   srch.hits = [];
-  if (!q) { box.innerHTML = `<div class="sd-msg">Find any NBA, college basketball, NFL or college football player or team.</div>`; return; }
+  if (!q) { box.innerHTML = `<div class="sd-msg">Find any NBA, college basketball, NFL, college football or MLB player or team (every major-leaguer since 1871).</div>`; return; }
   if (!srch.rows) { box.innerHTML = `<div class="sd-msg">${srch.error ? "Couldn't load the search list. Check your connection and try again." : "Loading…"}</div>`; return; }
   const qt = q.split(" ");
   const cur = document.querySelector("#sport-tabs button[aria-pressed='true']")?.dataset.sport;  // the league you're on ranks first among equals
