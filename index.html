@@ -822,6 +822,13 @@ tr.unq .shot img { opacity: 0.6; }
 .cb-t .bk-champ { display: block; }
 .cb-slot { grid-template-columns: 22px 1fr; color: var(--muted); font-weight: 500; font-style: italic; }
 .cb-slot .bk-seed { background: transparent; border: 1.5px dashed var(--line); }
+.mpo-box { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.mpo-box:hover, .mpo-box:focus-visible { border-color: var(--accent); }
+.mpo-sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow); }
+.mpo-detail { margin-top: 18px; display: grid; gap: 10px; }
+.mpo-games tbody tr { cursor: pointer; } .mpo-games tbody tr:hover { background: var(--head-bg); }
+.mpo-games .w { font-weight: 700; } .mpo-dec { font-size: 13px; white-space: nowrap; }
+.mpo-bat td:first-child { white-space: nowrap; }
 /* lines: first round → quarterfinal is straight across; pairs of games join into the next round */
 .cb-in1::before { content: ""; position: absolute; left: calc(-1 * var(--gap)); width: var(--gap); top: 50%; border-top: 2px solid var(--line); }
 .cb-in2::before { content: ""; position: absolute; left: calc(-1 * var(--gap)); width: calc(var(--gap) / 2); top: 25%; height: 50%; border: 2px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; }
@@ -8788,13 +8795,189 @@ const mlbPyth = r => {
   const w = Math.round(p * gp);
   return `${w}-${gp - w}`;
 };
+/* ---------- Playoffs: the bracket (MLB Stats API postseason series) and a breakdown of each series ---------- */
+const mpo = { season: null, series: null, seeds: null, loading: false, err: false, at: 0, sel: null, boxes: {} };
+function loadMlbPostseason(season) {
+  if (mpo.loading || (mpo.season === season && mpo.series && Date.now() - mpo.at < 2 * 60 * 1000)) return;
+  mpo.loading = true;
+  const get = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  Promise.all([get(`https://statsapi.mlb.com/api/v1/schedule/postseason/series?sportId=1&season=${season}&hydrate=team,decisions,linescore`),
+    get(`https://statsapi.mlb.com/api/v1/standings?leagueId=103,104&season=${season}&standingsTypes=regularSeason`)])
+    .then(([ps, st]) => {
+      // seeds: the three division winners by record (MLB's league rank has the tiebreakers), then the wild cards
+      const seeds = {};
+      for (const lg of ["AL", "NL"]) {
+        const recs = (st.records || []).filter(r => r.league?.id === (lg === "AL" ? 103 : 104)).flatMap(r => r.teamRecords);
+        const leaders = recs.filter(t => t.divisionRank === "1").sort((a, b) => Number(a.leagueRank) - Number(b.leagueRank));
+        const wc = recs.filter(t => t.divisionRank !== "1" && t.wildCardRank && Number(t.wildCardRank) <= 3).sort((a, b) => Number(a.wildCardRank) - Number(b.wildCardRank));
+        [...leaders, ...wc].forEach((t, i) => { seeds[t.team.id] = { seed: i + 1, lg, w: t.wins, l: t.losses }; });
+      }
+      mpo.series = (ps.series || []).map(s => {
+        const games = (s.games || []).slice().sort((a, b) => (a.seriesGameNumber || 0) - (b.seriesGameNumber || 0) || a.gameDate.localeCompare(b.gameDate));
+        const g0 = games[0] || {};
+        const ids = [g0.teams?.away?.team?.id, g0.teams?.home?.team?.id];
+        const wins = {};
+        for (const g of games) if (g.status?.abstractGameState === "Final") for (const k of ["away", "home"]) if (g.teams[k].isWinner) wins[g.teams[k].team.id] = (wins[g.teams[k].team.id] || 0) + 1;
+        const best = g0.gamesInSeries || games.length;
+        const need = Math.ceil(best / 2);
+        const winner = ids.find(id => (wins[id] || 0) >= need) || null;
+        return { id: s.series?.id, type: s.series?.gameType || g0.gameType, desc: g0.seriesDescription || "", best, need, ids, wins, winner, games };
+      });
+      mpo.seeds = seeds; mpo.season = season; mpo.at = Date.now(); mpo.err = false;
+    })
+    .catch(() => { mpo.err = true; })
+    .finally(() => { mpo.loading = false; if (state.view === "mlbstandings") render(); });
+}
+const mpoTeam = id => { const a = mlbByMlbId()[id]; return a ? { abbr: a, ...mlbTeam(a) } : { abbr: String(id), name: String(id), short: String(id) }; };
+function mlbBracketHtml() {
+  const S = mpo.series || [], seeds = mpo.seeds || {};
+  const bySeed = {};
+  for (const [id, x] of Object.entries(seeds)) (bySeed[x.lg] ||= {})[x.seed] = Number(id);
+  const lgOf = s => /^AL /.test(s.desc) ? "AL" : /^NL /.test(s.desc) ? "NL" : seeds[s.ids[0]]?.lg;
+  const find = (type, lg, pred) => S.find(s => s.type === type && (!lg || lgOf(s) === lg) && pred(s));
+  const has = (s, id) => id != null && s.ids.includes(id);
+  const teamRow = (id, s) => {
+    if (id == null) return `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">TBD</span></div>`;
+    const t = mpoTeam(id), sd = seeds[id];
+    const w = s ? s.wins[id] || 0 : null;
+    const done = s?.winner != null;
+    return `<div class="cb-t${done ? (s.winner === id ? " win" : " lose") : ""}"><span class="bk-seed">${sd?.seed ?? ""}</span>${mlbLogo(t.abbr, 20)}<span class="bk-nm">${esc(t.short || t.abbr)}</span><span class="bk-rec">${s ? w : sd ? `${sd.w}-${sd.l}` : ""}</span></div>`;
+  };
+  const slot = text => `<div class="cb-t cb-slot"><span class="bk-seed"></span><span class="bk-nm">${esc(text)}</span></div>`;
+  const box = (label, s, a, b) => {
+    const sel = s && mpo.sel === s.id;
+    const status = s ? (s.winner ? `${mpoTeam(s.winner).abbr} wins ${s.wins[s.winner]}-${s.wins[s.ids.find(x => x !== s.winner)] || 0}` : (Object.values(s.wins).some(Boolean) ? `${seriesLead(s)}` : `Best of ${s.best}`)) : "";
+    return `<div class="cb-box${s ? " mpo-box" : ""}${sel ? " mpo-sel" : ""}"${s ? ` data-mposeries="${esc(s.id)}" role="button" tabindex="0"` : ""}><div class="cb-label">${esc(label)}${status ? ` · ${esc(status)}` : ""}</div>${a}${b}</div>`;
+  };
+  const seriesLead = s => { const [a, b] = s.ids, wa = s.wins[a] || 0, wb = s.wins[b] || 0; return wa === wb ? `Tied ${wa}-${wb}` : `${mpoTeam(wa > wb ? a : b).abbr} leads ${Math.max(wa, wb)}-${Math.min(wa, wb)}`; };
+  // a series' two teams, higher seed first
+  const pair = s => s.ids.slice().sort((x, y) => (seeds[x]?.seed ?? 9) - (seeds[y]?.seed ?? 9));
+  const wcCol = [], dsCol = [], lcsCol = [];
+  for (const lg of ["AL", "NL"]) {
+    const sd = bySeed[lg] || {};
+    const wcA = find("F", lg, s => has(s, sd[4]) || has(s, sd[5])), wcB = find("F", lg, s => has(s, sd[3]) || has(s, sd[6]));
+    const dsA = find("D", lg, s => has(s, sd[1])), dsB = find("D", lg, s => has(s, sd[2]));
+    const lcs = find("L", lg, () => true);
+    const wcBox = (s, hi, lo) => s ? box(`${lg} Wild Card`, s, teamRow(pair(s)[0], s), teamRow(pair(s)[1], s)) : box(`${lg} Wild Card`, null, teamRow(sd[hi]), teamRow(sd[lo]));
+    wcCol.push(box(`${lg} · Bye`, null, teamRow(sd[1]), slot("Off the Wild Card round")), wcBox(wcA, 4, 5),
+      box(`${lg} · Bye`, null, teamRow(sd[2]), slot("Off the Wild Card round")), wcBox(wcB, 3, 6));
+    const dsBox = (s, top, from) => s ? box(`${lg} Division Series`, s, teamRow(pair(s)[0], s), teamRow(pair(s)[1], s)) : box(`${lg} Division Series`, null, teamRow(sd[top]), slot(`Winner of ${from}`));
+    dsCol.push(dsBox(dsA, 1, "4 vs 5"), dsBox(dsB, 2, "3 vs 6"));
+    lcsCol.push(lcs ? box(`${lg}CS`, lcs, teamRow(pair(lcs)[0], lcs), teamRow(pair(lcs)[1], lcs)) : box(`${lg}CS`, null, slot("Division Series winner"), slot("Division Series winner")));
+  }
+  const ws = find("W", null, () => true);
+  const wsBox = ws ? box("World Series", ws, teamRow(ws.ids.find(id => seeds[id]?.lg === "AL") ?? ws.ids[0], ws), teamRow(ws.ids.find(id => seeds[id]?.lg === "NL") ?? ws.ids[1], ws)) : box("World Series", null, slot("AL champion"), slot("NL champion"));
+  const tree = { rows: 8, cols: [["Wild Card", wcCol, "in0"], ["Division Series", dsCol, "in2"], ["LCS", lcsCol, "in2"], ["World Series", [wsBox], "in2"]] };
+  return renderTree(tree);
+}
+// every game's box score in a series, fetched once each
+function mpoBoxes(s) {
+  const done = s.games.filter(g => g.status?.abstractGameState !== "Preview" && !["Postponed", "Cancelled"].includes(g.status?.detailedState));
+  let missing = false;
+  for (const g of done) {
+    const c = mpo.boxes[g.gamePk];
+    if (c?.data && (c.final || g.status?.abstractGameState !== "Final")) continue;
+    if (!c?.loading) {
+      mpo.boxes[g.gamePk] = { loading: true };
+      fetch(`https://statsapi.mlb.com/api/v1/game/${g.gamePk}/boxscore`, { cache: "no-store" }).then(r => r.json())
+        .then(d => { mpo.boxes[g.gamePk] = { data: d, final: g.status?.abstractGameState === "Final" }; })
+        .catch(() => { mpo.boxes[g.gamePk] = { data: null, final: true }; })
+        .finally(() => { if (state.view === "mlbstandings" && mlbst.view === "po") render(); });
+    }
+    missing = true;
+  }
+  return missing ? null : done.map(g => mpo.boxes[g.gamePk]?.data).filter(Boolean);
+}
+const mlbIpOuts = ip => { const [w, f] = String(ip || "0").split("."); return Number(w) * 3 + Number(f || 0); };
+function mlbSeriesHtml(s) {
+  const [a, b] = s.ids, ta = mpoTeam(a), tb = mpoTeam(b);
+  const head = s.winner ? `${mpoTeam(s.winner).name} won ${s.wins[s.winner]}-${s.wins[s.winner === a ? b : a] || 0}`
+    : `${ta.abbr} ${s.wins[a] || 0}, ${tb.abbr} ${s.wins[b] || 0} · best of ${s.best}`;
+  const played = s.games.filter(g => !(g.ifNecessary === "Y" && g.status?.abstractGameState === "Preview" && s.winner));
+  const gameRows = played.map((g, i) => {
+    const st = mlbGameState(g), A = g.teams.away, H = g.teams.home;
+    const ab = x => mlbAbbr(x.team);
+    const score = st === "pre" ? `${esc(ab(A))} @ ${esc(ab(H))}` : `<span class="${A.isWinner ? "w" : ""}">${esc(ab(A))} ${A.score ?? 0}</span> @ <span class="${H.isWinner ? "w" : ""}">${esc(ab(H))} ${H.score ?? 0}</span>`;
+    const ls = g.linescore || {}, xtra = st === "post" && ls.currentInning > (ls.scheduledInnings || 9) ? ` <small class="dim">(${ls.currentInning})</small>` : "";
+    const when = st === "pre" ? new Date(g.gameDate).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (g.ifNecessary === "Y" ? " · if necessary" : "")
+      : st === "in" ? `${ls.inningState || ""} ${ls.currentInningOrdinal || ""}` : new Date(g.gameDate).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const dec = g.decisions ? [["W", g.decisions.winner], ["L", g.decisions.loser], ["S", g.decisions.save]].filter(x => x[1]).map(([k, p]) => `${k}: ${mlbPlayerBtn(p.id, p.fullName)}`).join(" · ")
+      : st === "pre" ? [A.probablePitcher, H.probablePitcher].map(p => p ? esc(p.fullName) : "TBD").join(" vs ") : "";
+    return `<tr data-mlbgame="${g.gamePk}" tabindex="0"><td>Game ${g.seriesGameNumber || i + 1}</td><td class="dim">${esc(when)}</td><td>${score}${xtra}</td><td class="tl mpo-dec">${dec}</td><td class="dim">${st === "pre" ? "Preview" : "Box ›"}</td></tr>`;
+  }).join("");
+  let html = `<div class="pp-section mpo-detail"><div class="pp-section-head"><h2>${esc(s.desc)}</h2><span class="dim">${esc(head)}</span></div>
+    <div class="qblog-wrap"><table class="box qblog mpo-games"><thead><tr><th>Game</th><th>Date</th><th>Score</th><th class="tl">Pitchers of record</th><th></th></tr></thead><tbody>${gameRows}</tbody></table></div>
+    <p class="pp-note">Tap a game for its box score, Statcast batted balls and pitch mix.</p>`;
+  const boxes = mpoBoxes(s);
+  if (!boxes) return html + `<div class="gd-msg">Adding up the box scores…</div></div>`;
+  if (!boxes.length) return html + "</div>";
+  // add up each player's lines across the series
+  const bat = {}, pit = {}, team = {};
+  for (const B of boxes) for (const k of ["away", "home"]) {
+    const T = B.teams[k], abbr = mlbAbbr(T.team) || T.team.abbreviation;
+    const tt = (team[abbr] ||= { abbr, r: 0, h: 0, hr: 0, ab: 0, bb: 0, so: 0, hbp: 0, sf: 0, tb: 0, er: 0, outs: 0, pk: 0, pbb: 0 });
+    const tb2 = T.teamStats?.batting || {}, tp = T.teamStats?.pitching || {};
+    tt.r += tb2.runs || 0; tt.h += tb2.hits || 0; tt.hr += tb2.homeRuns || 0; tt.ab += tb2.atBats || 0; tt.bb += tb2.baseOnBalls || 0; tt.so += tb2.strikeOuts || 0;
+    tt.hbp += tb2.hitByPitch || 0; tt.sf += tb2.sacFlies || 0; tt.tb += tb2.totalBases || 0;
+    tt.er += tp.earnedRuns || 0; tt.outs += mlbIpOuts(tp.inningsPitched); tt.pk += tp.strikeOuts || 0; tt.pbb += tp.baseOnBalls || 0;
+    for (const p of Object.values(T.players || {})) {
+      const sb = p.stats?.batting, sp = p.stats?.pitching;
+      if (sb && (sb.plateAppearances || sb.atBats)) {
+        const x = (bat[p.person.id] ||= { id: p.person.id, name: p.person.fullName, team: abbr, g: 0, pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, rbi: 0, bb: 0, so: 0, hbp: 0, sf: 0, sb: 0, tb: 0 });
+        x.g++; x.pa += sb.plateAppearances || 0; x.ab += sb.atBats || 0; x.h += sb.hits || 0; x.d += sb.doubles || 0; x.t += sb.triples || 0; x.hr += sb.homeRuns || 0;
+        x.r += sb.runs || 0; x.rbi += sb.rbi || 0; x.bb += sb.baseOnBalls || 0; x.so += sb.strikeOuts || 0; x.hbp += sb.hitByPitch || 0; x.sf += sb.sacFlies || 0; x.sb += sb.stolenBases || 0; x.tb += sb.totalBases || 0;
+      }
+      if (sp && (sp.battersFaced || sp.inningsPitched)) {
+        const x = (pit[p.person.id] ||= { id: p.person.id, name: p.person.fullName, team: abbr, g: 0, gs: 0, outs: 0, h: 0, r: 0, er: 0, bb: 0, so: 0, hr: 0, np: 0, bf: 0, dec: [] });
+        x.g++; x.gs += sp.gamesStarted || 0; x.outs += mlbIpOuts(sp.inningsPitched); x.h += sp.hits || 0; x.r += sp.runs || 0; x.er += sp.earnedRuns || 0;
+        x.bb += sp.baseOnBalls || 0; x.so += sp.strikeOuts || 0; x.hr += sp.homeRuns || 0; x.np += sp.numberOfPitches || sp.pitchesThrown || 0; x.bf += sp.battersFaced || 0;
+        if (sp.note) x.dec.push(sp.note.replace(/[()]/g, "").split(",")[0]);
+      }
+    }
+  }
+  const rate = (n, d) => d ? mf.d3(n / d) : "—";
+  const obp = x => (x.ab + x.bb + x.hbp + x.sf) ? (x.h + x.bb + x.hbp) / (x.ab + x.bb + x.hbp + x.sf) : null;
+  const era = x => x.outs ? (x.er * 27 / x.outs).toFixed(2) : "—";
+  const teams = Object.values(team);
+  html += `<h3 class="dc-h">Team totals</h3><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Team</th><th>R</th><th>H</th><th>HR</th><th>BB</th><th>K</th><th>AVG</th><th>OBP</th><th>SLG</th><th>OPS</th><th>ERA</th><th>P K</th><th>P BB</th></tr></thead><tbody>${
+    teams.map(t => { const o = obp(t), sl = t.ab ? t.tb / t.ab : null;
+      return `<tr><td>${mlbLogo(t.abbr, 16)} <b>${esc(t.abbr)}</b></td><td><b>${t.r}</b></td><td>${t.h}</td><td>${t.hr}</td><td>${t.bb}</td><td>${t.so}</td><td>${rate(t.h, t.ab)}</td><td>${o == null ? "—" : mf.d3(o)}</td><td>${sl == null ? "—" : mf.d3(sl)}</td><td>${o == null || sl == null ? "—" : mf.d3(o + sl)}</td><td>${era(t)}</td><td>${t.pk}</td><td>${t.pbb}</td></tr>`; }).join("")}</tbody></table></div>`;
+  const hitters = Object.values(bat).sort((x, y) => (y.tb + y.bb + y.hbp) - (x.tb + x.bb + x.hbp) || y.pa - x.pa);
+  html += `<h3 class="dc-h">Hitting</h3><div class="qblog-wrap"><table class="box qblog mpo-bat"><thead><tr><th>Batter</th><th>G</th><th>AB</th><th>H</th><th>2B</th><th>HR</th><th>R</th><th>RBI</th><th>BB</th><th>K</th><th>SB</th><th>AVG</th><th>OBP</th><th>SLG</th><th>OPS</th></tr></thead><tbody>${
+    hitters.map(x => { const o = obp(x), sl = x.ab ? x.tb / x.ab : null;
+      return `<tr><td>${mlbPlayerBtn(x.id, x.name)} <small class="dim">${esc(x.team)}</small></td><td>${x.g}</td><td>${x.ab}</td><td>${x.h}</td><td>${x.d}</td><td>${x.hr}</td><td>${x.r}</td><td>${x.rbi}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.sb}</td><td>${rate(x.h, x.ab)}</td><td>${o == null ? "—" : mf.d3(o)}</td><td>${sl == null ? "—" : mf.d3(sl)}</td><td><b>${o == null || sl == null ? "—" : mf.d3(o + sl)}</b></td></tr>`; }).join("")}</tbody></table></div>`;
+  const pitchers = Object.values(pit).sort((x, y) => y.outs - x.outs);
+  html += `<h3 class="dc-h">Pitching</h3><div class="qblog-wrap"><table class="box qblog mpo-bat"><thead><tr><th>Pitcher</th><th>G/GS</th><th>DEC</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>K</th><th>HR</th><th>PC</th><th>ERA</th><th>K−BB%</th><th>WHIP</th></tr></thead><tbody>${
+    pitchers.map(x => `<tr><td>${mlbPlayerBtn(x.id, x.name)} <small class="dim">${esc(x.team)}</small></td><td>${x.g}/${x.gs}</td><td class="dim">${esc(x.dec.join(", "))}</td><td>${mf.ip(x.outs)}</td><td>${x.h}</td><td>${x.r}</td><td>${x.er}</td><td>${x.bb}</td><td>${x.so}</td><td>${x.hr}</td><td class="dim">${x.np || ""}</td><td><b>${era(x)}</b></td><td>${x.bf ? ((x.so - x.bb) / x.bf * 100).toFixed(1) : "—"}</td><td>${x.outs ? ((x.h + x.bb) * 3 / x.outs).toFixed(2) : "—"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="pp-note">Added up from every game's box score in the series. Hitters are ordered by times on base plus extra bases; pitchers by innings.</p></div>`;
+  return html;
+}
+function mlbPlayoffsHtml() {
+  const S = mlbSeason();
+  if (!S) { return `<div class="empty">Loading…</div>`; }
+  loadMlbPostseason(S.season);
+  if (!mpo.series) return `<div class="empty">${mpo.err ? "Couldn't reach MLB's Stats API. Try again in a moment." : "Loading the bracket…"}</div>`;
+  const started = mpo.series.length > 0;
+  // default to the series being played now, or the last one finished
+  if (started && !mpo.series.some(s => s.id === mpo.sel)) {
+    const order = { F: 0, D: 1, L: 2, W: 3 };
+    const live = mpo.series.filter(s => !s.winner && Object.values(s.wins).some(Boolean));
+    const pick = (live.length ? live : mpo.series.filter(s => s.winner || s.games.some(g => mlbGameState(g) !== "pre"))).sort((a, b) => order[b.type] - order[a.type])[0] || mpo.series[0];
+    mpo.sel = pick.id;
+  }
+  const sel = mpo.series.find(s => s.id === mpo.sel);
+  const note = started ? `<p class="pp-note">${S.season} postseason from MLB's Stats API. Numbers next to the teams are series wins; tap a series for its games and a breakdown of every player's series. Wild Card series are best of 3, Division Series best of 5, LCS and World Series best of 7.</p>`
+    : `<p class="pp-note">Seeds if the season ended today (records shown): the three division winners are 1–3 and the 1 and 2 seeds skip the Wild Card round; the three wild cards are 4–6. The Wild Card round is best of 3, all at the higher seed. Series appear here, with their games, once the postseason starts.</p>`;
+  return mlbBracketHtml() + note + (sel ? mlbSeriesHtml(sel) : "");
+}
 function renderMlbStandings() {
   const box = document.getElementById("mlbst-body");
   document.getElementById("season").textContent = "MLB";
   document.getElementById("headline").textContent = "MLB standings";
   document.getElementById("updated").textContent = "Straight from ESPN; refreshed whenever you open this page.";
-  loadMlbStandings();
-  const ctl = `<div class="st-controls">${mlbSeg("mlbstview", [["div", "Divisions"], ["wc", "Wild card"]], mlbst.view, "Standings view")}</div>`;
+  if (mlbst.view !== "po") loadMlbStandings();
+  const ctl = `<div class="st-controls">${mlbSeg("mlbstview", [["div", "Divisions"], ["wc", "Wild card"], ["po", "Playoffs"]], mlbst.view, "Standings view")}</div>`;
+  if (mlbst.view === "po") { document.getElementById("headline").textContent = "MLB playoffs"; document.getElementById("updated").textContent = "Bracket and games from MLB's Stats API."; box.innerHTML = ctl + mlbPlayoffsHtml(); return; }
   if (!mlbst.data) { box.innerHTML = ctl + `<div class="empty">${mlbst.err ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
   const gbTxt = g => g === 0 ? "—" : (g < 0 ? "+" : "") + (Math.abs(g) % 1 ? Math.abs(g).toFixed(1) : String(Math.abs(g)));
   const team = r => `<td class="tl"><span class="st-team" data-mlbteam="${esc(r.abbr)}">${stLogo(r.logo, r.id)}<span class="st-nm">${esc(r.name)}</span>${r.clinch && /[xyzw*]/.test(r.clinch) ? ` <small class="dim">${esc(r.clinch)}</small>` : ""}</span></td>`;
@@ -8821,9 +9004,18 @@ function renderMlbStandings() {
   }
   box.innerHTML = ctl + body;
 }
+document.getElementById("view-mlbstandings").addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-mposeries], tr[data-mlbgame]")) { e.preventDefault(); e.target.click(); }
+});
 document.getElementById("view-mlbstandings").addEventListener("click", e => {
   const b = e.target.closest("button[data-mlbstview]");
   if (b) { mlbst.view = b.dataset.mlbstview; save("st.mlbStView", mlbst.view); render(); return; }
+  const sr = e.target.closest("[data-mposeries]");
+  if (sr) { mpo.sel = sr.dataset.mposeries; render(); document.querySelector(".mpo-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const pl = e.target.closest("[data-mlbplayer]");
+  if (pl) { openMlbPlayer(pl.dataset.mlbplayer); return; }
+  const gm = e.target.closest("[data-mlbgame]");
+  if (gm) { openMlbGame(gm.dataset.mlbgame); return; }
   const t = e.target.closest("[data-mlbteam]");
   if (t) openMlbTeam(t.dataset.mlbteam);
 });
