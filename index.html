@@ -9566,7 +9566,7 @@ function mlbCareerHtml(kind, id) {
   const order = rows.map((r, i) => i).sort((a, b) => rows[a][0] - rows[b][0]);
   return `<div class="pp-section"><h2>Career${kind === "hit" ? " batting" : " pitching"}</h2><div class="qblog-wrap"><table class="box qblog mlb-career"><thead><tr><th>Season</th><th>Team</th>${spec.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${
     order.map(i => { const r = rows[i], pc = pcts[i];
-      return `<tr class="${r[0] === mp.year ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbTeam(r[ix.team]).logo ? mlbLogo(r[ix.team], 16) + " " : ""}${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
+      return `<tr class="${r[0] === mp.shown ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-mpyear="${r[0]}">${r[0]}</button>${pc && !pc[0] ? '<small class="dim" title="Under the qualifying minimum that season">†</small>' : ""}</td><td>${r[ix.team] ? `${mlbTeam(r[ix.team]).logo ? mlbLogo(r[ix.team], 16) + " " : ""}${esc(r[ix.team])}${r[ix.tms] > 1 ? "*" : ""}` : `<span class="dim">${r[ix.tms]} Tms</span>`}</td>${spec.map(([k, , fn]) => `<td${pc ? savantCell(pc[ix[k] - 2], pc[0]) : ""}>${r[ix[k]] == null ? "—" : fn(r[ix[k]])}</td>`).join("")}</tr>`; }).join("")}
     <tr class="totals"><td>Total</td><td>${rows.length} yr${rows.length === 1 ? "" : "s"}</td>${spec.map(([k, , fn]) => `<td>${totals[k] == null ? "" : fn(Math.round(totals[k] * 10) / 10)}</td>`).join("")}</tr></tbody></table></div>
     <p class="pp-note">Regular season, oldest first; tap a year to see its splits and game log. FanGraphs' lines back to 1871; plate discipline and batted-ball columns start in 2002 and Statcast ones (exit velocity, barrels, xwOBA, Stuff+) in 2015, so earlier cells are blank. Each rate stat is shaded by where it ranked that season, like Baseball Savant: red is better, blue worse, whichever way the stat runs, compared with that year's qualified ${kind === "hit" ? "hitters (3.1 PA per team game)" : "starters (1 IP per team game) or relievers (1 IP per 3 team games), whichever he was"}. † under the qualifying minimum that season, so its shading is lighter. Hover a cell for the percentile. * played for more than one team (the last one shown). The total row adds up counting stats and WAR; rate stats aren't combined.</p></div>`;
 }
@@ -9744,7 +9744,11 @@ function renderMlbPlayer() {
   let html = head;
   const order = active ? (isPit && !(isHit && hRow.pa > pRow.tbf) ? ["pit", "hit"] : ["hit", "pit"]) : (primP || cg("pit") > cg("hit") ? ["pit", "hit"] : ["hit", "pit"]);
   // the season picked (any he played, back to his debut; a past player's last season to start) and which sides of his game to show for it
-  const Y = mlbYears(id), year = mp.year || (active ? S.season : lastYear);
+  // a past player opens on his best season (most WAR, batting and pitching together)
+  const bestYear = (() => { const w = {}; for (const k of ["hit", "pit"]) { const wi = C?.cols?.[k]?.indexOf("war"); for (const r of cRows(k)) w[r[0]] = (w[r[0]] || 0) + (r[wi] || 0); }
+    const ys = Object.keys(w); return ys.length ? Number(ys.reduce((a, b) => w[b] > w[a] ? b : a)) : lastYear; })();
+  const Y = mlbYears(id), year = mp.year || (active ? S.season : bestYear);
+  mp.shown = year;
   const yearsOf = k => Y ? Y[k].filter(x => (x.sport?.id ?? 1) === 1 && x.stat?.gamesPlayed > 0).map(x => Number(x.season)) : [];
   const years = [...new Set([...yearsOf("hit"), ...yearsOf("pit"), ...cYears, active ? S.season : year])].sort((a, b) => b - a);
   const playedIn = (k, y) => !Y || yearsOf(k).includes(y);
