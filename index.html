@@ -1699,6 +1699,25 @@ td.pay-o.r, i.pay-o.r { background: #eceff3 !important; color: #5a6472; font-wei
 .npay-pl { color: inherit; font-weight: 600; text-decoration: none; }
 .npay-pl:hover { text-decoration: underline; }
 td.npay-cur { font-weight: 700; }
+.npay-cut { display: block; font-size: 11px; font-weight: 600; line-height: 1.2; opacity: 0.85; }
+td.cut-hi, i.cut-hi { background: #bfe8c8 !important; color: #0f5a26; }
+td.cut-mid, i.cut-mid { background: #dcf3e1 !important; color: #17713a; }
+td.cut-lo, i.cut-lo { background: #eef9f0 !important; color: #2d6b3d; }
+td.cut-cost, i.cut-cost { background: #fde7e7 !important; color: #9b1c1c; }
+i.npay-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.08); }
+.npay-cutbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.npay-cutbar > span { font-size: 13px; color: var(--muted); }
+.npay-legend { margin: 0; }
+:root[data-theme="dark"] td.cut-hi, :root[data-theme="dark"] i.cut-hi { background: #1d5530 !important; color: #c9f5d5; }
+:root[data-theme="dark"] td.cut-mid, :root[data-theme="dark"] i.cut-mid { background: #183f26 !important; color: #b2e8c0; }
+:root[data-theme="dark"] td.cut-lo, :root[data-theme="dark"] i.cut-lo { background: #14301e !important; color: #9fd8ad; }
+:root[data-theme="dark"] td.cut-cost, :root[data-theme="dark"] i.cut-cost { background: #4a1c1c !important; color: #ffc4c4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) td.cut-hi, :root:not([data-theme="light"]) i.cut-hi { background: #1d5530 !important; color: #c9f5d5; }
+  :root:not([data-theme="light"]) td.cut-mid, :root:not([data-theme="light"]) i.cut-mid { background: #183f26 !important; color: #b2e8c0; }
+  :root:not([data-theme="light"]) td.cut-lo, :root:not([data-theme="light"]) i.cut-lo { background: #14301e !important; color: #9fd8ad; }
+  :root:not([data-theme="light"]) td.cut-cost, :root:not([data-theme="light"]) i.cut-cost { background: #4a1c1c !important; color: #ffc4c4; }
+}
 .pay-sub td { text-align: left !important; font-weight: 600; color: var(--muted); background: var(--head-bg); }
 .pay-tot td { border-top: 2px solid var(--line); }
 :root[data-theme="dark"] .pay-pos { color: #5fd38a; } :root[data-theme="dark"] .pay-neg { color: #ff7b72; }
@@ -10347,7 +10366,7 @@ function renderMlb() {
 /* ====================================================================================================
    NFL payroll: OverTheCap cap sheets (data/nfl/payroll.json from the daily update).
    ==================================================================================================== */
-const npay = { data: null, err: false, loading: false, tab: "teams", team: null, sort: "space", dir: "desc", psort: "apy", pdir: "desc", pos: "all" };
+const npay = { data: null, err: false, loading: false, tab: "teams", team: null, cut: "pre", sort: "space", dir: "desc", psort: "apy", pdir: "desc", pos: "all" };
 function npayGet() {
   if (npay.data || npay.loading || npay.err) return npay.data;
   npay.loading = true;
@@ -10415,6 +10434,21 @@ function npayPlayersHtml(d) {
       cols.map(([k]) => `<td class="${k === npay.psort ? "on" : ""}">${fmt(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
   <p class="pp-note">The 150 richest current contracts by average per year (APY)${npay.pos === "all" ? "" : " at this position"}. Total value and guarantees are for the whole deal, as signed; the cap hit is what it counts this season. Years left counts seasons with a cap number on the books, this one included. Tap a column to sort, a player for his page (where the site has one) or a team for its cap sheet.</p>`;
 }
+// a season's cap number, shaded by what releasing him that season would save (green) or cost (red) in cap room
+function npayCapCell(p, i) {
+  const cap = p[5][i];
+  if (cap == null) return "<td></td>";
+  const post = npay.cut === "post";
+  const save = (post ? p[17] : p[15])?.[i], dead = (post ? p[16] : p[14])?.[i];
+  let cls = "";
+  if (save != null && cap > 0) {
+    const r = save / cap;
+    cls = save < 0 ? "cut-cost" : r >= 0.75 ? "cut-hi" : r >= 0.35 ? "cut-mid" : save > 0 ? "cut-lo" : "";
+  }
+  const tip = save == null ? "" : ` title="Cut ${post ? "after" : "before"} June 1, ${p[3]}: ${save >= 0 ? "saves" : "costs"} ${payM(Math.abs(save))} in cap room (${payM(dead)} dead money)"`;
+  return `<td class="npay-capc${i === 0 ? " npay-cur" : ""}${cls ? " " + cls : ""}"${tip}>${payM(cap)}${save == null ? "" : `<small class="npay-cut">${save === 0 ? "$0" : paySigned(save)}</small>`}</td>`;
+}
+const NPAY_CUT_LEGEND = `<span class="pay-key"><i class="npay-sw cut-hi"></i>Cut saves most of his cap number (75%+)</span><span class="pay-key"><i class="npay-sw cut-mid"></i>Saves 35–75%</span><span class="pay-key"><i class="npay-sw cut-lo"></i>Saves some</span><span class="pay-key"><i class="npay-sw cut-cost"></i>Cutting him costs cap room</span>`;
 function npayTeamHtml(d, abbr) {
   const t = d.teams[abbr], ys = d.years;
   const used = ys.map((_, i) => t.players.some(p => p[5][i] != null));
@@ -10425,7 +10459,7 @@ function npayTeamHtml(d, abbr) {
     [`${ys[1]} space (proj.)`, d.caps[ys[1]] != null ? paySigned(t.space[1]) : "—"], [`${ys[1]} committed`, payM(t.top51[1])]];
   const players = t.players.slice().sort((a, b) => (b[5][0] ?? -1) - (a[5][0] ?? -1) || (b[5][1] ?? 0) - (a[5][1] ?? 0));
   const row = p => `<tr><td class="pay-who">${npayShot(p)}<span>${npayLink(p)}<small>${esc(p[4] || "")}${p[12] ? ` · ${payM(p[12])}/yr` : ""}</small></span></td>${
-    ys.map((y, i) => used[i] ? `<td${i === 0 ? ' class="npay-cur"' : ""}>${p[5][i] == null ? "" : payM(p[5][i])}</td>` : "").join("")}<td>${payM(p[6])}</td><td>${payM(p[7])}</td><td>${payM(p[8])}</td><td>${payM(p[9])}</td><td>${
+    ys.map((y, i) => used[i] ? npayCapCell(p, i) : "").join("")}<td>${payM(p[6])}</td><td>${payM(p[7])}</td><td>${payM(p[8])}</td><td>${payM(p[9])}</td><td>${
     p[10] == null ? "—" : `<span class="${p[10] >= 0 ? "pay-pos" : "pay-neg"}">${paySigned(p[10])}</span>`}</td></tr>`;
   const head = `<tr><th>Player</th>${ys.map((y, i) => used[i] ? `<th>${y}</th>` : "").join("")}<th>Base</th><th>Prorated bonus</th><th>Gtd salary</th><th>Dead if cut</th><th>Cap savings</th></tr>`;
   const span = used.filter(Boolean).length + 6;
@@ -10436,22 +10470,25 @@ function npayTeamHtml(d, abbr) {
       <span class="pay-tn big">${payTeamLogo(t)}<span><b>${esc(t.name)}</b>${payBadge(st)}</span></span>
       <a href="#${fbHash("team-" + t.id)}" class="pay-link">Team page →</a></div>
     <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    <div class="npay-cutbar"><span>If cut</span><div class="seg" role="group" aria-label="When he's released">${[["pre", "Before June 1"], ["post", "After June 1"]].map(([k, l]) => `<button type="button" data-npaycut="${k}" aria-pressed="${npay.cut === k}">${l}</button>`).join("")}</div></div>
+    <p class="pp-note npay-legend">${NPAY_CUT_LEGEND}</p>
     <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${players.map(row).join("")}${
       deadRows.length ? `<tr class="pay-sub"><td colspan="${span}">Dead money — released or traded players still counting against the cap</td></tr>${deadRows.map(([n, v]) => `<tr><td class="pay-who"><span class="shot noimg" data-init="${esc(initials(n))}"></span><span><b>${esc(n)}</b></span></td>${
         ys.map((y, i) => used[i] ? `<td>${v[i] == null ? "" : payM(v[i])}</td>` : "").join("")}<td colspan="5"></td></tr>`).join("")}` : ""}
       <tr class="pay-tot"><td><b>Cap spending</b></td>${ys.map((y, i) => used[i] ? `<td><b>${payM(i === 0 ? t.liabilities[i] : t.top51[i])}</b></td>` : "").join("")}<td colspan="5"></td></tr></tbody></table></div>
     ${list("Practice squad", t.ps)}${list("Injured reserve", t.ir)}
-    <p class="pp-note">Cap numbers by season from OverTheCap (players with a ${ys[0]} number first). This season's cap number splits into base salary, prorated bonus (signing and option bonuses spread over the deal) and other bonuses. Dead if cut and Cap savings are what releasing him before June 1 would leave on the cap and free up (negative = it would cost cap room). The ${ys[0]} total counts everyone; later seasons count the top 51 contracts.</p>
+    <p class="pp-note">Each cap number is shaded by what releasing him in that league year would do to the cap, with the change under it: <b>+</b> is cap room saved (his cap number comes off, minus the dead money left behind), <b>−</b> is room lost (the dead money is more than his cap number, usually because his guarantees and signing bonus haven't run out). A cut after June 1 (or a June 1 designation) leaves only this year's share of his bonus on this year's cap and pushes the rest to next year, so it saves more now. Hover a cap number for the dead money. Cap numbers by season from OverTheCap (players with a ${ys[0]} number first). This season's cap number splits into base salary, prorated bonus (signing and option bonuses spread over the deal) and other bonuses. Dead if cut and Cap savings are what releasing him before June 1 would leave on the cap and free up (negative = it would cost cap room). The ${ys[0]} total counts everyone; later seasons count the top 51 contracts.</p>
   </div>`;
 }
 document.getElementById("view-cfbpayroll").addEventListener("click", e => {
-  const b = e.target.closest("[data-npaytab],[data-npaysort],[data-npaypsort],[data-npayteam],[data-npayback]");
+  const b = e.target.closest("[data-npaytab],[data-npaysort],[data-npaypsort],[data-npayteam],[data-npayback],[data-npaycut]");
   if (!b) return;
   const ds = b.dataset;
   if (ds.npaytab) { npay.tab = ds.npaytab; npay.team = null; }
   else if (ds.npaysort) { npay.dir = ds.npaysort === npay.sort && npay.dir === "desc" ? "asc" : "desc"; npay.sort = ds.npaysort; }
   else if (ds.npaypsort) { npay.pdir = ds.npaypsort === npay.psort && npay.pdir === "desc" ? "asc" : "desc"; npay.psort = ds.npaypsort; }
   else if (ds.npayteam) { npay.team = ds.npayteam; window.scrollTo(0, 0); }
+  else if (ds.npaycut) npay.cut = ds.npaycut;
   else if ("npayback" in ds) npay.team = null;
   renderNflPayroll();
 });

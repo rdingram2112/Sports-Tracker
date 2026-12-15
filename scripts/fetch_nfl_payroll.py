@@ -11,7 +11,8 @@ player pages, matched by name within a team.
 Writes data/nfl/payroll.json:
   {season, years, updated, caps: {year: base cap}, teams: {ESPN abbr: {id, name, short, logo, liabilities: [per year],
    space: [per year], top51: [per year], players: [[otcId, espnId|null, page kind|null, name, pos, [cap number per year],
-   base, prorated bonus, guaranteed salary, dead if cut, savings if cut, contract total, APY, total guaranteed]],
+   base, prorated bonus, guaranteed salary, dead if cut, savings if cut, contract total, APY, total guaranteed,
+   then per year: dead money and cap savings if cut before June 1, and the same for a post-June 1 cut]],
    dead: [[name, [cap per year]]], deadTotal: [per year], ps: [[name, cap]], ir: [[name, cap]]}}}
 """
 import html
@@ -115,7 +116,8 @@ def team_sheet(page, years):
                 if len(tds) < 15 or not m:
                     continue
                 players.append({"otc": m.group(1), "name": text(tds[0]), "base": money(tds[1]), "pro": (money(tds[2]) or 0) + (money(tds[3]) or 0),
-                                "gtd": money(tds[9]), "cap": money(tds[11]), "dead": first_div(tds[13], "cut"), "save": first_div(tds[14], "cut")})
+                                "gtd": money(tds[9]), "cap": money(tds[11]), "dead": first_div(tds[13], "cut"), "save": first_div(tds[14], "cut"),
+                                "deadJ": first_div(tds[13], "june_1_cut"), "saveJ": first_div(tds[14], "june_1_cut")})
         other = {}
         for label, t in re.findall(r'<h5>(.*?)</h5>\s*<table class="salary-cap-table non-active">(.*?)</table>', sec, re.S):
             rows = []
@@ -173,9 +175,12 @@ def main():
                     first = y == season
                     rows[p["otc"]] = [p["otc"], eid, kinds.get(eid) if eid else None, p["name"], d.get("pos", ""), [None] * NYEARS,
                                       p["base"] if first else None, p["pro"] if first else None, p["gtd"] if first else None,
-                                      p["dead"] if first else None, p["save"] if first else None, d.get("total"), d.get("apy"), d.get("gtd")]
+                                      p["dead"] if first else None, p["save"] if first else None, d.get("total"), d.get("apy"), d.get("gtd"),
+                                      [None] * NYEARS, [None] * NYEARS, [None] * NYEARS, [None] * NYEARS]
                     order.append(p["otc"])
-                rows[p["otc"]][5][years.index(y)] = p["cap"]
+                r, i = rows[p["otc"]], years.index(y)
+                r[5][i] = p["cap"]
+                r[14][i], r[15][i], r[16][i], r[17][i] = p["dead"], p["save"], p["deadJ"], p["saveJ"]
         dead = {}
         for y in years:
             for name, cap in sheet.get(y, {}).get("other", {}).get("Dead Money", []):
@@ -196,7 +201,8 @@ def main():
         return
     OUT.write_text(json.dumps({
         "season": season, "years": years, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "caps": caps,
-        "cols": ["otcId", "espnId", "pageKind", "name", "pos", "capNumbers", "base", "proratedBonus", "guaranteedSalary", "deadIfCut", "savingsIfCut", "contractTotal", "apy", "contractGuaranteed"],
+        "cols": ["otcId", "espnId", "pageKind", "name", "pos", "capNumbers", "base", "proratedBonus", "guaranteedSalary", "deadIfCut", "savingsIfCut", "contractTotal", "apy", "contractGuaranteed",
+                 "deadIfCutByYear", "savingsIfCutByYear", "deadIfCutAfterJune1ByYear", "savingsIfCutAfterJune1ByYear"],
         "teams": out,
     }, separators=(",", ":"), ensure_ascii=False))
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
