@@ -54,6 +54,10 @@ jobs:
         continue-on-error: true  # FanGraphs or Savant being down shouldn't block the other sports
         run: python3 scripts/fetch_mlb.py
 
+      - name: Fetch MLB payrolls
+        continue-on-error: true  # FanGraphs being down shouldn't block the other sports
+        run: python3 scripts/fetch_mlb_payroll.py
+
       - name: Build the search list
         continue-on-error: true
         run: python3 scripts/build_search.py

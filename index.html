@@ -1679,6 +1679,20 @@ i.pay-o { display: inline-block; width: 14px; height: 14px; border-radius: 3px; 
 .ct-fut td:first-child { color: var(--muted); }
 .ct-tag { font-size: 11px; color: var(--muted); font-weight: 400; }
 .ct-tot td { border-top: 2px solid var(--line); }
+td.pay-o.m, i.pay-o.m { background: #eadcff !important; color: #5b2ea6; }
+td.pay-o.v, i.pay-o.v { background: #d4f2ee !important; color: #11665c; }
+td.pay-o.a, i.pay-o.a { background: #e2f4dc !important; color: #2c6a1d; }
+td.pay-o.r, i.pay-o.r { background: #eceff3 !important; color: #5a6472; font-weight: 500; }
+:root[data-theme="dark"] td.pay-o.m, :root[data-theme="dark"] i.pay-o.m { background: #3a2760 !important; color: #d6c2ff; }
+:root[data-theme="dark"] td.pay-o.v, :root[data-theme="dark"] i.pay-o.v { background: #143f3a !important; color: #a5eadf; }
+:root[data-theme="dark"] td.pay-o.a, :root[data-theme="dark"] i.pay-o.a { background: #1f3d18 !important; color: #bfe8b2; }
+:root[data-theme="dark"] td.pay-o.r, :root[data-theme="dark"] i.pay-o.r { background: #2a313c !important; color: #aab4c2; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) td.pay-o.m, :root:not([data-theme="light"]) i.pay-o.m { background: #3a2760 !important; color: #d6c2ff; }
+  :root:not([data-theme="light"]) td.pay-o.v, :root:not([data-theme="light"]) i.pay-o.v { background: #143f3a !important; color: #a5eadf; }
+  :root:not([data-theme="light"]) td.pay-o.a, :root:not([data-theme="light"]) i.pay-o.a { background: #1f3d18 !important; color: #bfe8b2; }
+  :root:not([data-theme="light"]) td.pay-o.r, :root:not([data-theme="light"]) i.pay-o.r { background: #2a313c !important; color: #aab4c2; }
+}
 .pay-sub td { text-align: left !important; font-weight: 600; color: var(--muted); background: var(--head-bg); }
 .pay-tot td { border-top: 2px solid var(--line); }
 :root[data-theme="dark"] .pay-pos { color: #5fd38a; } :root[data-theme="dark"] .pay-neg { color: #ff7b72; }
@@ -2156,6 +2170,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   <section id="view-mlbhitters" hidden><div class="cfb mlb-board" id="mlbh-body"></div></section>
   <section id="view-mlbpitchers" hidden><div class="cfb mlb-board" id="mlbp-body"></div></section>
   <section id="view-mlbteams" hidden><div class="cfb mlb-board" id="mlbt-body"></div></section>
+  <section id="view-mlbpayroll" hidden><div class="pay" id="mpay-body"></div></section>
   <section id="view-mlbstandings" hidden><div class="st-view" id="mlbst-body"></div></section>
   <section id="view-mlbplayer" hidden>
     <div class="pp">
@@ -2355,14 +2370,14 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam"];
+const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
-  mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"]],
+  mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"], ["mlbpayroll", "Payroll"]],
   favs: [["favs", "Your teams"]],
 };
 const sportOf = view => view === "favs" ? "favs" : view.startsWith("mlb") ? "mlb" : view.startsWith("cfb") ? FB : BB;
@@ -10173,9 +10188,10 @@ function renderMlbPlayer() {
   if (!kinds.length) kinds = [isPitcherType ? "pit" : "hit"].filter(k => playedIn(k, year));
   if (!kinds.length && Y) kinds = ["pit", "hit"].filter(k => playedIn(k, year)).slice(0, 1);
   const both = kinds.length > 1, lbl = k => both ? (k === "hit" ? " (batting)" : " (pitching)") : "";
-  html += `<div class="mp-bar">${mlbSeg("mptab", [["main", "Overview"], ["log", "Game log"]], mp.tab, "Player page sections")}
+  html += `<div class="mp-bar">${mlbSeg("mptab", active ? [["main", "Overview"], ["log", "Game log"], ["contract", "Contract"]] : [["main", "Overview"], ["log", "Game log"]], mp.tab, "Player page sections")}
     <label class="mp-year">Season <select id="mp-year" aria-label="Season">${years.map(y => `<option value="${y}"${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label></div>`;
-  if (mp.tab === "log") {
+  if (mp.tab === "contract" && active) html += mlbContractHtml(id);
+  else if (mp.tab === "log") {
     html += kinds.map(k => mlbLogHtml(k, id, year, lbl(k))).join("") || `<div class="pp-section"><div class="gd-msg">No games in ${year}.</div></div>`;
   } else {
     if (active && year === S.season) {
@@ -10296,7 +10312,157 @@ function renderMlb() {
   else if (state.view === "mlbstandings") renderMlbStandings();
   else if (state.view === "mlbplayer") renderMlbPlayer();
   else if (state.view === "mlbteam") renderMlbTeamPage();
+  else if (state.view === "mlbpayroll") renderMlbPayroll();
 }
+
+/* ====================================================================================================
+   MLB payroll: FanGraphs RosterResource contracts (data/mlb/payroll.json from the daily update), measured against
+   the competitive balance tax (CBT) thresholds.
+   ==================================================================================================== */
+const mpay = { tab: "teams", team: null, sort: "cbt", dir: "desc", psort: "sal", pdir: "desc" };
+const mlbPayroll = () => mlbGet("payroll", "data/mlb/payroll.json");
+// status of a contract year -> cell shading and label
+const MPAY_CLS = { C: "t", P: "p", O: "p", M: "m", V: "v", A: "a", "A~": "a", R: "r" };
+const mpayCell = (sal, k, types) => {
+  const cls = MPAY_CLS[k], title = k && k !== "G" ? ` title="${esc(types[k] || "")}"` : "";
+  const txt = k === "R" ? "Pre-arb" : k === "A" && sal == null ? "Arb" : sal == null ? "" : (k === "A~" ? "~" : "") + payM(sal);
+  return `<td${cls ? ` class="pay-o ${cls}"` : ""}${title}>${txt}</td>`;
+};
+const MPAY_LEGEND = [["p", "Player option / opt-out"], ["t", "Club option"], ["m", "Mutual option"], ["v", "Vesting option"], ["a", "Arbitration (~ = FanGraphs projection)"], ["r", "Pre-arbitration"]]
+  .map(([c, l]) => `<span class="pay-key"><i class="pay-o ${c}"></i>${l}</span>`).join("");
+// first-time payer rates: 20% of the amount over the base, then 32%, 62.5% and 80% past each further $20M
+function mpayTax(over) {
+  if (!(over > 0)) return 0;
+  const rates = [0.2, 0.32, 0.625, 0.8];
+  let tax = 0;
+  for (let i = 0; i < 4 && over > 0; i++) { const chunk = i < 3 ? Math.min(over, 20e6) : over; tax += chunk * rates[i]; over -= chunk; }
+  return tax;
+}
+function mpayStatus(cbt, tiers) {
+  if (cbt == null) return null;
+  const i = tiers.filter(t => cbt >= t).length;
+  return i === 0 ? ["Under tax", "cs"] : [["Tier 1", "tx"], ["Tier 2", "a1"], ["Tier 3", "a2"], ["Tier 4", "a2"]][i - 1];
+}
+function mpayBar(cbt, tiers, hi, compact) {
+  const lo = 60e6, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)).toFixed(2);
+  const st = mpayStatus(cbt, tiers);
+  const ticks = tiers.map((t, i) => `<i class="pay-tick" style="left:${pct(t)}%" title="${i ? `Tier ${i + 1}` : "Tax line"}: ${payM(t)}">${compact || i ? "" : `<em>Tax line</em>`}</i>`).join("");
+  return `<span class="pay-bar${compact ? " sm" : ""}"><b class="pay-fill ${st ? st[1] : ""}" style="width:${pct(cbt || 0)}%"></b>${ticks}</span>`;
+}
+function renderMlbPayroll() {
+  const el = document.getElementById("mpay-body");
+  document.getElementById("headline").textContent = "MLB payrolls";
+  const d = mlbPayroll();
+  mlbSeason();  // team names and logos
+  if (!d) { el.innerHTML = `<div class="gd-msg">${mlb.err.payroll ? "Couldn't load the payroll data." : "Loading…"}</div>`; return; }
+  document.getElementById("season").textContent = `MLB · ${d.season} payrolls`;
+  document.getElementById("updated").textContent = `${d.season} commitments · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  if (mpay.team && !d.teams[mpay.team]) mpay.team = null;
+  const tabs = `<div class="seg pay-tabs" role="group">${[["teams", "Teams"], ["players", "Top salaries"]].map(([k, l]) =>
+    `<button type="button" data-mpaytab="${k}" aria-pressed="${!mpay.team && mpay.tab === k}">${l}</button>`).join("")}</div>`;
+  const t = d.cbt.tiers;
+  const capLine = `<div class="pay-caps">${[["Tax line", t[0]], ["Tier 2", t[1]], ["Tier 3", t[2]], ["Tier 4", t[3]]].map(([l, v]) => `<span><small>${l}</small><b>${payM(v)}</b></span>`).join("")}</div>`;
+  el.innerHTML = tabs + (mpay.team ? mpayTeamHtml(d, mpay.team) : capLine + (mpay.tab === "players" ? mpayPlayersHtml(d) : mpayTeamsHtml(d)));
+}
+const mpayHi = d => Math.max(d.cbt.tiers[3] + 40e6, ...Object.values(d.teams).map(t => (t.cbt[0] || 0) + 15e6));
+const MPAY_TCOLS = [["pay", "Est. payroll"], ["cbt", "CBT payroll"], ["room", "vs Tax line"], ["tax", "Est. tax"], ["gtd", "Guaranteed"], ["arb", "Arb (proj)"], ["n", "Contracts"], ["next", "Next yr"]];
+function mpayTeamsHtml(d) {
+  const tiers = d.cbt.tiers, hi = mpayHi(d);
+  const rows = Object.entries(d.teams).map(([abbr, t]) => ({ abbr, t, pay: t.payroll[0], cbt: t.cbt[0], room: tiers[0] - (t.cbt[0] || 0), tax: mpayTax((t.cbt[0] || 0) - tiers[0]),
+    gtd: t.guaranteed[0], arb: t.arb[0], n: t.players.filter(p => p[5][0] && p[5][0] !== "R").length, next: t.payroll[1], st: mpayStatus(t.cbt[0], tiers) }));
+  const sign = mpay.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[mpay.sort] ?? 0) - (b[mpay.sort] ?? 0)) || (b.cbt || 0) - (a.cbt || 0));
+  const arrow = k => k === mpay.sort ? (mpay.dir === "asc" ? " ▲" : " ▼") : "";
+  const cell = (r, k) => k === "n" ? r.n : k === "room" ? `<span class="${r.room >= 0 ? "pay-pos" : "pay-neg"}">${paySigned(r.room)}</span>` : k === "tax" ? (r.tax ? payM(r.tax) : "—") : payM(r[k]);
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl"><thead><tr><th class="pay-tm">Team</th><th class="pay-barh">CBT payroll vs the tax line</th>${
+    MPAY_TCOLS.map(([k, l]) => `<th class="${k === mpay.sort ? "on" : ""}"><button type="button" data-mpaysort="${k}">${l}${arrow(k)}</button></th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr data-mpayteam="${esc(r.abbr)}"><td class="pay-tm"><span class="pay-tn">${mlbLogo(r.abbr, 24)}<span><b>${esc(mlbTeam(r.abbr).short || r.abbr)}</b>${payBadge(r.st)}</span></span></td><td class="pay-barh">${mpayBar(r.cbt, tiers, hi, true)}</td>${
+      MPAY_TCOLS.map(([k]) => `<td class="${k === mpay.sort ? "on" : ""}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">${d.season} commitments from FanGraphs' RosterResource. Est. payroll is the cash a team will pay this season; CBT payroll is what counts against the competitive balance tax (each contract at its average annual value, plus benefits and other costs), which is why deferred deals can make it lower than cash payroll. Both include FanGraphs' estimates for arbitration and pre-arbitration players. The thresholds are the last CBA's ${d.cbt.season} numbers, since the ${d.season} ones wait on a new agreement. Est. tax uses first-time payer rates (20% over the line, more past each $20M tier); teams over in past seasons pay more. Tap a team for its salary sheet.</p>`;
+}
+function mpayPlayersHtml(d) {
+  const rows = [];
+  for (const [abbr, t] of Object.entries(d.teams)) for (const p of t.players) {
+    if (!p[4][0] || p[5][0] === "R") continue;
+    const last = p[5].reduce((a, k, i) => k && k !== "R" && k !== "A" && k !== "A~" ? i : a, -1);
+    rows.push({ abbr, p, sal: p[4][0], cbt: p[6], age: p[3], est: p[5][0] === "A~", fa: last >= 0 && last < d.years.length - 1 ? d.years[last] + 1 : null,
+      rem: p[4].reduce((s, v, i) => s + (["G", "O"].includes(p[5][i]) ? v || 0 : 0), 0) });
+  }
+  const sign = mpay.pdir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[mpay.psort] ?? -1) - (b[mpay.psort] ?? -1)) || b.sal - a.sal);
+  const cols = [["sal", String(d.season)], ["cbt", "CBT hit"], ["age", "Age"], ["rem", "Guaranteed left"], ["fa", "Free agent"]];
+  const arrow = k => k === mpay.psort ? (mpay.pdir === "asc" ? " ▲" : " ▼") : "";
+  const fmt = (r, k) => k === "sal" ? (r.est ? "~" : "") + payM(r.sal) : k === "age" ? (r.age ?? "—") : k === "fa" ? (r.fa ?? (r.p[5][d.years.length - 1] ? `${d.years[d.years.length - 1]}+` : "—")) : payM(r[k]);
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl pay-pl"><thead><tr><th colspan="2">Player</th>${
+    cols.map(([k, l]) => `<th class="${k === mpay.psort ? "on" : ""}"><button type="button" data-mpaypsort="${k}">${l}${arrow(k)}</button></th>`).join("")}<th class="pay-note">Contract</th></tr></thead><tbody>${
+    rows.slice(0, 150).map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="pay-who">${r.p[0] ? mlbShot(r.p[0], r.p[1], 30) : ""}<span>${
+      r.p[0] ? `<button type="button" data-mpayplayer="${esc(r.p[0])}">${esc(r.p[1])}</button>` : `<b>${esc(r.p[1])}</b>`}<small><button type="button" data-mpayteam="${esc(r.abbr)}">${esc(r.abbr)}</button>${r.p[2] ? " · " + esc(r.p[2]) : ""}</small></span></td>${
+      cols.map(([k]) => `<td class="${k === mpay.psort ? "on" : ""}">${fmt(r, k)}</td>`).join("")}<td class="pay-note">${esc(r.p[7])}</td></tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">The 150 biggest ${d.season} salaries. CBT hit is the contract's average annual value, what counts toward the tax. Guaranteed left adds this season and later guaranteed years (options and arbitration years left out). Free agent is the first season he's not under contract, if the deal runs out. ~ marks a projected arbitration salary. Tap a column to sort, a player for his page or a team for its salary sheet.</p>`;
+}
+function mpayTeamHtml(d, abbr) {
+  const t = d.teams[abbr], tiers = d.cbt.tiers, ys = d.years;
+  const used = ys.map((_, i) => t.players.some(p => p[5][i]));
+  const st = mpayStatus(t.cbt[0], tiers);
+  const facts = [["Est. payroll", payM(t.payroll[0])], ["CBT payroll", payM(t.cbt[0])], ["vs Tax line", paySigned(tiers[0] - (t.cbt[0] || 0))],
+    ["Est. tax", mpayTax((t.cbt[0] || 0) - tiers[0]) ? payM(mpayTax((t.cbt[0] || 0) - tiers[0])) : "None"], ["Guaranteed", payM(t.guaranteed[0])], ["Arbitration (proj)", payM(t.arb[0])]];
+  const signed = t.players.filter(p => p[5][0] !== "R"), pre = t.players.filter(p => p[5][0] === "R");
+  const row = p => `<tr><td class="pay-who">${p[0] ? mlbShot(p[0], p[1], 30) : ""}<span>${p[0] ? `<button type="button" data-mpayplayer="${esc(p[0])}">${esc(p[1])}</button>` : `<b>${esc(p[1])}</b>`}<small>${
+    [p[2], p[3] != null ? "age " + p[3] : "", p[9] ? `${p[9]} yrs service` : ""].filter(Boolean).join(" · ")}</small></span></td>${
+    ys.map((y, i) => used[i] ? mpayCell(p[4][i], p[5][i], d.types) : "").join("")}<td>${payM(p[6])}</td><td class="pay-note">${esc([p[7], ...(p[8] || []).slice(0, 2)].filter(Boolean).join(" · "))}</td></tr>`;
+  const span = used.filter(Boolean).length + 3;
+  const head = `<tr><th>Player</th>${ys.map((y, i) => used[i] ? `<th>${y}</th>` : "").join("")}<th>CBT hit</th><th class="pay-note">Contract</th></tr>`;
+  const tot = (lbl, arr) => `<tr class="pay-tot"><td><b>${lbl}</b></td>${ys.map((y, i) => used[i] ? `<td><b>${payM(arr[i])}</b></td>` : "").join("")}<td></td><td></td></tr>`;
+  return `<div class="pay-team">
+    <div class="pay-head"><button type="button" class="pay-back" data-mpayback>← All teams</button>
+      <span class="pay-tn big">${mlbLogo(abbr, 36)}<span><b>${esc(mlbTeam(abbr).name)}</b>${payBadge(st)}</span></span>
+      <a href="#mlbteam-${esc(abbr)}" class="pay-link">Team page →</a></div>
+    <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    ${mpayBar(t.cbt[0], tiers, mpayHi(d), false)}
+    <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${signed.map(row).join("")}${
+      pre.length ? `<tr class="pay-sub"><td colspan="${span}">Pre-arbitration — paid near the league minimum until arbitration</td></tr>${pre.map(row).join("")}` : ""}${
+      tot("Est. payroll", t.payroll)}${tot("CBT payroll", t.cbt)}</tbody></table></div>
+    ${t.other.length ? `<p class="pp-note"><b>Other payments:</b> ${t.other.map(([desc, y, amt]) => `${esc(desc)} (${y}: ${amt < 0 ? "−" : ""}${payM(Math.abs(amt))})`).join("; ")}.</p>` : ""}
+    <p class="pp-note">${MPAY_LEGEND}</p>
+    <p class="pp-note">Season totals are FanGraphs' estimates, including arbitration projections, pre-arb salaries, benefits and other payments. CBT hit is the contract's average annual value. The bar marks the ${d.cbt.season} tax line and, $20M apart after it, the three surcharge tiers.</p>
+  </div>`;
+}
+document.getElementById("view-mlbpayroll").addEventListener("click", e => {
+  const b = e.target.closest("[data-mpaytab],[data-mpaysort],[data-mpaypsort],[data-mpayplayer],[data-mpayteam],[data-mpayback]");
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.mpaytab) { mpay.tab = ds.mpaytab; mpay.team = null; }
+  else if (ds.mpaysort) { mpay.dir = ds.mpaysort === mpay.sort && mpay.dir === "desc" ? "asc" : "desc"; mpay.sort = ds.mpaysort; }
+  else if (ds.mpaypsort) { mpay.pdir = ds.mpaypsort === mpay.psort && mpay.pdir === "desc" ? "asc" : "desc"; mpay.psort = ds.mpaypsort; }
+  else if (ds.mpayplayer) { openMlbPlayer(ds.mpayplayer); return; }
+  else if (ds.mpayteam) { mpay.team = ds.mpayteam; window.scrollTo(0, 0); }
+  else if ("mpayback" in ds) mpay.team = null;
+  renderMlbPayroll();
+});
+// MLB player page: his contract (the payroll file), for the Contract tab
+function mlbContractHtml(id) {
+  const d = mlbPayroll();
+  if (!d) return `<div class="pp-section"><div class="gd-msg">${mlb.err.payroll ? "Couldn't load the payroll data." : "Loading…"}</div></div>`;
+  let me = null, team = null;
+  for (const [abbr, t] of Object.entries(d.teams)) for (const p of t.players) if (p[0] === id) { me = p; team = abbr; }
+  if (!me) return `<div class="pp-section"><div class="gd-msg">No contract on file: he isn't on a 40-man roster's payroll right now (free agents, minor leaguers and retired players aren't listed).</div></div>`;
+  const rows = [...(me[11] || []).map(([y, s]) => ({ y, s, k: "G", past: true })), ...d.years.map((y, i) => ({ y, s: me[4][i], k: me[5][i] })).filter(r => r.k)];
+  const gtd = rows.filter(r => !r.past && ["G", "O"].includes(r.k)).reduce((s, r) => s + (r.s || 0), 0);
+  const earned = rows.filter(r => r.past).reduce((s, r) => s + (r.s || 0), 0);
+  const facts = [[`${d.season} salary`, me[5][0] === "R" ? "Pre-arb" : (me[5][0] === "A~" ? "~" : "") + payM(me[4][0])], ["CBT hit", payM(me[6])], ["Guaranteed left", gtd ? payM(gtd) : "—"],
+    ["Paid on this deal", earned ? payM(earned) : "—"], ["Service time", me[9] ? `${me[9]} yrs` : "—"], ["Type", me[10] || "—"]];
+  return `<div class="pp-section"><div class="pp-section-head"><h2>Contract</h2><span class="ct-tm">${mlbLogo(team, 20)}<a href="#mlbpayroll" data-mpayteamlink="${esc(team)}">${esc(mlbTeam(team).short || team)} payroll</a></span></div>
+    <div class="ct"><div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    <p class="pp-note"><b>${esc(me[7] || "")}</b>${(me[8] || []).length ? " · " + me[8].map(esc).join(" · ") : ""}</p>
+    <div class="table-box ct-box"><table class="ptable"><thead><tr><th>Season</th><th>Salary</th><th>Status</th></tr></thead><tbody>${
+      rows.map(r => `<tr class="${r.y === d.season ? "ct-cur" : r.past ? "" : r.y > d.season ? "ct-fut" : ""}"><td>${r.y}</td>${mpayCell(r.s, r.k, d.types)}<td>${r.past ? "Paid" : esc(d.types[r.k] || "")}</td></tr>`).join("")}</tbody></table></div>
+    <p class="pp-note">${MPAY_LEGEND}</p>
+    <p class="pp-note">From FanGraphs' RosterResource. Earlier seasons are the ones already played on this contract; salaries in arbitration years are projections until he signs or goes to a hearing.</p></div></div>`;
+}
+document.getElementById("mp-body").addEventListener("click", e => {
+  const a = e.target.closest("[data-mpayteamlink]");
+  if (a) { mpay.team = a.dataset.mpayteamlink; }
+});
 
 const viewFromHash = () => {
   let h = location.hash.slice(1);
