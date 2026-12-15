@@ -158,7 +158,13 @@ def nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, e
     for (gid, pid, team), v in stats.items():
         for k, x in (extra or {}).get((gid, pid), {}).items():
             v[k] = x
-    return _rows(stats, meta, names, lambda pid: (pos_of or {}).get(pid) or pos.get(pid, ""), with_lb=True, edge_of=edge_of)
+    defense = DL_POSITIONS | LB_POSITIONS | CB_POSITIONS | S_POSITIONS
+
+    def position(pid):
+        # The snap counts list a two-way player (a CB who also plays WR) by his offensive spot: keep his defensive one then
+        snap = (pos_of or {}).get(pid)
+        return snap if snap in defense or pos.get(pid) not in defense else pos[pid]
+    return _rows(stats, meta, names, position, with_lb=True, edge_of=edge_of)
 
 
 def nfl_charting(year, read_csv, base, gid_map, id_of_pfr, positions=None):

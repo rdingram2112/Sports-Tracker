@@ -230,8 +230,9 @@ class Ids:
         return self.by_gsis.get(gsis) or {"id": gsis, "name": gsis, "pos": "", "espn": ""}
 
 
-def player_games(plays_by_game, ids, meta, teams_by_abbr):
-    """qbs/rbs/wrs rows from every snap of every completed game."""
+def player_games(plays_by_game, ids, meta, teams_by_abbr, snap_pos=None):
+    """qbs/rbs/wrs rows from every snap of every completed game.
+    snap_pos: {player id: position} from the snap counts, so a two-way player listed at CB still reaches the receiver file."""
     qb, rb, wr, players = {}, {}, {}, {}
     team_rush, team_tgt, team_air = {}, {}, {}
 
@@ -358,11 +359,14 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
                             r["succ"] += caught and yard_success(p)
                             r["expl"] += caught and gain >= 20
 
-    def out(store, cols, positions, team_cols):
+    def out(store, cols, positions, team_cols, by_snaps=False):
         rows, used = [], {}
         for (gid, pid, team), v in store.items():
             who = players.get(pid, {})
-            if who.get("pos") not in positions or (gid, team) not in meta:
+            pos = who.get("pos")
+            if by_snaps and pos not in positions and (snap_pos or {}).get(pid) in positions:
+                pos = snap_pos[pid]
+            if pos not in positions or (gid, team) not in meta:
                 continue
             week, opp, conf = meta[(gid, team)]
             vals = [round(v[k], 3) if isinstance(v[k], float) else int(v[k]) if isinstance(v[k], bool) else v[k] for k in cols[6:]]
@@ -372,13 +376,14 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
             if extra:
                 vals = vals[:len(vals) - len(extra)] + extra
             rows.append([gid, week, pid, team, opp, conf] + vals)
-            used[pid] = {"name": who.get("name") or pid, "team": team, "pos": who.get("pos")}
+            used[pid] = {"name": who.get("name") or pid, "team": team, "pos": pos}
         rows.sort(key=lambda r: (r[1], r[0], r[2]))
         return {"cols": cols, "players": dict(sorted(used.items())), "rows": rows}
 
     qbs = out(qb, QB_COLS, {"QB"}, lambda g, t: None)
     rbs = out(rb, RB_COLS, {"RB", "FB"}, lambda g, t: [team_rush.get((g, t), 0)])
-    wrs = out(wr, WR_COLS, {"WR", "TE"}, lambda g, t: [team_tgt.get((g, t), 0), round(team_air.get((g, t), 0), 1)])
+    wrs = out(wr, WR_COLS, {"WR", "TE"}, lambda g, t: [team_tgt.get((g, t), 0), round(team_air.get((g, t), 0), 1)],
+               by_snaps=True)
     # RB/FB show as RB, positions besides WR/TE never reach the receiver file
     for pid in rbs["players"]:
         rbs["players"][pid]["pos"] = "RB"
@@ -780,16 +785,16 @@ def main():
     (DIR / "rookies.json").write_text(json.dumps({"season": year, "ids": rookies}, separators=(",", ":")))
     print(f"Saved {len(rookies)} rookies")
     meta = {(r[0], r[3]): (r[1], r[4], r[5]) for r in results}
-    qbs, rbs, wrs = player_games(plays_by_game, ids, meta, teams_by_abbr)
     # Pro Football Reference ids -> ours, for its charting (coverage, missed tackles) and snap counts
     id_of_pfr = {p["pfr_id"]: (p.get("espn_id") or p["gsis_id"]) for p in plist.get("players", []) if p.get("pfr_id")}
+    import fb_def
+    snap_pos = {}
+    charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr, snap_pos)
+    qbs, rbs, wrs = player_games(plays_by_game, ids, meta, teams_by_abbr, snap_pos)
     add_routes(wrs, plays_by_game, teams_by_abbr, year, gid_map, id_of_pfr)
     for name, d in (("qbs", qbs), ("rbs", rbs), ("wrs", wrs)):
         (DIR / f"{name}.json").write_text(json.dumps(d, separators=(",", ":")))
         print(f"Saved {len(d['rows'])} {name[:-1].upper()}-games for {len(d['players'])} players")
-    import fb_def
-    snap_pos = {}
-    charting = fb_def.nfl_charting(year, read_csv, NFLVERSE, gid_map, id_of_pfr, snap_pos)
     fb_def.nfl_penalties(pbp, gid_map, ids, charting, num)
     dls = fb_def.nfl_rows(plays_by_game, ids, meta, teams_by_abbr, yard_success, flag, num, charting, snap_pos,
                           nfl_edge_of(plist.get("players", [])))
