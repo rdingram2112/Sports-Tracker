@@ -1660,6 +1660,67 @@ td.pay-who > span:last-child { display: inline-grid; vertical-align: middle; tex
 .pay .shot { width: 30px; height: 30px; flex: none; }
 .pay .shot.noimg::before { font-size: 11px; }
 .pay .qblog th, .pay .qblog td, .ct-box td, .ct-box th { text-align: center; }
+/* MLB depth charts and farm systems */
+.mdep-pick { gap: 10px 16px; }
+.mdep-pick .pay-tn small { font-size: 12px; }
+.mdep-sel { font: inherit; font-weight: 600; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); max-width: 100%; }
+.mdep-links { display: flex; gap: 14px; margin-left: auto; align-items: center; }
+.mdep-links .pay-link { margin-left: 0; }
+.mdep-off { margin: 0; }
+.mdep .pp-section, .mfarm .pp-section { display: grid; gap: 10px; }
+.mdep-top { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, max-content); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .mdep-top { grid-template-columns: minmax(0, 1fr); } }
+.mdep-field { position: relative; aspect-ratio: 1 / 1; max-width: 420px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.mdep-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mdep-field .g { fill: #3f8f52; opacity: 0.16; }
+.mdep-field .d { fill: #b5793f; opacity: 0.22; }
+.mdep-field .l { fill: none; stroke: var(--muted); stroke-width: 0.5; opacity: 0.7; }
+.mdep-field .m { fill: #b5793f; opacity: 0.4; }
+.mdep-spot { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; padding: 3px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; line-height: 1.25; white-space: nowrap; max-width: 36%; }
+.mdep-spot small { font: 700 10px var(--font-display); letter-spacing: 0.06em; color: var(--accent); }
+.mdep-spot button, .mdep-spot b { all: unset; font-weight: 700; cursor: pointer; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mdep-spot button:hover { text-decoration: underline; }
+.mdep-spot em { font-style: normal; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mdep-spot em.pl { color: var(--accent); font-weight: 600; }
+.mdep-mound { background: var(--surface-2); }
+.mdep-plat { font-size: 11px; font-weight: 600; color: var(--accent); }
+.mdep-pos { font-weight: 700; }
+.pay .qblog td.mdep-role, .pay .qblog td.mdep-pos { text-align: left; font-weight: 600; }
+.mdep-tbl td.b { font-weight: 700; }
+.mdep-cl td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mdep-more summary { cursor: pointer; list-style: none; }
+.mdep-more summary::-webkit-details-marker { display: none; }
+.mdep-more summary h2::after { content: " ▸"; color: var(--muted); font-size: 18px; }
+.mdep-more[open] summary h2::after { content: " ▾"; }
+.mdep-more summary h2 small { font-size: 15px; color: var(--muted); font-weight: 600; }
+.mdep-more[open] > .qblog-wrap { margin-top: 10px; }
+.mdep-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
+.mdep-mini ol { margin: 4px 0; padding-left: 22px; display: grid; gap: 3px; }
+.mdep-mini p { margin: 4px 0; }
+.mdep-mini .mdep-pos { display: inline-block; min-width: 26px; color: var(--muted); font-size: 12px; }
+.mfarm-r { cursor: pointer; }
+.mfarm-r:hover b, .mfarm-r.open b { text-decoration: underline; }
+.mfarm-lvl { display: inline-block; min-width: 30px; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
+.mfarm-ovr { display: inline-block; min-width: 26px; padding: 1px 6px; border-radius: 6px; font-weight: 700; }
+.mfarm-ovr.g40 { background: var(--surface-2); }
+.mfarm-ovr.g45 { background: color-mix(in srgb, var(--good-fg) 14%, transparent); }
+.mfarm-ovr.g50 { background: color-mix(in srgb, var(--good-fg) 26%, transparent); }
+.mfarm-ovr.g55 { background: color-mix(in srgb, var(--good-fg) 40%, transparent); }
+.mfarm-ovr.g60, .mfarm-ovr.g65, .mfarm-ovr.g70, .mfarm-ovr.g75, .mfarm-ovr.g80 { background: var(--good-fg); color: var(--surface); }
+.pay .qblog td.mfarm-cell, .pay .qblog .mfarm-more td { white-space: normal; text-align: left; background: var(--surface-2); }
+.mfarm-card { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 12px 24px; padding: 8px 4px; max-width: 900px; }
+@media (max-width: 700px) { .mfarm-card { grid-template-columns: minmax(0, 1fr); } }
+.mfarm-side { display: grid; gap: 12px; align-content: start; justify-items: start; }
+.mfarm-grades { display: grid; grid-template-columns: max-content minmax(90px, 1fr) max-content; gap: 5px 10px; align-items: center; width: 100%; font-size: 13px; }
+.mfarm-bar { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.mfarm-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
+.mfarm-bar.ovr i { background: var(--good-fg); }
+.mfarm-facts { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.mfarm-facts div { display: flex; gap: 8px; }
+.mfarm-facts dt { color: var(--muted); min-width: 64px; }
+.mfarm-facts dd { margin: 0; }
+.mfarm-bio { font-size: 14px; line-height: 1.5; }
+.mfarm-bio p { margin: 0 0 8px; }
 .pay .qblog th:first-child, .pay .qblog td:first-child, .pay .qblog .pay-who, .pay .qblog .pay-note, .ct-box td:first-child, .ct-box th:first-child { text-align: left; }
 .pay-tbl.pay-pl td.lw-rk + td { text-align: left; }
 td.pay-o.p, span.pay-o.p, i.pay-o.p { background: #dce9ff !important; color: #1d4596; }
@@ -2213,6 +2274,8 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   <section id="view-mlbpitchers" hidden><div class="cfb mlb-board" id="mlbp-body"></div></section>
   <section id="view-mlbteams" hidden><div class="cfb mlb-board" id="mlbt-body"></div></section>
   <section id="view-mlbpayroll" hidden><div class="pay" id="mpay-body"></div></section>
+  <section id="view-mlbdepth" hidden><div class="pay mdep" id="mdep-body"></div></section>
+  <section id="view-mlbfarm" hidden><div class="pay mfarm" id="mfarm-body"></div></section>
   <section id="view-mlbstandings" hidden><div class="st-view" id="mlbst-body"></div></section>
   <section id="view-mlbplayer" hidden>
     <div class="pp">
@@ -2412,14 +2475,14 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll"];
+const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
   cfb: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbstandings", "Standings"], ["cfbrecruit", "Recruiting"]],
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"], ["cfbpayroll", "Payroll"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
-  mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"], ["mlbpayroll", "Payroll"]],
+  mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"], ["mlbdepth", "Depth charts"], ["mlbfarm", "Farm systems"], ["mlbpayroll", "Payroll"]],
   favs: [["favs", "Your teams"]],
 };
 const sportOf = view => view === "favs" ? "favs" : view.startsWith("mlb") ? "mlb" : view.startsWith("cfb") ? FB : BB;
@@ -10396,6 +10459,7 @@ function mlbTeamSchedule(abbr, season) {
 function renderMlbTeamPage() {
   const abbr = state.mlbTeamAbbr, el = document.getElementById("mt-body");
   const S = mlbSeason(), T = mlbGet("teams", "data/mlb/teams.json"), H = mlbGet("hit", "data/mlb/hitters.json"), P = mlbGet("pit", "data/mlb/pitchers.json");
+  mlbDepth();
   document.getElementById("updated").textContent = "";
   if (!S || !T || !H || !P) { el.innerHTML = `<div class="gd-msg">${mlb.err.season || mlb.err.teams ? "Couldn't load the MLB data." : "Loading…"}</div>`; return; }
   const t = mlbTeam(abbr);
@@ -10444,6 +10508,7 @@ function renderMlbTeamPage() {
   el.innerHTML = `<div class="pp-head mt-head"><div class="mt-logo">${mlbLogo(abbr, 96)}</div><div class="pp-id"><div class="pp-team"><span>${esc(t.lg)} ${esc(t.div)}</span></div>
       <dl class="pp-facts"><div><dt>Record</dt><dd>${me.w}-${me.l}</dd></div>${me.rs != null ? `<div><dt>Runs / allowed per game</dt><dd>${(me.rs / Math.max(1, me.w + me.l)).toFixed(2)} / ${(me.ra / Math.max(1, me.w + me.l)).toFixed(2)}</dd></div>` : ""}<div><dt>Team WAR</dt><dd>${((me.bat?.war || 0) + (me.pit?.war || 0)).toFixed(1)}</dd></div></dl></div></div>
     <div class="pp-section"><h2>How they stack up</h2><div class="mt-tiles">${tiles}</div><p class="pp-note">Season to date, ranked among the 30 teams. Pythagorean is the record its runs scored and allowed usually produce.</p></div>
+    ${mdepTeamPageHtml(abbr)}
     <div class="pp-section"><h2>Schedule</h2>${sched}</div>
     <div class="pp-section"><h2>Hitters</h2>${hitTable}<p class="pp-note">Grayed: under the qualifying minimum. * also played for another team this season; their full-season line is shown.</p></div>
     <div class="pp-section"><h2>Pitchers</h2>${pitTable}</div>`;
@@ -10465,6 +10530,8 @@ function renderMlb() {
   else if (state.view === "mlbplayer") renderMlbPlayer();
   else if (state.view === "mlbteam") renderMlbTeamPage();
   else if (state.view === "mlbpayroll") renderMlbPayroll();
+  else if (state.view === "mlbdepth") renderMlbDepth();
+  else if (state.view === "mlbfarm") renderMlbFarm();
 }
 
 /* ====================================================================================================
@@ -10754,6 +10821,239 @@ document.getElementById("mp-body").addEventListener("click", e => {
   if (a) { mpay.team = a.dataset.mpayteamlink; }
 });
 
+/* ====================================================================================================
+   MLB depth charts: FanGraphs RosterResource (data/mlb/depth.json from the daily update): the projected lineup
+   with platoons, bench, rotation, bullpen roles, the injured list and the rest of the 40-man roster, with
+   FanGraphs' projections for the season.
+   ==================================================================================================== */
+const mdep = { team: null };
+const mlbDepth = () => mlbGet("depth", "data/mlb/depth.json");
+const mlbFavTeam = () => favs.find(f => f.lg === "mlb")?.abbr;
+const mdepPick = d => [mdep.team, state.mlbTeamAbbr, mlbFavTeam(), "NYY"].find(a => a && d.teams[a]) || Object.keys(d.teams)[0];
+const MDEP_BP = { CL: "Closer", SU8: "Setup · 8th", SU7: "Setup · 7th", SU: "Setup", MID: "Middle", LR: "Long" };
+// where each position sits on the field drawing (percent of the box)
+const MDEP_SPOTS = { LF: [19, 27], CF: [50, 11], RF: [81, 27], SS: [35, 47], "2B": [65, 47], "3B": [20, 66], "1B": [80, 66], C: [50, 93], DH: [85, 93] };
+const mdepLast = n => { const w = String(n || "").split(" "); return w.length > 1 ? w.slice(1).join(" ") : n; };
+const mdepElig = p => String(p.elig || p.pos || "").split("/");
+const mdepPct = v => v == null ? "—" : (v * 100).toFixed(1) + '<span class="pc">%</span>';
+const mdepNum = (v, f) => v == null ? "—" : f(v);
+const mdepWar = list => list.reduce((s, p) => s + (p.proj?.war || 0), 0);
+function mdepWho(p, sub) {
+  return `<td class="pay-who">${p.id ? mlbShot(p.id, p.name, 30) : ""}<span>${p.id ? `<button type="button" data-mdepplayer="${esc(p.id)}">${esc(p.name)}</button>` : `<b>${esc(p.name)}</b>`}<small>${sub}</small></span></td>`;
+}
+const mdepTag = p => p.plat ? ` <span class="mdep-plat">${esc(p.plat)}</span>` : "";
+const mdepHand = (p, pit) => pit ? `Throws ${esc(p.t || "?")}` : `Bats ${esc(p.b || "?")}`;
+const mdepSub = (p, pit) => [mdepHand(p, pit), p.age != null ? "age " + Math.floor(p.age) : "", p.elig ? esc(p.elig) : ""].filter(Boolean).join(" · ");
+const MDEP_HCOLS = [["pt", "PA", mf.i], ["avg", "AVG", mf.d3], ["obp", "OBP", mf.d3], ["slg", "SLG", mf.d3], ["wrcp", "wRC+", mf.i], ["hr", "HR", mf.i], ["sb", "SB", mf.i], ["bbp", "BB%", null], ["kp", "K%", null], ["war", "WAR", mf.d1]];
+const MDEP_PCOLS = [["ip", "IP", mf.i], ["gs", "GS", mf.i], ["sv", "SV", mf.i], ["era", "ERA", mf.d2], ["k9", "K/9", mf.d1], ["bb9", "BB/9", mf.d1], ["war", "WAR", mf.d1]];
+const mdepCells = (p, cols) => cols.map(([k, , f]) => `<td${k === "war" || k === "wrcp" || k === "era" ? ' class="b"' : ""}>${f ? mdepNum(p.proj?.[k], f) : mdepPct(p.proj?.[k])}</td>`).join("");
+const mdepHead = (first, cols, lead) => `<thead><tr>${lead != null ? `<th>${lead}</th>` : ""}<th>${first}</th>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>`;
+function mdepField(t) {
+  const backups = pos => [...t.bench, ...t.forty].filter(p => mdepElig(p).includes(pos) || (pos !== "DH" && p.pos === pos)).slice(0, 2);
+  const spot = p => {
+    const [x, y] = MDEP_SPOTS[p.pos] || [];
+    if (x == null) return "";
+    const partner = p.plat ? t.bench.find(b => b.plat && b.plat !== p.plat && (mdepElig(b).includes(p.pos) || b.pos === p.pos || b.pos === "OF" && /F$/.test(p.pos) || b.pos === "INF" && /B$|SS/.test(p.pos))) : null;
+    const deep = backups(p.pos).filter(b => b !== partner).slice(0, partner ? 1 : 2);
+    return `<div class="mdep-spot" style="left:${x}%;top:${y}%"><small>${esc(p.pos)} · ${esc(p.role)}</small>${
+      p.id ? `<button type="button" data-mdepplayer="${esc(p.id)}">${esc(mdepLast(p.name))}</button>` : `<b>${esc(mdepLast(p.name))}</b>`}${p.plat ? `<em class="pl">${esc(p.plat)}</em>` : ""}${
+      partner ? `<em>${esc(partner.plat)}: ${esc(mdepLast(partner.name))}</em>` : ""}${deep.map(b => `<em>${esc(mdepLast(b.name))}</em>`).join("")}</div>`;
+  };
+  const sp = t.rotation[0];
+  return `<div class="mdep-field"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path class="g" d="M50 84 L4 38 A66 66 0 0 1 96 38 Z"/><path class="d" d="M50 86 L30 66 Q50 40 70 66 Z"/>
+      <path class="l" d="M50 84 L66 68 L50 52 L34 68 Z"/><circle class="m" cx="50" cy="68" r="2.4"/></svg>
+    ${t.lineup.map(spot).join("")}
+    ${sp ? `<div class="mdep-spot mdep-mound" style="left:50%;top:70%"><small>SP1</small>${sp.id ? `<button type="button" data-mdepplayer="${esc(sp.id)}">${esc(mdepLast(sp.name))}</button>` : `<b>${esc(mdepLast(sp.name))}</b>`}</div>` : ""}</div>`;
+}
+function mdepTeamHtml(d, abbr) {
+  const t = d.teams[abbr];
+  const totals = Object.entries(d.teams).map(([a, x]) => [a, mdepWar(x.lineup) + mdepWar(x.bench) + mdepWar(x.rotation) + mdepWar(x.bullpen)]).sort((a, b) => b[1] - a[1]);
+  const rk = totals.findIndex(([a]) => a === abbr) + 1;
+  const part = (l, list) => { const all = Object.values(d.teams).map(x => mdepWar(x[list])).sort((a, b) => b - a), v = mdepWar(t[list]), r = all.findIndex(x => x <= v) + 1;
+    return `<div class="mt-tile"><small>${l}</small><b>${v.toFixed(1)}</b><span class="${r <= 8 ? "rk-good" : r > 22 ? "rk-bad" : ""}">${ordinal(r)} in MLB</span></div>`; };
+  const tiles = `<div class="mt-tiles">
+    <div class="mt-tile"><small>Projected WAR</small><b>${totals[rk - 1][1].toFixed(1)}</b><span class="${rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : ""}">${ordinal(rk)} in MLB</span><em>Lineup, bench, rotation and bullpen</em></div>
+    ${part("Lineup", "lineup")}${part("Rotation", "rotation")}${part("Bullpen", "bullpen")}${part("Bench", "bench")}</div>`;
+  const lineup = `<div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl">${mdepHead("Player", MDEP_HCOLS, "#")}<tbody>${t.lineup.map(p =>
+    `<tr><td class="lw-rk">${esc(p.role)}</td>${mdepWho(p, `<b class="mdep-pos">${esc(p.pos)}</b> · ${mdepSub(p)}${mdepTag(p)}`)}${mdepCells(p, MDEP_HCOLS)}</tr>`).join("")}</tbody></table></div>`;
+  const bench = `<div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl">${mdepHead("Player", MDEP_HCOLS, "Pos")}<tbody>${t.bench.map(p =>
+    `<tr><td class="mdep-pos">${esc(p.pos)}</td>${mdepWho(p, mdepSub(p) + mdepTag(p))}${mdepCells(p, MDEP_HCOLS)}</tr>`).join("")}</tbody></table></div>`;
+  const rot = `<div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl">${mdepHead("Pitcher", MDEP_PCOLS, "")}<tbody>${t.rotation.map(p =>
+    `<tr><td class="lw-rk">${esc(p.role)}</td>${mdepWho(p, mdepSub(p, true))}${mdepCells(p, MDEP_PCOLS)}</tr>`).join("")}</tbody></table></div>`;
+  const pen = `<div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl">${mdepHead("Pitcher", MDEP_PCOLS, "Role")}<tbody>${t.bullpen.map(p =>
+    `<tr${p.role === "CL" ? ' class="mdep-cl"' : ""}><td class="mdep-role">${esc(MDEP_BP[p.role] || p.role)}</td>${mdepWho(p, mdepSub(p, true))}${mdepCells(p, MDEP_PCOLS)}</tr>`).join("")}</tbody></table></div>`;
+  const inj = t.injured.length ? `<div class="pp-section"><h2>Injured</h2><div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl"><thead><tr><th>Player</th><th>Pos</th><th class="pay-note">Injury</th><th>Since</th></tr></thead><tbody>${
+    t.injured.map(p => `<tr>${mdepWho(p, mdepSub(p, /P$/.test(p.pos)))}<td>${esc(p.pos)}</td><td class="pay-note">${esc(p.inj || "—")}</td><td>${esc(p.injDate || "—")}</td></tr>`).join("")}</tbody></table></div></div>` : "";
+  const forty = t.forty.length ? `<div class="pp-section"><details class="mdep-more"><summary><h2>Rest of the 40-man <small>${t.forty.length}</small></h2></summary>
+    <div class="qblog-wrap"><table class="box qblog pay-tbl mdep-tbl"><thead><tr><th>Player</th><th>Pos</th><th>Level</th><th>Options</th><th>Service</th><th>Proj WAR</th><th class="pay-note">Acquired</th></tr></thead><tbody>${
+    t.forty.map(p => `<tr>${mdepWho(p, mdepSub(p, /P$/.test(p.pos)))}<td>${esc(p.pos)}</td><td>${esc(p.lvl || "—")}</td><td>${esc(p.opt || "—")}</td><td>${esc(p.st || "—")}</td><td>${mdepNum(p.proj?.war, mf.d1)}</td><td class="pay-note">${esc(p.acq || "")}</td></tr>`).join("")}</tbody></table></div>
+    <p class="pp-note">On the 40-man roster but not projected for the Opening Day roster: optioned to the minors or waiting for a spot. Options is how many option years he has left (n/a: he can't be sent down without his consent or waivers). Service is MLB service time, years.days.</p></details></div>` : "";
+  const asOf = t.asOf ? new Date(t.asOf).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+  return `<div class="pay-head mdep-pick"><span class="pay-tn big">${mlbLogo(abbr, 36)}<span><b>${esc(mlbTeam(abbr).name)}</b><small class="dim">${asOf ? `RosterResource as of ${asOf}` : ""}</small></span></span>
+      ${mdepSelect(d, abbr, "mdep-team")}
+      <span class="mdep-links"><a href="#mlbteam-${esc(abbr)}" class="pay-link">Team page →</a><button type="button" class="pay-inl" data-mdepfarm="${esc(abbr)}">Farm system →</button></span></div>
+    ${tiles}
+    ${d.offseason ? `<p class="pp-note mdep-off">It's the offseason: this is FanGraphs' projected Opening Day roster, and it changes with every signing, trade and injury.</p>` : ""}
+    <div class="pp-section"><h2>Projected lineup</h2><div class="mdep-top">${mdepField(t)}${lineup}</div>
+      <p class="pp-note">Batting order and positions from FanGraphs' RosterResource. vsR / vsL: a platoon, starting against right- or left-handed pitchers. Under each name on the field: his platoon partner and the next players who can cover the position. Stats are FanGraphs' full-season projections.</p></div>
+    <div class="pp-section"><h2>Bench</h2>${bench}</div>
+    <div class="pp-section"><h2>Rotation</h2>${rot}</div>
+    <div class="pp-section"><h2>Bullpen</h2>${pen}</div>
+    ${inj}${forty}`;
+}
+function mdepSelect(d, abbr, id) {
+  const groups = {};
+  for (const a of Object.keys(d.teams)) { const t = mlbTeam(a), g = t.lg && t.div ? `${t.lg} ${t.div}` : "MLB"; (groups[g] ||= []).push(a); }
+  return `<select id="${id}" class="mdep-sel" aria-label="Team">${Object.keys(groups).sort().map(g => `<optgroup label="${esc(g)}">${
+    groups[g].sort((a, b) => (mlbTeam(a).name || a).localeCompare(mlbTeam(b).name || b)).map(a => `<option value="${esc(a)}"${a === abbr ? " selected" : ""}>${esc(mlbTeam(a).name || a)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+}
+function renderMlbDepth() {
+  const el = document.getElementById("mdep-body");
+  document.getElementById("headline").textContent = "MLB depth charts";
+  const d = mlbDepth();
+  mlbSeason();
+  if (!d) { el.innerHTML = `<div class="gd-msg">${mlb.err.depth ? "Couldn't load the depth charts." : "Loading…"}</div>`; return; }
+  mdep.team = mdepPick(d);
+  document.getElementById("season").textContent = `MLB · depth charts`;
+  document.getElementById("updated").textContent = `FanGraphs RosterResource · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  el.innerHTML = mdepTeamHtml(d, mdep.team);
+}
+const mlbTeamHash = (v, abbr) => { const h = `#${v}-${abbr}`; if (location.hash !== h) history.replaceState(null, "", h); };
+document.getElementById("view-mlbdepth").addEventListener("click", e => {
+  const b = e.target.closest("[data-mdepplayer],[data-mdepfarm]");
+  if (!b) return;
+  if (b.dataset.mdepplayer) openMlbPlayer(b.dataset.mdepplayer);
+  else { mfarm.team = b.dataset.mdepfarm; mfarm.open = null; setView("mlbfarm"); }
+});
+document.getElementById("view-mlbdepth").addEventListener("change", e => {
+  if (e.target.id !== "mdep-team") return;
+  mdep.team = e.target.value; state.mlbTeamAbbr = mdep.team;
+  mlbTeamHash("mlbdepth", mdep.team);
+  renderMlbDepth();
+});
+// the team page's short version: batting order, rotation and closer
+function mdepTeamPageHtml(abbr) {
+  const d = mlbDepth();
+  if (!d) return mlb.err.depth ? "" : `<div class="pp-section"><h2>Projected lineup</h2><div class="gd-msg">Loading…</div></div>`;
+  const t = d.teams[abbr];
+  if (!t) return "";
+  const nm = p => p.id ? `<button type="button" class="linkish" data-mlbplayer="${esc(p.id)}">${esc(p.name)}</button>` : esc(p.name);
+  const cl = t.bullpen.find(p => p.role === "CL");
+  return `<div class="pp-section"><div class="pp-section-head"><h2>Projected lineup</h2><span class="mdep-links"><a href="#mlbdepth-${esc(abbr)}" class="pay-link">Full depth chart →</a><a href="#mlbfarm-${esc(abbr)}" class="pay-link">Farm system →</a></span></div>
+    <div class="mdep-mini"><ol>${t.lineup.map(p => `<li><b class="mdep-pos">${esc(p.pos)}</b> ${nm(p)}${p.plat ? ` <span class="mdep-plat">${esc(p.plat)}</span>` : ""}</li>`).join("")}</ol>
+    <div><h3 class="dc-h">Rotation</h3><ol>${t.rotation.map(p => `<li>${nm(p)} <small class="dim">${esc(p.t || "")}HP</small></li>`).join("")}</ol>
+    ${cl ? `<h3 class="dc-h">Closer</h3><p>${nm(cl)}</p>` : ""}</div></div>
+    <p class="pp-note">From FanGraphs' RosterResource${d.offseason ? ": the projected Opening Day roster" : ""}.</p></div>`;
+}
+
+/* ====================================================================================================
+   MLB farm systems: MLB Pipeline's Top 30 for each organization and its overall Top 100
+   (data/mlb/prospects.json, scouting reports in data/mlb/prospect_bios.json, from the daily update).
+   ==================================================================================================== */
+const mfarm = { tab: "orgs", team: null, open: null, sort: "t100", dir: "desc" };
+const mlbFarm = () => mlbGet("farm", "data/mlb/prospects.json");
+const mlbBios = () => mlbGet("bios", "data/mlb/prospect_bios.json");
+const mfarmPhoto = id => `https://img.mlbstatic.com/mlb-photos/image/upload/w_96,q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/milb/current`;
+const mfarmShot = (id, name) => mlbShot(id, name, 30).replace(mlbPhoto(id), mfarmPhoto(id));
+const mfarmOvr = v => v == null ? "—" : `<span class="mfarm-ovr g${Math.min(80, Math.max(40, Math.floor(v / 5) * 5))}">${v}</span>`;
+const mfarmLvl = p => p.lvl ? `<span class="mfarm-lvl">${esc(p.lvl === "ROK" ? "Rk" : p.lvl)}</span>` : "—";
+function mfarmOrgRows(d) {
+  const next = (d.season || 0) + 1;
+  return Object.entries(d.teams).map(([abbr, list]) => {
+    const top10 = list.slice(0, 10).map(p => p.ovr).filter(v => v != null);
+    const best = list.find(p => d.top100[p.id]) || list[0];
+    return { abbr, list, best, t100: list.filter(p => d.top100[p.id]).length, t50: list.filter(p => d.top100[p.id] <= 50).length,
+      avg: top10.length ? top10.reduce((s, v) => s + v, 0) / top10.length : null, near: list.filter(p => +p.eta && +p.eta <= next).length,
+      pit: list.filter(p => /HP$/.test(p.pos)).length };
+  });
+}
+function mfarmOrgsHtml(d) {
+  const rows = mfarmOrgRows(d), sign = mfarm.dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => sign * ((a[mfarm.sort] ?? 0) - (b[mfarm.sort] ?? 0)) || b.t100 - a.t100 || (b.avg || 0) - (a.avg || 0));
+  const cols = [["t100", "Top 100"], ["t50", "Top 50"], ["avg", "Top-10 avg grade"], ["near", `ETA ≤ ${(d.season || 0) + 1}`], ["pit", "Pitchers"]];
+  const arrow = k => k === mfarm.sort ? (mfarm.dir === "asc" ? " ▲" : " ▼") : "";
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl"><thead><tr><th></th><th class="pay-tm">Organization</th>${
+    cols.map(([k, l]) => `<th class="${k === mfarm.sort ? "on" : ""}"><button type="button" data-mfarmsort="${k}">${l}${arrow(k)}</button></th>`).join("")}<th class="pay-note">Top prospect</th></tr></thead><tbody>${
+    rows.map((r, i) => `<tr data-mfarmteam="${esc(r.abbr)}"><td class="lw-rk">${i + 1}</td><td class="pay-tm"><span class="pay-tn">${mlbLogo(r.abbr, 24)}<b>${esc(mlbTeam(r.abbr).short || r.abbr)}</b></span></td>${
+      cols.map(([k]) => `<td class="${k === mfarm.sort ? "on" : ""}">${k === "avg" ? (r.avg == null ? "—" : r.avg.toFixed(1)) : r[k]}</td>`).join("")}<td class="pay-note">${
+      r.best ? `${esc(r.best.name)} <small class="dim">${esc(r.best.pos || "")}${d.top100[r.best.id] ? ` · #${d.top100[r.best.id]} overall` : ""}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>
+  <p class="pp-note">MLB Pipeline's ${d.season} rankings. Top 100 and Top 50 count each organization's players on the overall list; the average grade is the overall 20-80 grade (future value) of its top 10 prospects; ETA counts its Top 30 expected in the majors by next season. Tap a column to sort, an organization for its Top 30.</p>`;
+}
+function mfarmRow(d, p, abbr, i, showTeam) {
+  const open = mfarm.open === String(p.id), t100 = d.top100[p.id];
+  const sub = [p.b || p.t ? `B/T ${esc(p.b || "?")}/${esc(p.t || "?")}` : "", p.age != null ? "age " + p.age : "", p.ht ? esc(p.ht) + (p.wt ? `, ${p.wt}` : "") : ""].filter(Boolean).join(" · ");
+  const cols = 8;
+  return `<tr class="mfarm-r${open ? " open" : ""}" data-mfarmopen="${esc(p.id)}"><td class="lw-rk">${i}</td><td class="pay-who">${p.id ? mfarmShot(p.id, p.name) : ""}<span><b>${esc(p.name)}</b><small>${sub}</small></span></td>${
+    showTeam ? `<td><span class="pay-tn">${mlbLogo(abbr, 20)}<button type="button" class="pay-inl" data-mfarmteam="${esc(abbr)}">${esc(abbr)}</button></span></td>` : ""}<td>${esc(p.pos || "")}</td><td>${mfarmLvl(p)}</td><td class="pay-note dim">${esc(p.aff || "")}</td><td>${esc(p.eta || "—")}</td><td>${mfarmOvr(p.ovr)}</td>${
+    showTeam ? "" : `<td>${t100 ? "#" + t100 : ""}</td>`}</tr>${open ? `<tr class="mfarm-more"><td colspan="${cols}">${mfarmCard(p, abbr)}</td></tr>` : ""}`;
+}
+function mfarmCard(p, abbr) {
+  const B = mlbBios(), bio = B?.[p.id];
+  const grades = (p.grades || []).map(([k, v]) => `<span>${esc(k)}</span><span class="mfarm-bar"><i style="width:${Math.max(0, Math.min(100, (v - 20) / 60 * 100)).toFixed(0)}%"></i></span><b>${v}</b>`).join("");
+  return `<div class="mfarm-card">
+    <div class="mfarm-side">${grades ? `<div class="mfarm-grades">${grades}${p.ovr != null ? `<span>Overall</span><span class="mfarm-bar ovr"><i style="width:${((p.ovr - 20) / 60 * 100).toFixed(0)}%"></i></span><b>${p.ovr}</b>` : ""}</div>` : ""}
+      <dl class="mfarm-facts">${[["Acquired", p.how], ["School", p.school], ["Affiliate", p.aff ? `${p.aff}${p.lvl ? ` (${p.lvl === "ROK" ? "Rk" : p.lvl})` : ""}` : ""], ["ETA", p.eta]].filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      ${p.id ? `<button type="button" class="pay-inl" data-mfarmplayer="${esc(p.id)}">Player page →</button>` : ""}</div>
+    <div class="mfarm-bio">${bio ? bio.split("\n\n").map(x => `<p>${esc(x)}</p>`).join("") : B ? `<p class="dim">No scouting report.</p>` : mlb.err.bios ? `<p class="dim">Couldn't load the scouting report.</p>` : `<p class="dim">Loading the scouting report…</p>`}</div></div>`;
+}
+function mfarmTeamHtml(d, abbr) {
+  const list = d.teams[abbr] || [];
+  const r = mfarmOrgRows(d).sort((a, b) => b.t100 - a.t100 || (b.avg || 0) - (a.avg || 0));
+  const me = r.find(x => x.abbr === abbr);
+  const facts = [["Top 100", `${me.t100}`], ["Top-10 avg grade", me.avg == null ? "—" : me.avg.toFixed(1)], [`ETA ≤ ${(d.season || 0) + 1}`, `${me.near}`], ["Pitchers / hitters", `${me.pit} / ${list.length - me.pit}`]];
+  return `<div class="pay-team"><div class="pay-head mdep-pick"><button type="button" class="pay-back" data-mfarmback>← All organizations</button>
+      <span class="pay-tn big">${mlbLogo(abbr, 36)}<span><b>${esc(mlbTeam(abbr).name)}</b><small class="dim">MLB Pipeline Top 30</small></span></span>
+      ${mdepSelect({ teams: d.teams }, abbr, "mfarm-team")}
+      <span class="mdep-links"><button type="button" class="pay-inl" data-mfarmdepth="${esc(abbr)}">Depth chart →</button></span></div>
+    <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
+    <div class="qblog-wrap"><table class="box qblog pay-tbl mfarm-tbl"><thead><tr><th>Rk</th><th>Prospect</th><th>Pos</th><th>Level</th><th class="pay-note">Team</th><th>ETA</th><th>Grade</th><th>Top 100</th></tr></thead><tbody>${
+      list.map(p => mfarmRow(d, p, abbr, p.rank, false)).join("")}</tbody></table></div>
+    <p class="pp-note">MLB Pipeline's ${d.season} Top 30. Grade is the overall 20-80 grade (50 is an average regular, 60 an All-Star). Level and team are where he's assigned now. Tap a prospect for his tool grades and scouting report.</p></div>`;
+}
+function mfarmTop100Html(d) {
+  const byId = {};
+  for (const [abbr, list] of Object.entries(d.teams)) for (const p of list) byId[p.id] = [p, abbr];
+  const rows = Object.entries(d.top100).map(([id, rk]) => [rk, ...(byId[id] || [])]).filter(r => r[1]).sort((a, b) => a[0] - b[0]);
+  return `<div class="qblog-wrap"><table class="box qblog pay-tbl mfarm-tbl"><thead><tr><th>Rk</th><th>Prospect</th><th>Org</th><th>Pos</th><th>Level</th><th class="pay-note">Team</th><th>ETA</th><th>Grade</th></tr></thead><tbody>${
+    rows.map(([rk, p, abbr]) => mfarmRow(d, p, abbr, rk, true)).join("")}</tbody></table></div>
+  <p class="pp-note">MLB Pipeline's ${d.season} Top 100 prospects. Tap a prospect for his tool grades and scouting report, an organization for its Top 30.</p>`;
+}
+function renderMlbFarm() {
+  const el = document.getElementById("mfarm-body");
+  document.getElementById("headline").textContent = "MLB farm systems";
+  const d = mlbFarm();
+  mlbSeason();
+  if (!d) { el.innerHTML = `<div class="gd-msg">${mlb.err.farm ? "Couldn't load the prospect lists." : "Loading…"}</div>`; return; }
+  if (mfarm.team && !d.teams[mfarm.team]) mfarm.team = null;
+  if (mfarm.open) mlbBios();
+  document.getElementById("season").textContent = `MLB · ${d.season} prospects`;
+  document.getElementById("updated").textContent = `MLB Pipeline · updated ${new Date(d.updated).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  const tabs = `<div class="seg pay-tabs" role="group">${[["orgs", "Organizations"], ["top100", "Top 100"]].map(([k, l]) =>
+    `<button type="button" data-mfarmtab="${k}" aria-pressed="${!mfarm.team && mfarm.tab === k}">${l}</button>`).join("")}</div>`;
+  el.innerHTML = tabs + (mfarm.team ? mfarmTeamHtml(d, mfarm.team) : mfarm.tab === "top100" ? mfarmTop100Html(d) : mfarmOrgsHtml(d));
+}
+document.getElementById("view-mlbfarm").addEventListener("click", e => {
+  const b = e.target.closest("[data-mfarmtab],[data-mfarmsort],[data-mfarmteam],[data-mfarmback],[data-mfarmplayer],[data-mfarmdepth],[data-mfarmopen]");
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.mfarmplayer) { openMlbPlayer(ds.mfarmplayer); return; }
+  if (ds.mfarmdepth) { mdep.team = ds.mfarmdepth; setView("mlbdepth"); return; }
+  if (ds.mfarmtab) { mfarm.tab = ds.mfarmtab; mfarm.team = null; mfarm.open = null; history.replaceState(null, "", "#mlbfarm"); }
+  else if (ds.mfarmsort) { mfarm.dir = ds.mfarmsort === mfarm.sort && mfarm.dir === "desc" ? "asc" : "desc"; mfarm.sort = ds.mfarmsort; }
+  else if (ds.mfarmteam) { mfarm.team = ds.mfarmteam; mfarm.open = null; mlbTeamHash("mlbfarm", mfarm.team); window.scrollTo(0, 0); }
+  else if ("mfarmback" in ds) { mfarm.team = null; mfarm.open = null; history.replaceState(null, "", "#mlbfarm"); }
+  else if (ds.mfarmopen) mfarm.open = mfarm.open === ds.mfarmopen ? null : ds.mfarmopen;
+  renderMlbFarm();
+});
+document.getElementById("view-mlbfarm").addEventListener("change", e => {
+  if (e.target.id !== "mfarm-team") return;
+  mfarm.team = e.target.value; mfarm.open = null;
+  mlbTeamHash("mlbfarm", mfarm.team);
+  renderMlbFarm();
+});
+for (const id of ["mdep-body", "mfarm-body"]) document.getElementById(id).addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".shot")) { e.target.parentNode.classList.add("noimg"); e.target.remove(); } }, true);
+
 const viewFromHash = () => {
   let h = location.hash.slice(1);
   if (h === "favs") return "favs";
@@ -10761,6 +11061,8 @@ const viewFromHash = () => {
     const mp2 = /^mlbplayer-(\d+)$/.exec(h), mt2 = /^mlbteam-([A-Z]+)$/.exec(h);
     if (mp2) { if (mp2[1] !== state.mlbId) { mp.tab = "main"; mp.year = null; } state.mlbId = mp2[1]; return "mlbplayer"; }
     if (mt2) { state.mlbTeamAbbr = mt2[1]; return "mlbteam"; }
+    const md2 = /^(mlbdepth|mlbfarm)-([A-Z]+)$/.exec(h);
+    if (md2) { if (md2[1] === "mlbdepth") mdep.team = md2[2]; else { mfarm.team = md2[2]; mfarm.open = null; } return md2[1]; }
     return VIEWS.includes(h) ? h : "mlblive";
   }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
@@ -10819,7 +11121,8 @@ function setView(v) {
     : state.view === "cfbqb" ? `#cfb${state.cqKind || "qb"}-` + state.cfbqbId
     : state.view === "cfbteam" ? "#cfbteam-" + state.cfbTeamId
     : state.view === "team" ? "#team-" + encodeURIComponent(state.bbTeam)
-    : state.view === "mlbplayer" ? "#mlbplayer-" + state.mlbId : state.view === "mlbteam" ? "#mlbteam-" + state.mlbTeamAbbr : "#" + state.view;
+    : state.view === "mlbplayer" ? "#mlbplayer-" + state.mlbId : state.view === "mlbteam" ? "#mlbteam-" + state.mlbTeamAbbr
+    : state.view === "mlbdepth" && mdep.team ? "#mlbdepth-" + mdep.team : state.view === "mlbfarm" && mfarm.team ? "#mlbfarm-" + mfarm.team : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
   if (!isFbView(state.view) && !isMlbView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
