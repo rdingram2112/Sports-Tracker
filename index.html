@@ -9327,14 +9327,17 @@ const MLB_TEAM_STATS = {
     ["iso", "ISO", "power", r => r.bat?.iso, mf.d3, 1], ["bbp", "BB%", "walks", r => r.bat?.bbp, mf.pct, 1], ["kp", "K%", "strikeouts", r => r.bat?.kp, mf.pct, -1],
     ["oswing", "CHASE%", "out of zone", r => r.bat?.oswing, mf.pct, -1], ["brl", "BARREL%", "per BBE", r => r.bat?.brl, mf.pct, 1], ["hh", "HARDHIT%", "95+ mph", r => r.bat?.hh, mf.pct, 1],
     ["sb", "SB", "steals", r => r.bat?.sb, mf.i, 1], ["bsr", "BsR", "baserunning", r => r.bat?.bsr, mf.s1, 1], ["def", "DEF", "fielding", r => r.bat?.def, mf.s1, 1]],
-  pit: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1], ["xfip", "xFIP", "normal HR/FB", r => r.pit?.xfip, mf.d2, -1],
+  pit: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1],
+    ["siera", "SIERA", "skill-based", r => r.pit?.siera, mf.d2, -1], ["kbb", "K−BB%", "the gap", r => r.pit?.kbb, mf.pct, 1],
+    ["spera", "SP ERA", "starters", r => r.sp?.era, mf.d2, -1], ["rpera", "RP ERA", "bullpen", r => r.rp?.era, mf.d2, -1]],
+  pitAll: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1], ["xfip", "xFIP", "normal HR/FB", r => r.pit?.xfip, mf.d2, -1],
     ["siera", "SIERA", "skill-based", r => r.pit?.siera, mf.d2, -1], ["kbb", "K−BB%", "the gap", r => r.pit?.kbb, mf.pct, 1], ["csw", "CSW%", "called + whiffs", r => r.pit?.csw, mf.pct, 1],
     ["brl", "BARREL%", "allowed", r => r.pit?.brl, mf.pct, -1], ["hh", "HARDHIT%", "allowed", r => r.pit?.hh, mf.pct, -1], ["gb", "GB%", "grounders", r => r.pit?.gb, mf.pct, 1],
     ["stuff", "STUFF+", "pitch model", r => r.pit?.stuff, mf.i, 1], ["pitchp", "PITCH+", "pitch model", r => r.pit?.pitchp, mf.i, 1], ["war", "WAR", "FanGraphs", r => r.pit?.war, mf.d1, 1]],
   sp: null, rp: null,
 };
-MLB_TEAM_STATS.sp = [["ip", "IP", "innings", r => r.sp?.ip, mf.ip, 1], ...MLB_TEAM_STATS.pit.map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.sp }), fm, d])];
-MLB_TEAM_STATS.rp = [["ip", "IP", "innings", r => r.rp?.ip, mf.ip, 0], ...MLB_TEAM_STATS.pit.filter(x => x[0] !== "war").map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.rp }), fm, d]),
+MLB_TEAM_STATS.sp = [["ip", "IP", "innings", r => r.sp?.ip, mf.ip, 1], ...MLB_TEAM_STATS.pitAll.map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.sp }), fm, d])];
+MLB_TEAM_STATS.rp = [["ip", "IP", "innings", r => r.rp?.ip, mf.ip, 0], ...MLB_TEAM_STATS.pitAll.filter(x => x[0] !== "war").map(([k, l, h, f, fm, d]) => [k, l, h, r => f({ pit: r.rp }), fm, d]),
   ["sv", "SV", "saves", r => r.rp?.sv, mf.i, 1], ["war", "WAR", "FanGraphs", r => r.rp?.war, mf.d1, 1]];
 const MLB_TEAM_GROUPS = [["over", "Overview"], ["bat", "Batting"], ["pit", "Pitching"], ["sp", "Rotation"], ["rp", "Bullpen"]];
 // Every team's numbers for a window: {abbr: {w, l, ..., bat: {...}, pit, sp, rp}}
@@ -9385,7 +9388,7 @@ function renderMlbTeams() {
   const notes = {
     over: "Record and runs are the full season to date. Batting WAR includes baserunning and fielding.",
     bat: "Team batting from FanGraphs: wRC+ is park- and league-adjusted (100 = average); BsR and DEF are runs above average.",
-    pit: "All pitchers. FIP, xFIP and SIERA strip out defense and sequencing; Stuff+ and Pitching+ are FanGraphs' pitch models (100 = average).",
+    pit: "All pitchers, plus ERA split into starters and relievers. FIP and SIERA strip out defense and sequencing; K−BB% is strikeout rate minus walk rate.",
     sp: "Starting pitchers only.", rp: "Relievers only. Bullpens throw few innings, so their numbers swing more than a rotation's.",
   };
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbt.group === "over" ? "" : mlbSeg("mlbtwin", MLB_WINDOWS, mlbt.win, "Games counted")}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
