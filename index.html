@@ -9322,11 +9322,9 @@ const MLB_TEAM_STATS = {
   over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rdg", "RUN DIFF", "per game", r => r.rdg, v => signed(v, 2), 1],
     ["wrcp", "wRC+", "batting", r => r.bat?.wrcp, mf.i, 1], ["fip", "FIP", "pitching", r => r.pit?.fip, mf.d2, -1],
     ["batwar", "BAT WAR", "position players", r => r.bat?.war, mf.d1, 1], ["pitwar", "PIT WAR", "pitchers", r => r.pit?.war, mf.d1, 1]],
-  bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
-    ["woba", "wOBA", "weighted OBA", r => r.bat?.woba, mf.d3, 1], ["xwoba", "xwOBA", "expected", r => r.bat?.xwoba, mf.d3, 1],
-    ["iso", "ISO", "power", r => r.bat?.iso, mf.d3, 1], ["bbp", "BB%", "walks", r => r.bat?.bbp, mf.pct, 1], ["kp", "K%", "strikeouts", r => r.bat?.kp, mf.pct, -1],
-    ["oswing", "CHASE%", "out of zone", r => r.bat?.oswing, mf.pct, -1], ["brl", "BARREL%", "per BBE", r => r.bat?.brl, mf.pct, 1], ["hh", "HARDHIT%", "95+ mph", r => r.bat?.hh, mf.pct, 1],
-    ["sb", "SB", "steals", r => r.bat?.sb, mf.i, 1], ["bsr", "BsR", "baserunning", r => r.bat?.bsr, mf.s1, 1], ["def", "DEF", "fielding", r => r.bat?.def, mf.s1, 1]],
+  bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1],
+    ["ops", "OPS", "OBP + SLG", r => r.bat?.obp != null && r.bat?.slg != null ? r.bat.obp + r.bat.slg : null, mf.d3, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
+    ["kp", "K%", "strikeouts", r => r.bat?.kp, mf.pct, -1], ["bbp", "BB%", "walks", r => r.bat?.bbp, mf.pct, 1], ["sb", "SB", "steals", r => r.bat?.sb, mf.i, 1]],
   pit: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1],
     ["siera", "SIERA", "skill-based", r => r.pit?.siera, mf.d2, -1], ["kbb", "K−BB%", "the gap", r => r.pit?.kbb, mf.pct, 1],
     ["spera", "SP ERA", "starters", r => r.sp?.era, mf.d2, -1], ["rpera", "RP ERA", "bullpen", r => r.rp?.era, mf.d2, -1]],
@@ -9380,7 +9378,7 @@ function renderMlbTeams() {
       return `<td class="${mlbt.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v, r)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`).join("");
   const notes = {
     over: "Record and runs are the full season to date. Batting WAR includes baserunning and fielding.",
-    bat: "Team batting from FanGraphs: wRC+ is park- and league-adjusted (100 = average); BsR and DEF are runs above average.",
+    bat: "Team batting from FanGraphs. OPS is on-base plus slugging; wRC+ is park- and league-adjusted (100 = average).",
     pit: "All pitchers, plus ERA split into starters and relievers. FIP and SIERA strip out defense and sequencing; K−BB% is strikeout rate minus walk rate.",
   };
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbt.group === "over" ? "" : mlbSeg("mlbtwin", MLB_WINDOWS, mlbt.win, "Games counted")}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
