@@ -9354,10 +9354,6 @@ function mlbTeamRows(win) {
     const gp = (t.w || 0) + (t.l || 0);
     o.wpct = gp ? t.w / gp : null;
     o.rdg = gp && t.rs != null ? (t.rs - t.ra) / gp : null;
-    if (gp && t.rs && t.ra) {  // Pythagenpat: exponent from runs per game
-      const x = Math.pow((t.rs + t.ra) / gp, 0.287), p = Math.pow(t.rs, x) / (Math.pow(t.rs, x) + Math.pow(t.ra, x));
-      o.pythW = Math.round(p * gp); o.pythL = gp - o.pythW; o.luck = t.w - o.pythW;
-    }
     return o;
   });
   mlb.rows[key] = { src: T, list };
@@ -9440,13 +9436,6 @@ function loadMlbStandings() {
     .catch(() => { mlbst.err = true; })
     .finally(() => { mlbst.loading = false; if (state.view === "mlbstandings") render(); });
 }
-const mlbPyth = r => {
-  const gp = r.w + r.l;
-  if (!gp || !r.rs || !r.ra) return null;
-  const x = Math.pow((r.rs + r.ra) / gp, 0.287), p = Math.pow(r.rs, x) / (Math.pow(r.rs, x) + Math.pow(r.ra, x));
-  const w = Math.round(p * gp);
-  return `${w}-${gp - w}`;
-};
 /* ---------- Playoffs: the bracket (MLB Stats API postseason series) and a breakdown of each series ---------- */
 const mpo = { season: null, series: null, seeds: null, loading: false, err: false, at: 0, sel: null, boxes: {} };
 function loadMlbPostseason(season) {
@@ -9639,8 +9628,8 @@ function renderMlbStandings() {
   if (!mlbst.data) { box.innerHTML = ctl + `<div class="empty">${mlbst.err ? "Couldn't reach ESPN. Try again in a moment." : "Loading standings…"}</div>`; return; }
   const gbTxt = g => g === 0 ? "—" : (g < 0 ? "+" : "") + (Math.abs(g) % 1 ? Math.abs(g).toFixed(1) : String(Math.abs(g)));
   const team = r => `<td class="tl"><span class="st-team" data-mlbteam="${esc(r.abbr)}">${stLogo(r.logo, r.id)}<span class="st-nm">${esc(r.name)}</span>${r.clinch && /[xyzw*]/.test(r.clinch) ? ` <small class="dim">${esc(r.clinch)}</small>` : ""}</span></td>`;
-  const cols = (r, gb) => `<td>${r.w}</td><td>${r.l}</td><td class="dk">${(r.w / Math.max(1, r.w + r.l)).toFixed(3).replace(/^0/, "")}</td><td>${gbTxt(gb)}</td><td class="dk">${esc(r.l10)}</td><td class="dk">${esc(r.strk)}</td><td class="dk">${esc(r.home)}</td><td class="dk">${esc(r.road)}</td><td class="dk">${r.rs ?? "—"}</td><td class="dk">${r.ra ?? "—"}</td><td>${r.rs != null ? signed(r.rs - r.ra, 0) : "—"}</td><td class="dk">${mlbPyth(r) || "—"}</td>`;
-  const headRow = first => `<thead><tr><th class="tl">${first}</th><th>W</th><th>L</th><th class="dk">PCT</th><th>${mlbst.view === "wc" ? "WCGB" : "GB"}</th><th class="dk">L10</th><th class="dk">STRK</th><th class="dk">HOME</th><th class="dk">ROAD</th><th class="dk">RS</th><th class="dk">RA</th><th>DIFF</th><th class="dk">X-W/L</th></tr></thead>`;
+  const cols = (r, gb) => `<td>${r.w}</td><td>${r.l}</td><td class="dk">${(r.w / Math.max(1, r.w + r.l)).toFixed(3).replace(/^0/, "")}</td><td>${gbTxt(gb)}</td><td class="dk">${esc(r.l10)}</td><td class="dk">${esc(r.strk)}</td><td class="dk">${esc(r.home)}</td><td class="dk">${esc(r.road)}</td><td class="dk">${r.rs ?? "—"}</td><td class="dk">${r.ra ?? "—"}</td><td>${r.rs != null ? signed(r.rs - r.ra, 0) : "—"}</td>`;
+  const headRow = first => `<thead><tr><th class="tl">${first}</th><th>W</th><th>L</th><th class="dk">PCT</th><th>${mlbst.view === "wc" ? "WCGB" : "GB"}</th><th class="dk">L10</th><th class="dk">STRK</th><th class="dk">HOME</th><th class="dk">ROAD</th><th class="dk">RS</th><th class="dk">RA</th><th>DIFF</th></tr></thead>`;
   let body = "";
   if (mlbst.view === "wc") {
     for (const lg of ["AL", "NL"]) {
@@ -9654,11 +9643,11 @@ function renderMlbStandings() {
         <div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Wild card")}<tbody>${
         rest.map((r, i) => `<tr class="${i === 2 ? "st-cut" : ""}">${team(r)}${cols(r, wcgb(r))}</tr>`).join("")}</tbody></table></div>`;
     }
-    body += `<p class="pp-note">Six teams per league make the playoffs: the three division winners and the three best other records (the line marks the cutoff). WCGB is games behind the last wild-card spot; for the teams holding one, + is how far ahead of that spot they are. X-W/L is the Pythagorean record from runs scored and allowed. Ties are broken by MLB's head-to-head rules, which this list doesn't apply.</p>`;
+    body += `<p class="pp-note">Six teams per league make the playoffs: the three division winners and the three best other records (the line marks the cutoff). WCGB is games behind the last wild-card spot; for the teams holding one, + is how far ahead of that spot they are. Ties are broken by MLB's head-to-head rules, which this list doesn't apply.</p>`;
   } else {
     body = mlbst.data.map(g => `<h2 class="st-h">${esc(g.name)}</h2><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Team")}<tbody>${
       g.rows.map(r => `<tr>${team(r)}${cols(r, r.gb)}</tr>`).join("")}</tbody></table></div>`).join("") +
-      `<p class="pp-note">RS and RA are runs scored and allowed; X-W/L is the Pythagorean record those runs usually produce (Pythagenpat). Letters after a name: x clinched the division, y a wild card, z the best record in the league, w (or *) a playoff spot.</p>`;
+      `<p class="pp-note">RS and RA are runs scored and allowed. Letters after a name: x clinched the division, y a wild card, z the best record in the league, w (or *) a playoff spot.</p>`;
   }
   box.innerHTML = ctl + body;
 }
@@ -10506,7 +10495,6 @@ function renderMlbTeamPage() {
     return `<div class="mt-tile"><small>${label}</small><b>${v == null ? "—" : fm(v)}</b><span class="${cls}">${rk ? `${ordinal(rk)} in MLB` : "&nbsp;"}</span>${sub ? `<em>${sub}</em>` : ""}</div>`; };
   const tiles = [
     tile("Run differential", me.rs != null ? me.rs - me.ra : null, v => signed(v, 0), r => r.rs != null ? r.rs - r.ra : null, 1, `${me.rs} scored, ${me.ra} allowed`),
-    tile("Pythagorean", me.pythW, () => `${me.pythW}-${me.pythL}`, r => r.pythW, 1, me.luck != null ? `${signed(me.luck, 0)} wins vs. runs` : ""),
     tile("Offense wRC+", me.bat?.wrcp, mf.i, r => r.bat?.wrcp, 1, `${me.bat?.woba != null ? mf.d3(me.bat.woba) : "—"} wOBA · ${me.bat?.xwoba != null ? mf.d3(me.bat.xwoba) : "—"} xwOBA`),
     tile("Baserunning", me.bat?.bsr, mf.s1, r => r.bat?.bsr, 1, "BsR runs"),
     tile("Defense", me.bat?.def, mf.s1, r => r.bat?.def, 1, "DEF runs"),
@@ -10541,7 +10529,7 @@ function renderMlbTeamPage() {
   }
   el.innerHTML = `<div class="pp-head mt-head"><div class="mt-logo">${mlbLogo(abbr, 96)}</div><div class="pp-id"><div class="pp-team"><span>${esc(t.lg)} ${esc(t.div)}</span></div>
       <dl class="pp-facts"><div><dt>Record</dt><dd>${me.w}-${me.l}</dd></div>${me.rs != null ? `<div><dt>Runs / allowed per game</dt><dd>${(me.rs / Math.max(1, me.w + me.l)).toFixed(2)} / ${(me.ra / Math.max(1, me.w + me.l)).toFixed(2)}</dd></div>` : ""}<div><dt>Team WAR</dt><dd>${((me.bat?.war || 0) + (me.pit?.war || 0)).toFixed(1)}</dd></div></dl></div></div>
-    <div class="pp-section"><h2>How they stack up</h2><div class="mt-tiles">${tiles}</div><p class="pp-note">Season to date, ranked among the 30 teams. Pythagorean is the record its runs scored and allowed usually produce.</p></div>
+    <div class="pp-section"><h2>How they stack up</h2><div class="mt-tiles">${tiles}</div><p class="pp-note">Season to date, ranked among the 30 teams.</p></div>
     ${mdepTeamPageHtml(abbr)}
     <div class="pp-section"><h2>Schedule</h2>${sched}</div>
     <div class="pp-section"><h2>Hitters</h2>${hitTable}<p class="pp-note">Grayed: under the qualifying minimum. * also played for another team this season; their full-season line is shown.</p></div>
