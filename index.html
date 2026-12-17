@@ -9320,7 +9320,6 @@ for (const id of ["view-mlbhitters", "view-mlbpitchers"]) {
 const mlbt = Object.assign({ win: "season", group: "over", sort: "rec", dir: "best" }, load("st.mlbTeams", {}));
 const MLB_TEAM_STATS = {
   over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rdg", "RUN DIFF", "per game", r => r.rdg, v => signed(v, 2), 1],
-    ["pyth", "PYTH W-L", "from runs", r => r.pythW, (v, r) => `${r.pythW}-${r.pythL}`, 1], ["luck", "LUCK", "W − pyth W", r => r.luck, v => signed(v, 0), 0],
     ["wrcp", "wRC+", "batting", r => r.bat?.wrcp, mf.i, 1], ["fip", "FIP", "pitching", r => r.pit?.fip, mf.d2, -1],
     ["batwar", "BAT WAR", "position players", r => r.bat?.war, mf.d1, 1], ["pitwar", "PIT WAR", "pitchers", r => r.pit?.war, mf.d1, 1]],
   bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
@@ -9388,7 +9387,7 @@ function renderMlbTeams() {
     stats.map(([k, , , f, fm, dd]) => { const v = f(r), rk = r[k + "Rk"]; const cls = rk == null ? "" : rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : "";
       return `<td class="${mlbt.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v, r)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`).join("");
   const notes = {
-    over: "Record and runs are the full season to date. Pythagorean W-L is the record a team's runs scored and allowed usually produce (Pythagenpat); luck is wins above it, mostly one-run games and bullpen timing. Batting WAR includes baserunning and fielding.",
+    over: "Record and runs are the full season to date. Batting WAR includes baserunning and fielding.",
     bat: "Team batting from FanGraphs: wRC+ is park- and league-adjusted (100 = average); BsR and DEF are runs above average.",
     pit: "All pitchers. FIP, xFIP and SIERA strip out defense and sequencing; Stuff+ and Pitching+ are FanGraphs' pitch models (100 = average).",
     sp: "Starting pitchers only.", rp: "Relievers only. Bullpens throw few innings, so their numbers swing more than a rotation's.",
