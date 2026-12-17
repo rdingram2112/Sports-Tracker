@@ -1023,7 +1023,27 @@ img.mlbhs { opacity: 0; transition: opacity .15s; } img.mlbhs.ok { opacity: 1; }
   #career-box.gl .gl-rate { display: none !important; }
   #career-box.gl .gl-pct { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
 }
-.gl-pct { display: none; }
+.gl-pct, .gl-ts { display: none; }
+.gl-allnote { display: none; }
+@media (max-width: 760px) { .gl-allnote { display: inline; } }
+/* Game log "All" on phones: box score and shooting in one table (OREB and the % lines under the makes drop out,
+   and TS% moves under points, to fit) */
+@media (max-width: 760px) {
+  #career-box.gl[data-group="all"] :is([data-k="oreb"], [data-k="ts"]) { display: none; }
+  #career-box.gl[data-group="all"] .gl-ts { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+  #career-box.gl[data-group="all"] [data-k="fg"] { padding-left: 7px; }
+  #career-box.gl[data-group="all"] .gl-pct { display: none; }
+  #career-box.gl[data-group="all"] th, #career-box.gl[data-group="all"] td { padding-inline: 2px; font-size: 12px; }
+  #career-box.gl[data-group="all"] th:first-child, #career-box.gl[data-group="all"] td:first-child { padding-left: 5px; }
+  #career-box.gl[data-group="all"] th .th-plain { font-size: 10px; letter-spacing: 0; }
+  #career-box.gl[data-group="all"] .glg { font-size: 11px; }
+  #career-box.gl[data-group="all"] tr.gl-avg td, #career-box.gl[data-group="all"] tr.career td { font-size: 11px; }
+  /* averages: the shooting percentage in place of average makes-attempts, and the games played under the label */
+  #career-box.gl[data-group="all"] tr:is(.gl-avg, .career) .gl-ma { display: none; }
+  #career-box.gl[data-group="all"] tr:is(.gl-avg, .career) .gl-pct { display: block; font-size: 11px; color: inherit; font-weight: inherit; }
+  #career-box.gl[data-group="all"] tr:is(.gl-avg, .career) .gl-pct .pcs { display: none; }
+  #career-box.gl[data-group="all"] tr:is(.gl-avg, .career) td:first-child small { display: block; }
+}
 .seg.ppmode button { font-size: 15px; font-weight: 700; }
 .ctable .glg { display: grid; gap: 2px; font-weight: 600; white-space: nowrap; }
 .ctable .glg .tm { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -2291,6 +2311,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
             <button type="button" data-ppmode="contract">Contract</button>
           </div>
           <div class="seg cgroup" role="group" aria-label="Stat group">
+            <button type="button" data-cgroup="all" hidden>All</button>
             <button type="button" data-cgroup="basic">Basics</button>
             <button type="button" data-cgroup="eff">Efficiency</button>
             <button type="button" data-cgroup="hustle">Hustle</button>
@@ -3977,11 +3998,11 @@ const GLSTATS = [
   { key: "ft", label: "FT", g: "eff", m: "ftm", a: "fta" }, { key: "ftp", label: "FT%", g: "eff", rate: ["ftm", "fta"] },
   { key: "ts", label: "TS%", g: "eff", pct: true },
 ];
-// Game log groups on phones: the box score (basics and hustle together) or shooting
+// Game log groups on phones: all of it (compacted), the box score (basics and hustle together) or shooting
 function renderGameLog(id) {
-  document.getElementById("c-note").textContent = "Every game this season by month, most recent first, with his average for each month and the season (shooting percentages from total makes and attempts).";
+  document.getElementById("c-note").innerHTML = `Every game this season by month, most recent first, with his average for each month and the season (shooting percentages from total makes and attempts).${state.glgroup === "all" ? '<span class="gl-allnote"> In All, the small number under points is TS%, and the average rows show FG%, 3P% and FT% in place of makes and attempts; Box score adds offensive rebounds.</span>' : ""}`;
   document.getElementById("c-head").innerHTML = `<th><span class="th-plain">Game</span></th>` +
-    GLSTATS.map(s => `<th data-g="${s.g}"${s.rate ? ' class="gl-rate"' : ""}><span class="th-plain">${s.label}${s.m ? '<small class="gl-pct">%</small>' : ""}</span></th>`).join("");
+    GLSTATS.map(s => `<th data-g="${s.g}" data-k="${s.key}"${s.rate ? ' class="gl-rate"' : ""}><span class="th-plain">${s.label}${s.m ? '<small class="gl-pct">%</small>' : s.key === "pts" ? '<small class="gl-ts">TS%</small>' : ""}</span></th>`).join("");
   const rowsEl = document.getElementById("c-rows");
   const span = GLSTATS.length + 1;
   if (!state.players) { loadPlayers(); rowsEl.innerHTML = `<tr><td colspan="${span}" class="ploading">Loading games…</td></tr>`; return; }
@@ -3994,10 +4015,11 @@ function renderGameLog(id) {
   const efg = t => { const v = tsOf(t); return v == null ? "—" : v.toFixed(1); };  // the % column: true shooting
   // percentages come from the made and attempted totals (a game, a month or the season)
   const rate = (s, t) => t[s.rate[1]] ? (t[s.rate[0]] / t[s.rate[1]] * 100).toFixed(1) : "—";
-  const under = (s, t) => { const r = t[s.a] ? (t[s.m] / t[s.a] * 100).toFixed(1) : "—"; return `<small class="gl-pct">${r}${r === "—" ? "" : "%"}</small>`; };
-  const cell = (s, t) => s.m ? `${t[s.m]}-${t[s.a]}${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : fmtN(t[s.key]);
-  const avgCell = (s, t, n) => s.m ? `${(t[s.m] / n).toFixed(1)}-${(t[s.a] / n).toFixed(1)}${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : (t[s.key] / n).toFixed(1);
-  const avgRow = (label, t, n, cls) => `<tr class="${cls}"><td>${label} <small>(${n} GP)</small></td>${GLSTATS.map(s => `<td data-g="${s.g}"${s.rate ? ' class="gl-rate"' : ""}>${avgCell(s, t, n)}</td>`).join("")}</tr>`;
+  const under = (s, t) => { const r = t[s.a] ? (t[s.m] / t[s.a] * 100).toFixed(1) : "—"; return `<small class="gl-pct">${r}${r === "—" ? "" : '<span class="pcs">%</span>'}</small>`; };
+  const ts = (s, t) => s.key === "pts" ? `<small class="gl-ts">${efg(t)}</small>` : "";  // All on phones: TS% under points
+  const cell = (s, t) => s.m ? `${t[s.m]}-${t[s.a]}${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : fmtN(t[s.key]) + ts(s, t);
+  const avgCell = (s, t, n) => s.key === "pts" ? (t.pts / n).toFixed(1) + ts(s, t) : s.m ? `<span class="gl-ma">${(t[s.m] / n).toFixed(1)}-${(t[s.a] / n).toFixed(1)}</span>${under(s, t)}` : s.rate ? rate(s, t) : s.pct ? efg(t) : (t[s.key] / n).toFixed(1);
+  const avgRow = (label, t, n, cls) => `<tr class="${cls}"><td>${label} <small>(${n} GP)</small></td>${GLSTATS.map(s => `<td data-g="${s.g}" data-k="${s.key}"${s.rate ? ' class="gl-rate"' : ""}>${avgCell(s, t, n)}</td>`).join("")}</tr>`;
   // Months, newest first; games newest first within each
   const months = [];
   for (const r of lines.slice().reverse()) {
@@ -4020,7 +4042,7 @@ function renderGameLog(id) {
       const res = me.pts != null && opp.pts != null ? `<span class="${me.pts > opp.pts ? "w" : "l"}">${me.pts > opp.pts ? "W" : "L"} ${me.pts}–${opp.pts}</span>` : "";
       const at = me.neutral ? "vs" : me.home ? "vs" : "@";
       html += `<tr><td><div class="glg"><span>${esc(date)} <span class="gl-opp">${at} ${esc(me.opp || "")}</span></span><span class="tm">${me.opp ? logo(me.opp) : ""}${res}</span></div></td>${
-        GLSTATS.map(s => `<td data-g="${s.g}"${s.key === "pts" ? ' class="pts"' : s.rate ? ' class="gl-rate"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
+        GLSTATS.map(s => `<td data-g="${s.g}" data-k="${s.key}"${s.key === "pts" ? ' class="pts"' : s.rate ? ' class="gl-rate"' : ""}>${cell(s, t)}</td>`).join("")}</tr>`;
     }
     html += avgRow(`${esc(name)} avg`, mt, m.rows.length, "gl-avg");
   }
@@ -4107,16 +4129,16 @@ function renderCareer(seasons) {
     else seasons = seasons.map((se, j) => j !== i ? se : { ...se, pct: {} });
   }
   const box = document.getElementById("career-box");
-  // The game log has two groups (box score, shooting); the career table three
+  // The game log has three groups (all, box score, shooting) kept apart from the career table's three
   const logMode = ppMode === "log";
   const pg = state.pgroup === "def" ? "hustle" : state.pgroup;  // career table: steals and blocks sit with Hustle
-  const grp = logMode && pg === "hustle" ? "basic" : pg;
+  const grp = logMode ? state.glgroup : pg;
   box.dataset.group = grp;
   box.classList.toggle("gl", logMode);
   document.querySelectorAll(".cgroup button").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.cgroup === grp));
-    b.textContent = { basic: logMode ? "Box score" : "Basics", eff: logMode ? "Shooting" : "Efficiency", hustle: "Hustle" }[b.dataset.cgroup];
-    b.hidden = logMode && b.dataset.cgroup === "hustle";
+    b.textContent = { all: "All", basic: logMode ? "Box score" : "Basics", eff: logMode ? "Shooting" : "Efficiency", hustle: "Hustle" }[b.dataset.cgroup];
+    b.hidden = logMode ? b.dataset.cgroup === "hustle" : b.dataset.cgroup === "all";
   });
   // Contract: NBA only (salaries come from the payroll data)
   const mode = ppMode === "contract" && BB !== "nba" ? "career" : ppMode;
@@ -4315,8 +4337,8 @@ document.getElementById("pp-back").addEventListener("click", () => {
 document.querySelector(".cgroup").addEventListener("click", e => {
   const b = e.target.closest("button[data-cgroup]");
   if (!b) return;
-  state.pgroup = b.dataset.cgroup;
-  save("st.pgroup", state.pgroup);
+  if (ppMode === "log") { state.glgroup = b.dataset.cgroup; save("st.glgroup", state.glgroup); }
+  else { state.pgroup = b.dataset.cgroup; save("st.pgroup", state.pgroup); }
   render();
 });
 document.querySelector(".shotspan").addEventListener("click", e => {
@@ -11412,6 +11434,7 @@ state.n = load("st.n", 10);
 state.tside = load("st.tside", "off") === "def" ? "def" : "off";
 state.tgroup = ["ratings", "shooting", "hustle", "defense"].includes(load("st.tgroup", "ratings")) ? load("st.tgroup", "ratings") : "ratings";
 state.pgroup = ["basic", "eff", "hustle", "def"].includes(load("st.pgroup", "basic")) ? load("st.pgroup", "basic") : "basic";
+state.glgroup = ["all", "basic", "eff"].includes(load("st.glgroup", "all")) ? load("st.glgroup", "all") : "all";  // game log on phones
 document.querySelector(".pgroup").addEventListener("click", e => {
   const b = e.target.closest("button[data-pgroup]");
   if (!b) return;
