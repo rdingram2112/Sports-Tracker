@@ -9319,7 +9319,7 @@ for (const id of ["view-mlbhitters", "view-mlbpitchers"]) {
 /* ---------- Team stats ---------- */
 const mlbt = Object.assign({ win: "season", group: "over", sort: "rec", dir: "best" }, load("st.mlbTeams", {}));
 const MLB_TEAM_STATS = {
-  over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rd", "RUN DIFF", "season", r => r.rs != null && r.ra != null ? r.rs - r.ra : null, v => signed(v, 0), 1],
+  over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rd", "RUN DIFF", "scored − allowed", r => r.rs != null && r.ra != null ? r.rs - r.ra : null, v => signed(v, 0), 1],
     ["ops", "OPS", "batting", r => r.bat?.obp != null && r.bat?.slg != null ? r.bat.obp + r.bat.slg : null, mf.d3, 1], ["era", "ERA", "pitching", r => r.pit?.era, mf.d2, -1]],
   bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1],
     ["ops", "OPS", "OBP + SLG", r => r.bat?.obp != null && r.bat?.slg != null ? r.bat.obp + r.bat.slg : null, mf.d3, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
@@ -9350,6 +9350,87 @@ function mlbTeamRows(win) {
   mlb.rows[key] = { src: T, list };
   return list;
 }
+const MLB_TEAM_WINDOWS = [["season", "Season"], ["l7", "Last week"], ["l14", "Last 2 weeks"], ["l30", "Last month"], ["custom", "Custom"]];
+// the dates a team-stats window covers, ending on the last day with games
+function mlbTeamDates(win) {
+  const S = mlb.season, last = S.last;
+  if (win === "custom") return [mlbt.from, mlbt.to];
+  if (win === "l7") return [mlbDayAdd(last, -6), last];
+  if (win === "l14") return S.windows?.l14 || [mlbDayAdd(last, -13), last];
+  if (win === "l30") return S.windows?.l30 || [mlbDayAdd(last, -29), last];
+  return [S.start, last];
+}
+/* Team numbers for any date range, from MLB's Stats API in the browser: team batting and pitching totals,
+   and every pitcher's game log in the range to split starters from relievers. {abbr: {w, l, rs, ra, bat, pit, sp, rp}} */
+function mlbTeamRange(from, to) {
+  const key = `${from}|${to}`, c = (mlb.teamRange ||= {})[key];
+  if (c) return c;
+  mlb.teamRange[key] = { loading: true };
+  const API = "https://statsapi.mlb.com/api/v1", year = from.slice(0, 4);
+  const range = `season=${year}&startDate=${from}&endDate=${to}&gameType=R`;
+  const get = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  Promise.all([
+    get(`${API}/teams/stats?stats=byDateRange&group=hitting&sportId=1&${range}`),
+    get(`${API}/teams/stats?stats=byDateRange&group=pitching&sportId=1&${range}`),
+    get(`${API}/stats?stats=byDateRange&group=pitching&sportId=1&${range}&playerPool=ALL&limit=4000`)
+      .then(j => {
+        const ids = [...new Set((j.stats?.[0]?.splits || []).map(x => x.player?.id).filter(Boolean))], chunks = [];
+        for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+        return Promise.all(chunks.map(ch => get(`${API}/people?personIds=${ch.join(",")}&hydrate=stats(group=pitching,type=gameLog,${range.replace(/&/g, ",")})&fields=people,id,stats,splits,team,id,stat,gamesStarted,outs,earnedRuns`)));
+      }),
+  ]).then(([hit, pit, logs]) => {
+    const out = {}, abbr = t => mlbAbbr(t);
+    const H = hit.stats?.[0]?.splits || [], P = pit.stats?.[0]?.splits || [];
+    // league numbers for the range: wOBA and runs per PA (wRC+ estimate), FIP constant
+    const wobaOf = st => { const bb = (st.baseOnBalls || 0) - (st.intentionalWalks || 0), hbp = st.hitByPitch || 0, d2 = st.doubles || 0, d3 = st.triples || 0, hr = st.homeRuns || 0;
+      const b1 = (st.hits || 0) - d2 - d3 - hr, den = (st.atBats || 0) + bb + hbp + (st.sacFlies || 0);
+      return den ? (0.69 * bb + 0.72 * hbp + 0.88 * b1 + 1.25 * d2 + 1.58 * d3 + 2.03 * hr) / den : null; };
+    const sum = (rows, k) => rows.reduce((a, x) => a + (x.stat?.[k] || 0), 0);
+    const lgSt = {}; for (const k of ["baseOnBalls", "intentionalWalks", "hitByPitch", "doubles", "triples", "homeRuns", "hits", "atBats", "sacFlies"]) lgSt[k] = sum(H, k);
+    const lgWoba = wobaOf(lgSt), lgPA = sum(H, "plateAppearances"), lgRPA = lgPA ? sum(H, "runs") / lgPA : null;
+    const lgOuts = sum(P, "outs");
+    const cFip = lgOuts ? sum(P, "earnedRuns") * 27 / lgOuts - (13 * sum(P, "homeRuns") + 3 * (sum(P, "baseOnBalls") + sum(P, "hitBatsmen")) - 2 * sum(P, "strikeOuts")) / (lgOuts / 3) : 3.1;
+    const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+    for (const x of H) {
+      const st = x.stat || {}, a = abbr(x.team), pa = st.plateAppearances || 0, woba = wobaOf(st);
+      (out[a] ||= {}).rs = st.runs || 0;
+      out[a].bat = { r: st.runs || 0, hr: st.homeRuns || 0, sb: st.stolenBases || 0, obp: parseFloat(st.obp) || null, slg: parseFloat(st.slg) || null,
+        kp: pct(st.strikeOuts || 0, pa), bbp: pct(st.baseOnBalls || 0, pa), woba,
+        wrcp: woba != null && lgWoba && lgRPA ? Math.round(((woba - lgWoba) / 1.23 + lgRPA) / lgRPA * 100) : null };
+    }
+    for (const x of P) {
+      const st = x.stat || {}, a = abbr(x.team), outs = st.outs || 0, bf = st.battersFaced || 0;
+      Object.assign(out[a] ||= {}, { w: st.wins || 0, l: st.losses || 0, ra: st.runs || 0 });
+      out[a].pit = { era: outs ? (st.earnedRuns || 0) * 27 / outs : null,
+        fip: outs ? (13 * (st.homeRuns || 0) + 3 * ((st.baseOnBalls || 0) + (st.hitBatsmen || 0)) - 2 * (st.strikeOuts || 0)) / (outs / 3) + cFip : null,
+        kbb: bf ? Math.round(((st.strikeOuts || 0) - (st.baseOnBalls || 0)) / bf * 1000) / 10 : null, siera: null };
+    }
+    const role = {};  // {abbr: {sp: [er, outs], rp: [er, outs]}}
+    for (const j of logs) for (const pp of j.people || []) for (const g of pp.stats?.[0]?.splits || []) {
+      const a = abbr(g.team), r = (role[a] ||= { sp: [0, 0], rp: [0, 0] })[g.stat?.gamesStarted ? "sp" : "rp"];
+      r[0] += g.stat?.earnedRuns || 0; r[1] += g.stat?.outs || 0;
+    }
+    for (const [a, r] of Object.entries(role)) if (out[a]) for (const k of ["sp", "rp"]) out[a][k] = { era: r[k][1] ? r[k][0] * 27 / r[k][1] : null };
+    mlb.teamRange[key] = { teams: out };
+  }).catch(() => { mlb.teamRange[key] = { err: true }; })
+    .finally(() => { if (state.view === "mlbteams") render(); });
+  return mlb.teamRange[key];
+}
+// Rows for a window other than the season: record and runs from the Stats API; for the last 2 weeks and the last month,
+// FanGraphs' own batting and pitching numbers (real wRC+ and SIERA) replace the estimates
+function mlbTeamRangeRows(win) {
+  const [from, to] = mlbTeamDates(win), R = mlbTeamRange(from, to);
+  if (!R.teams) return R;
+  const fg = win === "l14" || win === "l30" ? mlbTeamRows(win) : null;
+  const list = Object.entries(mlb.season.teams).map(([abbr, t]) => {
+    const r = R.teams[abbr] || {}, f = fg?.find(x => x.abbr === abbr);
+    const o = { ...t, abbr, w: r.w ?? 0, l: r.l ?? 0, rs: r.rs ?? null, ra: r.ra ?? null, bat: f?.bat || r.bat || null, pit: f?.pit || r.pit || null, sp: f?.sp || r.sp || null, rp: f?.rp || r.rp || null };
+    const gp = o.w + o.l;
+    o.wpct = gp ? o.w / gp : null;
+    return o;
+  });
+  return { list };
+}
 function renderMlbTeams() {
   const box = document.getElementById("mlbt-body");
   const S = mlbSeason(), T = mlbGet("teams", "data/mlb/teams.json");
@@ -9358,10 +9439,23 @@ function renderMlbTeams() {
   if (!S || !T) { box.innerHTML = `<div class="gd-msg">${mlb.err.season || mlb.err.teams ? "Couldn't load the MLB data." : "Loading teams…"}</div>`; return; }
   document.getElementById("updated").textContent = "Every team ranked across MLB (green top 8, red bottom 8); tap a team for its page.";
   if (!MLB_TEAM_STATS[mlbt.group]) mlbt.group = "over";
-  if (mlbt.group === "over" && mlbt.win !== "season") mlbt.win = "season";
+  if (!MLB_TEAM_WINDOWS.some(w => w[0] === mlbt.win)) mlbt.win = "season";
+  if (mlbt.win === "custom") {  // defaults to the last week with games; stays inside this season
+    const lo = S.start, hi = S.last, ok = d => /^\d{4}-\d\d-\d\d$/.test(d || "");
+    if (!ok(mlbt.to) || mlbt.to > hi || mlbt.to < lo) mlbt.to = hi;
+    if (!ok(mlbt.from) || mlbt.from < lo || mlbt.from > hi) mlbt.from = mlbDayAdd(mlbt.to, -6) < lo ? lo : mlbDayAdd(mlbt.to, -6);
+    if (mlbt.from > mlbt.to) [mlbt.from, mlbt.to] = [mlbt.to, mlbt.from];
+  }
+  const winBar = `${mlbSeg("mlbtwin", MLB_TEAM_WINDOWS, mlbt.win, "Games counted")}${mlbt.win === "custom" ? `<div class="mlb-range"><label>From <input type="date" id="mlbt-from" value="${esc(mlbt.from)}" min="${esc(S.start)}" max="${esc(S.last)}"></label><label>To <input type="date" id="mlbt-to" value="${esc(mlbt.to)}" min="${esc(S.start)}" max="${esc(S.last)}"></label></div>` : ""}`;
+  let list;
+  if (mlbt.win === "season") list = mlbTeamRows("season") || [];
+  else {
+    const rr = mlbTeamRangeRows(mlbt.win);
+    if (!rr.list) { box.innerHTML = `<div class="cfb-controls mlb-controls">${winBar}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div><div class="gd-msg">${rr.err ? "Couldn't load MLB's stats for those dates." : "Loading teams…"}</div>`; return; }
+    list = rr.list;
+  }
   const stats = MLB_TEAM_STATS[mlbt.group] || MLB_TEAM_STATS.over;
   if (!stats.some(x => x[0] === mlbt.sort)) { mlbt.sort = stats.find(x => x[5])?.[0] || stats[0][0]; mlbt.dir = "best"; }
-  const list = mlbTeamRows(mlbt.win) || [];
   // ranks
   for (const [k, , , f, , d] of stats) {
     const vals = list.map(r => f(r)).filter(v => v != null);
@@ -9374,14 +9468,16 @@ function renderMlbTeams() {
   const body = rows.map((r, i) => `<tr data-mlbteam="${esc(r.abbr)}"><td><div class="tteam"><span class="pos">${i + 1}</span>${mlbLogo(r.abbr, 26)}<div class="tn"><b><span class="full">${esc(r.short)}</span><span class="short">${esc(r.abbr)}</span></b><span>${r.w ?? 0}-${r.l ?? 0} · ${esc(r.lg + " " + r.div)}</span></div></div></td>${
     stats.map(([k, , , f, fm, dd]) => { const v = f(r), rk = r[k + "Rk"]; const cls = rk == null ? "" : rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : "";
       return `<td class="${mlbt.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v, r)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`).join("");
+  const fd = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const winText = mlbt.win === "season" ? "the season to date" : (([a, b]) => `${fd(a)} – ${fd(b)}`)(mlbTeamDates(mlbt.win));
   const notes = {
-    over: "Everything here is the full season to date. Run differential is runs scored minus runs allowed.",
-    bat: "Team batting from FanGraphs. OPS is on-base plus slugging; wRC+ is park- and league-adjusted (100 = average).",
+    over: "Run differential is runs scored minus runs allowed.",
+    bat: "OPS is on-base plus slugging; wRC+ is park- and league-adjusted (100 = average).",
     pit: "All pitchers, plus ERA split into starters and relievers. FIP and SIERA strip out defense and sequencing; K−BB% is strikeout rate minus walk rate.",
   };
-  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbt.group === "over" ? "" : mlbSeg("mlbtwin", MLB_WINDOWS, mlbt.win, "Games counted")}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${winBar}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
     <div class="table-box"><table class="ptable cfbt mlbt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="pp-note">${esc(notes[mlbt.group])} ${mlbt.group === "over" ? "" : `Stats cover ${esc(mlbWinText(mlbt.win))}.`}</p>`;
+    <p class="pp-note">${esc(notes[mlbt.group])} Stats cover ${esc(winText)}.${(mlbt.win === "l7" || mlbt.win === "custom") && mlbt.group !== "over" ? (mlbt.group === "bat" ? " For these dates wRC+ is an estimate from MLB's numbers (not park-adjusted)." : " SIERA isn't available for these dates.") : ""}</p>`;
   updateFit();
 }
 document.getElementById("view-mlbteams").addEventListener("click", e => {
@@ -9393,8 +9489,10 @@ document.getElementById("view-mlbteams").addEventListener("click", e => {
   if (tr) openMlbTeam(tr.dataset.mlbteam);
 });
 document.getElementById("view-mlbteams").addEventListener("change", e => {
-  if (e.target.id !== "mlbt-group") return;
-  mlbt.group = e.target.value; save("st.mlbTeams", mlbt); render();
+  if (e.target.id === "mlbt-group") mlbt.group = e.target.value;
+  else if ((e.target.id === "mlbt-from" || e.target.id === "mlbt-to") && e.target.value) mlbt[e.target.id === "mlbt-from" ? "from" : "to"] = e.target.value;
+  else return;
+  save("st.mlbTeams", mlbt); render();
 });
 
 /* ---------- Standings (ESPN) ---------- */
