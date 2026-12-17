@@ -9319,7 +9319,7 @@ for (const id of ["view-mlbhitters", "view-mlbpitchers"]) {
 /* ---------- Team stats ---------- */
 const mlbt = Object.assign({ win: "season", group: "over", sort: "rec", dir: "best" }, load("st.mlbTeams", {}));
 const MLB_TEAM_STATS = {
-  over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rdg", "RUN DIFF", "per game", r => r.rdg, v => signed(v, 2), 1],
+  over: [["rec", "W-L", "record", r => r.wpct, (v, r) => `${r.w}-${r.l}`, 1], ["rd", "RUN DIFF", "season", r => r.rs != null && r.ra != null ? r.rs - r.ra : null, v => signed(v, 0), 1],
     ["ops", "OPS", "batting", r => r.bat?.obp != null && r.bat?.slg != null ? r.bat.obp + r.bat.slg : null, mf.d3, 1], ["era", "ERA", "pitching", r => r.pit?.era, mf.d2, -1]],
   bat: [["r", "R", "runs", r => r.bat?.r, mf.i, 1], ["hr", "HR", "homers", r => r.bat?.hr, mf.i, 1],
     ["ops", "OPS", "OBP + SLG", r => r.bat?.obp != null && r.bat?.slg != null ? r.bat.obp + r.bat.slg : null, mf.d3, 1], ["wrcp", "wRC+", "100 = avg", r => r.bat?.wrcp, mf.i, 1],
@@ -9345,7 +9345,6 @@ function mlbTeamRows(win) {
     }
     const gp = (t.w || 0) + (t.l || 0);
     o.wpct = gp ? t.w / gp : null;
-    o.rdg = gp && t.rs != null ? (t.rs - t.ra) / gp : null;
     return o;
   });
   mlb.rows[key] = { src: T, list };
@@ -9376,7 +9375,7 @@ function renderMlbTeams() {
     stats.map(([k, , , f, fm, dd]) => { const v = f(r), rk = r[k + "Rk"]; const cls = rk == null ? "" : rk <= 8 ? "rk-good" : rk > 22 ? "rk-bad" : "";
       return `<td class="${mlbt.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v, r)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`).join("");
   const notes = {
-    over: "Everything here is the full season to date. Run differential is runs scored minus allowed, per game.",
+    over: "Everything here is the full season to date. Run differential is runs scored minus runs allowed.",
     bat: "Team batting from FanGraphs. OPS is on-base plus slugging; wRC+ is park- and league-adjusted (100 = average).",
     pit: "All pitchers, plus ERA split into starters and relievers. FIP and SIERA strip out defense and sequencing; K−BB% is strikeout rate minus walk rate.",
   };
