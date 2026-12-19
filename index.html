@@ -3551,6 +3551,14 @@ function parseBox(json) {
     for (const x of t.statistics || []) m[x.name || x.label] = x.displayValue;
     teamStats[String(t.team?.id || "")] = m;
   }
+  // ESPN's NBA feed files points off turnovers under the team that turned it over (what its opponent scored off its
+  // giveaways); college files it under the team that scored. Swap the NBA values so each side shows the points it scored.
+  const tsIds = Object.keys(teamStats);
+  if (json.header?.league?.slug === "nba" && tsIds.length === 2) {
+    const [x, y] = tsIds.map(id => teamStats[id]);
+    [x.turnoverPoints, y.turnoverPoints] = [y.turnoverPoints, x.turnoverPoints];
+    for (const m of [x, y]) if (m.turnoverPoints === undefined) delete m.turnoverPoints;
+  }
   // Play-by-play and the win probability after each play
   const plays = (json.plays || []).map(p => ({
     id: String(p.id), per: p.period?.number || 1, perName: p.period?.displayValue || "", clock: p.clock?.displayValue || "",
