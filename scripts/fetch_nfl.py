@@ -51,7 +51,7 @@ DIV_OF = {abbr: div for div, (_, teams) in DIVISIONS.items() for abbr in teams}
 NFLVERSE_ABBR = {"LA": "LAR", "WAS": "WSH"}
 
 QB_COLS = ["gameId", "week", "player", "team", "opp", "confGame", "comp", "att", "yds", "td", "int", "db", "epa",
-           "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd"]
+           "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd", "airN", "air"]
 RB_COLS = ["gameId", "week", "player", "team", "opp", "confGame", "car", "ryds", "rtd", "rec", "recYds", "recTd",
            "n", "epa", "succ", "expl12", "expl20", "stuff", "hl", "hlOpp", "rz", "gl", "syAtt", "syConv",
            "tgt", "tgtN", "tgtEpa", "teamRush"]
@@ -269,6 +269,9 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
                     r["yds"] += num(p.get("passing_yards"))
                     r["td"] += flag(p.get("pass_touchdown"))
                     r["int"] += flag(p.get("interception"))
+                    if p.get("air_yards") not in ("", "NA", None):  # aDOT: every attempt, like the official depth stats
+                        r["airN"] += 1
+                        r["air"] += num(p.get("air_yards"))
                 if not garbage:
                     r["db"] += 1
                     r["epa"] += e
@@ -390,7 +393,7 @@ def player_games(plays_by_game, ids, meta, teams_by_abbr):
 
 def past_epa(ids, cache_path, current_year):
     """{season: {player id: [EPA per dropback, EPA per designed run, EPA per target, CPOE, CPOE attempts,
-    target share %, air-yards share %, WOPR, RACR]}} for past seasons.
+    target share %, air-yards share %, WOPR, RACR, aDOT (quarterbacks, every attempt with air yards)]}} for past seasons.
 
     Target and air-yards shares are of his team's in the games he was targeted in (so trades work), like this season's.
 
@@ -399,15 +402,15 @@ def past_epa(ids, cache_path, current_year):
     Each season's play-by-play (about 15 MB) is downloaded once; garbage time is excluded like this season's."""
     cache = load(cache_path, {})
     for season in range(FIRST_PAST_SEASON, int(current_year)):
-        # seasons saved before CPOE was added are worked out again
-        if str(season) in cache and all(len(v) >= 9 for v in cache[str(season)].values()):
+        # seasons saved before CPOE (and then QB aDOT) was added are worked out again
+        if str(season) in cache and all(len(v) >= 10 for v in cache[str(season)].values()):
             continue
         try:
             rows = read_csv(f"{NFLVERSE}/pbp/play_by_play_{season}.csv.gz")
         except Exception as exc:
             print(f"  past play-by-play {season}: {exc}", file=sys.stderr)
             continue
-        acc, cp = {}, {}
+        acc, cp, depth = {}, {}, {}  # depth: passer -> [attempts with air yards, air yards]
         team_tg, team_ay, rec = {}, {}, {}   # (game, team) totals; (player) -> {game: [tgt, air, yds]} and team
         for p in scrimmage_plays(rows):
             if p.get("season_type") != "REG":
@@ -419,6 +422,9 @@ def past_epa(ids, cache_path, current_year):
                 team_tg[k] = team_tg.get(k, 0) + 1
                 if air not in ("", "NA"):
                     team_ay[k] = team_ay.get(k, 0) + num(air)
+                    qb = depth.setdefault(ids.get(p["passer_player_id"])["id"], [0, 0.0])
+                    qb[0] += 1
+                    qb[1] += num(air)
                 tid = p.get("receiver_player_id")
                 if tid not in ("", "NA", None):
                     r = rec.setdefault(ids.get(tid)["id"], {}).setdefault(k, [0, 0, 0.0, 0.0])  # tgt, airN, air, yds
@@ -461,13 +467,15 @@ def past_epa(ids, cache_path, current_year):
             racr = yds / (air / air_n * tgt) if air > 0 else None
             return [round(ts * 100, 1), round(ays * 100, 1), round(1.5 * ts + 0.7 * ays, 3), round(racr, 3) if racr is not None else None]
 
-        for pid in rec:  # receivers with no dropbacks, runs or garbage-free targets still get shares
+        for pid in [*rec, *depth]:  # receivers and passers with no garbage-free plays still get shares and aDOT
             acc.setdefault(pid, [0.0, 0, 0.0, 0, 0.0, 0])
         cache[str(season)] = {pid: [round(a[0] / a[1], 3) if a[1] >= 20 else None,
                                     round(a[2] / a[3], 3) if a[3] >= 20 else None,
                                     round(a[4] / a[5], 3) if a[5] >= 10 else None,
                                     round((cp[pid][1] - cp[pid][2]) / cp[pid][0] * 100, 2) if cp.get(pid, [0])[0] >= 20 else None,
-                                    cp.get(pid, [0])[0]] + share(pid) for pid, a in acc.items()}
+                                    cp.get(pid, [0])[0]] + share(pid)
+                                   + [round(depth[pid][1] / depth[pid][0], 2) if depth.get(pid, [0])[0] >= 20 else None]
+                                   for pid, a in acc.items()}
         print(f"Past EPA {season}: {len(cache[str(season)])} players")
         cache_path.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
     return cache
@@ -629,6 +637,8 @@ def build_careers(kind, past, extra_bio, year, season_charting=None):
             row = dict(s, epa=None if cfg["epa"] is None else v[cfg["epa"]])
             if kind == "qb" and len(v) >= 5:
                 row.update(cpoe=v[3], cpAtt=v[4])  # completion % over expected, and the throws it covers
+            if kind == "qb" and len(v) >= 10:
+                row.update(adot=v[9])  # average depth of his throws (attempts with air yards)
             if kind == "wr" and len(v) >= 9:
                 row.update(tgtShare=v[5], airShare=v[6], wopr=v[7], racr=v[8])
             if kind == "dl" and season_charting:

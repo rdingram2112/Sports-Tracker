@@ -5,6 +5,9 @@ Writes data/cfb/qbs.json: one row per quarterback per game with
   - EPA per dropback from play-by-play (passes and sacks, garbage time excluded); scrambles can't be
     separated from designed runs, so they aren't counted
   - CPOE inputs: completions on charted attempts and the expected completions for those throws
+  - aDOT inputs: attempts with air yards and their total (every attempt, garbage time included, like the
+    box score). College play-by-play has no air-yards field, so the depth is read from where the text says
+    the pass was caught or thrown ("caught at WSU45"), the same way as the receiver stats (cfb_wr.air_yards)
 
 CPOE (completion percentage over expected) uses a completion-probability model built from every pass
 this season: league completion rates by pass depth (short/deep), direction (left/middle/right), down,
@@ -12,7 +15,9 @@ yards to go and field position, as recorded in the play-by-play. Sparse combinat
 ones (depth and direction, then depth alone). College play-by-play has no air yards, so this is simpler
 than the NFL version, but it does account for how often a quarterback throws deep.
 
-Weeks are downloaded once and cached in data/cfb/qbgames.json.
+Weeks are downloaded once and cached in data/cfb/qbgames.json. The play text only gives catch spots from
+2026 on, so there's no aDOT for earlier seasons; build_careers keeps each season's (by player) in the career
+cache so it stays on the career table after the season's game cache is replaced.
 """
 import json
 import re
@@ -26,7 +31,7 @@ COMPLETE_TYPES = {"Pass Reception", "Passing Touchdown", "Pass Completion"}
 SMOOTH = 20  # attempts of weight given to the broader rate when a combination is sparse
 
 QB_COLS = ["gameId", "week", "player", "team", "opp", "confGame", "comp", "att", "yds", "td", "int",
-           "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd"]
+           "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd", "airN", "air"]
 
 
 def plain(s):
@@ -74,13 +79,15 @@ def bucket(play):
 
 
 def week_qb_plays(plays, is_garbage_time, match_team, games_by_id, teams):
-    """{"gameId|teamId": {passer name: {"db", "epa", "buckets": {bucket: [att, comp]}}}} for one week."""
+    """{"gameId|teamId": {passer name: {"db", "epa", "buckets": {bucket: [att, comp]}, "airN", "air"}}} for one week."""
+    from cfb_wr import air_yards, spot_owners  # imported here: cfb_wr imports cfb_rb, which imports this module
+    owners = spot_owners(plays)
     out = {}
     for p in plays:
         ptype = p.get("playType")
         if ptype not in PASS_TYPES and ptype != "Sack":
             continue
-        if p.get("down") not in (1, 2, 3, 4) or is_garbage_time(p):
+        if p.get("down") not in (1, 2, 3, 4):
             continue
         name = passer_of(p.get("playText"))
         if not name:
@@ -88,7 +95,14 @@ def week_qb_plays(plays, is_garbage_time, match_team, games_by_id, teams):
         tid = match_team(p.get("gameId"), p.get("offense"), p.get("defense"), games_by_id, teams)
         if not tid:
             continue
-        rec = out.setdefault(f"{p['gameId']}|{tid}", {}).setdefault(name, {"db": 0, "epa": 0.0, "buckets": {}})
+        rec = out.setdefault(f"{p['gameId']}|{tid}", {}).setdefault(name, {"db": 0, "epa": 0.0, "buckets": {}, "airN": 0, "air": 0})
+        if ptype in PASS_TYPES:
+            air = air_yards(p, owners)
+            if air is not None:
+                rec["airN"] += 1
+                rec["air"] += air
+        if is_garbage_time(p):
+            continue
         if p.get("ppa") is not None:
             rec["db"] += 1
             rec["epa"] += p["ppa"]
@@ -169,13 +183,15 @@ def build(year, weeks, games_by_id, teams, results_meta, key, cache_path, out_pa
     cache = load(cache_path, {"box": {}, "plays": {}})
     cache.setdefault("rush", {})
     cache.setdefault("rushGames", [])  # games whose rushing box score has been downloaded
+    cache.setdefault("airGames", [])  # games whose plays were read for air yards (added after the first plays cache)
     if key:
         for w in weeks:
             done = [g["id"] for g in w["games"] if g["state"] == "post" and g["id"] in games_by_id]
             if not done:
                 continue
             need_box = any(not any(k.startswith(gid + "|") for k in cache["box"]) for gid in done)
-            need_plays = any(not any(k.startswith(gid + "|") for k in cache["plays"]) for gid in done)
+            air_done = set(cache["airGames"])
+            need_plays = any(gid not in air_done for gid in done)
             rush_done = set(cache["rushGames"])
             need_rush = any(gid not in rush_done for gid in done)
             if not need_box and not need_plays and not need_rush:
@@ -193,6 +209,7 @@ def build(year, weeks, games_by_id, teams, results_meta, key, cache_path, out_pa
                 if need_plays:
                     cache["plays"].update(week_qb_plays(cfbd_get(f"/plays?year={year}&week={wk}&seasonType={stype}", key),
                                                         is_garbage_time, match_team, games_by_id, teams))
+                    cache["airGames"] = sorted(set(cache["airGames"]) | set(done))
                 print(f"QB stats {stype} week {wk} downloaded")
             except Exception as exc:
                 print(f"  QB stats {stype} week {wk}: {exc}", file=sys.stderr)
@@ -244,7 +261,8 @@ def build(year, weeks, games_by_id, teams, results_meta, key, cache_path, out_pa
                 parts = [rec for pname, rec in recs.items() if (name_key(pname) or ("", ""))[1] == nk[1]]
         mine = None
         if parts:
-            mine = {"db": sum(r["db"] for r in parts), "epa": sum(r["epa"] for r in parts), "buckets": {}}
+            mine = {"db": sum(r["db"] for r in parts), "epa": sum(r["epa"] for r in parts), "buckets": {},
+                    "airN": sum(r.get("airN", 0) for r in parts), "air": sum(r.get("air", 0) for r in parts)}
             for r in parts:
                 for b, (a, c) in r["buckets"].items():
                     x = mine["buckets"].setdefault(b, [0, 0])
@@ -256,14 +274,17 @@ def build(year, weeks, games_by_id, teams, results_meta, key, cache_path, out_pa
         cp_comp = sum(c for _, c in mine["buckets"].values()) if mine else 0
         cp_exp = sum(a * rate(b) for b, (a, _) in mine["buckets"].items()) if mine else 0.0
         rows.append([gid, week, aid, box["team"], opp, conf, box["comp"], box["att"], box["yds"], box["td"], box["int"],
-                     db, round(epa, 3), cp_att, cp_comp, round(cp_exp, 2)] + (cache["rush"].get(k) or [0, 0, 0]))
+                     db, round(epa, 3), cp_att, cp_comp, round(cp_exp, 2)] + (cache["rush"].get(k) or [0, 0, 0])
+                    + ([mine["airN"], mine["air"]] if mine else [0, 0]))
         players[aid] = {"name": box["name"], "team": box["team"]}
     rows.sort(key=lambda r: (r[1], r[0], r[2]))
     matched = sum(1 for r in rows if r[11])
+    with_air = sum(r[QB_COLS.index("airN")] for r in rows)
     out_path.write_text(json.dumps({"cols": QB_COLS, "players": dict(sorted(players.items())), "rows": rows,
                                     "leagueCompletion": round(overall, 4)}, separators=(",", ":")))
     print(f"Saved {len(rows)} quarterback-games for {len(players)} passers "
-          f"({matched} with play-by-play; league completion rate {overall:.1%})")
+          f"({matched} with play-by-play; league completion rate {overall:.1%}; "
+          f"{with_air / max(1, sum(r[7] for r in rows)):.1%} of attempts with air yards)")
 
 
 ESPN_ATHLETE = "https://site.api.espn.com/apis/common/v3/sports/football/college-football/athletes"
@@ -271,6 +292,7 @@ CAREER_REFRESH_DAYS = 7
 CAREER_MAX_PER_RUN = 400
 MIN_ATTEMPTS_FOR_PAGE = 30  # quarterbacks with at least this many attempts this season get a page
 FIRST_EPA_SEASON = 2014
+MIN_DEPTH_ATTEMPTS = 20  # attempts with air yards for a season aDOT on the career table
 
 
 GAMES_PLAYED_PER_RUN = 1500
@@ -330,6 +352,15 @@ def build_careers(year, key, qbs_path, cache_path, out_path, get_json, cfbd_get,
     wanted = [pid for pid, a in att.items() if a >= MIN_ATTEMPTS_FOR_PAGE]
 
     cache = load(cache_path, {"players": {}, "epaSeasons": {}})
+    # This season's aDOT inputs by player, kept so past seasons keep theirs: {season: {pid: [attempts with air yards, air yards]}}
+    depth = cache.setdefault("depthSeasons", {})
+    if "airN" in c:
+        cur = {}
+        for r in q["rows"]:
+            d = cur.setdefault(r[c["player"]], [0, 0])
+            d[0] += r[c["airN"]]
+            d[1] += r[c["air"]]
+        depth[str(year)] = {pid: v for pid, v in cur.items() if v[0]}
     today = date.today()
     due = [pid for pid in wanted
            if pid not in cache["players"]
@@ -397,6 +428,9 @@ def build_careers(year, key, qbs_path, cache_path, out_path, get_json, cfbd_get,
         for s in p["seasons"]:
             row = dict(s)
             row["epa"] = cache["epaSeasons"].get(s["season"], {}).get(pid)
+            dv = depth.get(s["season"], {}).get(pid)
+            if s["season"] != str(year) and dv and dv[0] >= MIN_DEPTH_ATTEMPTS:
+                row["adot"], row["airN"] = round(dv[1] / dv[0], 2), dv[0]
             row["gp"] = with_gp(p, s)
             seasons.append(row)
         out[pid] = {k: p[k] for k in ("name", "height", "weight", "birthPlace", "jersey", "position")}

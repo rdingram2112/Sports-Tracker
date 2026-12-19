@@ -364,10 +364,10 @@ tbody tr:hover td { background: var(--head-bg); }
 .days { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .days .cfb-filter select { max-width: 70vw; }
 .card-tv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; padding: 2px 0; }
-#cq-career .cp-under { display: none; }
+#cq-career .cp-under, .qblog .ad-under { display: none; }
 @media (max-width: 400px) {
-  #cq-career .cp-col { display: none; }
-  #cq-career .cp-under { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+  #cq-career .cp-col, .qblog .ad-col { display: none; }
+  #cq-career .cp-under, .qblog .ad-under { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
 }
 .seg.wr-cview { margin-bottom: 8px; }
 .sched-game { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: inherit; }
@@ -2126,7 +2126,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
       <div class="pp-section">
         <h2>Career</h2>
         <div class="qblog-wrap" id="cq-career"></div>
-        <p class="pp-note" id="cq-career-note">Season lines from ESPN, at every school he played for. EPA/DB for past seasons is CollegeFootballData's EPA per pass play (garbage time excluded); this season's is ours, with sacks included. CPOE is available for this season only.</p>
+        <p class="pp-note" id="cq-career-note">Season lines from ESPN, at every school he played for. EPA/DB for past seasons is CollegeFootballData's EPA per pass play (garbage time excluded); this season's is ours, with sacks included. CPOE is available for this season only. aDOT (air yards per pass attempt) starts with 2026, the first season whose play-by-play says where each pass was caught or thrown; each season's is kept from then on.</p>
       </div>
     </div>
   </section>
@@ -4381,7 +4381,7 @@ function switchLeague(lg) {
   document.getElementById("cfbp-team").dataset.sig = "";
   ctShowAll.clear();
 }
-const NFL_CAREER_NOTE = "Season lines from ESPN, for every team he played for. EPA for past seasons is computed from nflverse play-by-play the same way as this season's (garbage time, when the offense's win probability is under 5% or over 95%, excluded). CPOE (completion % over expected, from nflverse's expected-completion model, garbage time excluded) is worked out the same way for every season; the career figure weights each season by its throws.";
+const NFL_CAREER_NOTE = "Season lines from ESPN, for every team he played for. EPA for past seasons is computed from nflverse play-by-play the same way as this season's (garbage time, when the offense's win probability is under 5% or over 95%, excluded). CPOE (completion % over expected, from nflverse's expected-completion model, garbage time excluded) is worked out the same way for every season; the career figure weights each season by its throws. aDOT (average depth of target: air yards per pass attempt, every attempt counted) is from nflverse's air yards for every season since 2016, the career figure weighted by attempts.";
 const newCfb = () => ({
   data: null, loading: false, error: false,
   week: null,                                   // index into data.weeks; null = current week
@@ -4824,6 +4824,7 @@ const QB_STATS = [
   { key: "int", label: "INT", hint: "thrown", higher: false, fmt: v => String(v) },
   { key: "epa", label: "EPA/DB", short: "EPA", hint: "per dropback", higher: true, fmt: v => { const r = Math.round(v * 100) / 100; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2); } },
   { key: "cpoe", label: "CPOE", hint: "vs expected", higher: true, fmt: v => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1) + '<span class="pc">%</span>'; } },
+  { key: "adot", label: "aDOT", hint: "air yds / att", higher: true, fmt: v => v.toFixed(1) },
 ];
 
 function loadCfbQbs() {
@@ -4870,7 +4871,7 @@ function renderCfbPlayers() {
   if (!cfb.data) loadCfb();
   if (!cfbq.data) loadCfbQbs();
   if (!cfb.data || !cfbq.data) {
-    rowsEl.innerHTML = `<tr><td colspan="7" class="ploading">${cfb.error || cfbq.error ? "Couldn't load the quarterback data." : "Loading quarterbacks…"}</td></tr>`;
+    rowsEl.innerHTML = `<tr><td colspan="9" class="ploading">${cfb.error || cfbq.error ? "Couldn't load the quarterback data." : "Loading quarterbacks…"}</td></tr>`;
     return;
   }
   const d = cfb.data, q = cfbq.data;
@@ -4879,7 +4880,7 @@ function renderCfbPlayers() {
   syncCfbStatBar();
 
   const scope = [cfb.span ? `each team's last ${cfb.span} games` : "all games", cfb.confOnly ? `${LG().conf} games only` : ""].filter(Boolean).join(", ");
-  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA per dropback includes sacks; scrambles aren't counted. CPOE compares completions with what an average passer completes on the same throws. These aren't opponent-adjusted.`;
+  document.getElementById("cfb-statnote").textContent = `Stats use ${scope}. EPA per dropback includes sacks; scrambles aren't counted. CPOE compares completions with what an average passer completes on the same throws. aDOT (average depth of target) is how far past the line of scrimmage his passes travel on average, every attempt counted${FB === "nfl" ? "" : ", read from where the play-by-play says each pass was caught or thrown"}; it's style more than quality. These aren't opponent-adjusted.`;
 
   const qbs = qbPool();
   const n = qbs.filter(x => x.q).length;
@@ -4904,7 +4905,7 @@ function renderCfbPlayers() {
     const row = `<tr data-kind="qb" class="qrow prow${open ? " open" : ""}${x.q ? "" : " unq"}" data-pid="${esc(x.id)}"><td><button type="button" class="pbtn" aria-expanded="${open}" aria-label="${esc(p.name)}: open player page"><div class="tteam"><span class="pos">${i + 1}</span>${shot}<div class="tn"><b>${esc(p.name)}</b><span>${cfbLogo({ ...t, id: x.team }).replace(/width="34" height="34"/g, 'width="14" height="14"')}${esc(t.abbr || "")} · ${(x.comp / x.att * 100).toFixed(1)}%</span></div></div></button></td>
       <td class="dim">${x.gp}</td>${cells}</tr>`;
     return row;
-  }).join("") || `<tr><td colspan="7" class="ploading">No qualified quarterbacks.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="ploading">No qualified quarterbacks.</td></tr>`;
 
 }
 
@@ -4946,8 +4947,8 @@ function renderCfbQb() {
   if (state.cqKind === "rb") return renderCfbRb();
   if (state.cqKind === "wr") return renderCfbWr();
   if (state.cqKind === "dl") return renderCfbDl();
-  document.getElementById("cq-log-note").textContent = FB === "nfl" ? "EPA per dropback includes sacks and scrambles; garbage time (win probability under 5% or over 95%) excluded." : "EPA per dropback includes sacks; garbage time excluded. Rushing follows college scoring, so sacks count as rushes for lost yards.";
-  document.getElementById("cq-career-note").textContent = FB === "nfl" ? NFL_CAREER_NOTE : "Season lines from ESPN, at every school he played for. EPA/DB for past seasons is CollegeFootballData's EPA per pass play (garbage time excluded); this season's is ours, with sacks included. CPOE is available for this season only.";
+  document.getElementById("cq-log-note").textContent = FB === "nfl" ? "EPA per dropback includes sacks and scrambles; garbage time (win probability under 5% or over 95%) excluded. aDOT is air yards per pass attempt (how far past the line of scrimmage the throw went), every attempt counted." : "EPA per dropback includes sacks; garbage time excluded. aDOT is air yards per pass attempt, from where the play-by-play says each pass was caught or thrown, every attempt counted. Rushing follows college scoring, so sacks count as rushes for lost yards.";
+  document.getElementById("cq-career-note").textContent = FB === "nfl" ? NFL_CAREER_NOTE : "Season lines from ESPN, at every school he played for. EPA/DB for past seasons is CollegeFootballData's EPA per pass play (garbage time excluded); this season's is ours, with sacks included. CPOE is available for this season only. aDOT (air yards per pass attempt) starts with 2026, the first season whose play-by-play says where each pass was caught or thrown; each season's is kept from then on.";
   const id = state.cfbqbId;
   const head = document.getElementById("cq-head");
   if (!cfb.data) loadCfb();
@@ -4981,6 +4982,8 @@ function renderCfbQb() {
   const team = d.teams[teamId] || {};
   const seasonEpa = sum("db") ? sum("epa") / sum("db") : null;
   const seasonCpoe = sum("cpAtt") ? (sum("cpComp") - sum("cpExp")) / sum("cpAtt") * 100 : null;
+  const adotOf = (air, n) => n ? air / n : null;
+  const seasonAdot = adotOf(sum("air"), sum("airN"));
 
   // Header
   const photo = `https://a.espncdn.com/i/headshots/${LG().espn}/players/full/${encodeURIComponent(id)}.png`;
@@ -4993,7 +4996,7 @@ function renderCfbQb() {
         ${fact("Height / weight", esc([bio.height, bio.weight].filter(Boolean).join(", ")))}
         ${fact("Hometown", esc(bio.birthPlace || ""))}${fact("College", esc(bio.college || ""))}${fact("Draft", esc(bio.draft || ""))}
         ${games.length ? fact("This season", `${(sum("yds") / games.length).toFixed(1)} YDS/G · ${sum("td")} TD · ${sum("int")} INT`) : ""}
-        ${seasonEpa != null ? fact("EPA/DB · CPOE", `${signed(seasonEpa, 2)} · ${seasonCpoe == null ? "—" : signed(seasonCpoe, 1) + "%"}`) : ""}
+        ${seasonEpa != null ? fact(`EPA/DB · CPOE${seasonAdot != null ? " · aDOT" : ""}`, `${signed(seasonEpa, 2)} · ${seasonCpoe == null ? "—" : signed(seasonCpoe, 1) + "%"}${seasonAdot != null ? ` · ${seasonAdot.toFixed(1)}` : ""}`) : ""}
       </dl>
     </div>`;
   head.querySelector(".pp-photo img").addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
@@ -5002,7 +5005,7 @@ function renderCfbQb() {
   const rushCell = (c, y, td) => c ? `<span class="rec">${c}/${String(y).replace("-", "−")}${td ? `<small>${td} TD</small>` : ""}</span>` : "—";
   document.getElementById("cq-log-title").textContent = `${d.season} box scores`;
   document.getElementById("cq-log").innerHTML = games.length ? `<table class="box qblog">
-    <thead><tr><th>Game</th><th>Result</th><th>CMP/<wbr>ATT</th><th>YDS</th><th>TD-<wbr>INT</th><th>EPA/<wbr>DB</th><th>CPOE</th><th>RUSH</th></tr></thead>
+    <thead><tr><th>Game</th><th>Result</th><th>CMP/<wbr>ATT</th><th>YDS</th><th>TD-<wbr>INT</th><th>EPA/<wbr>DB</th><th>CPOE<small class="ad-under">aDOT</small></th><th class="ad-col">aDOT</th><th>RUSH</th></tr></thead>
     <tbody>${[...games].reverse().map(g => {
       const won = g.m.pf > g.m.pa;
       const epa = g.db ? g.epa / g.db : null, cpoe = g.cpAtt ? (g.cpComp - g.cpExp) / g.cpAtt * 100 : null;
@@ -5010,12 +5013,14 @@ function renderCfbQb() {
         <td><div class="qgame"><span class="wk">${g.day ? shortDay(g.day) : "Week " + (g.week + 1)}</span><span>${g.home ? "vs" : "@"} ${esc(g.opp)}</span></div></td>
         <td><span class="result ${won ? "w" : "l"}">${won ? "W" : "L"}<span class="sc"> ${g.m.pf ?? ""}–${g.m.pa ?? ""}</span></span></td>
         <td>${g.comp}/${g.att}</td><td class="pts">${g.yds}</td><td>${g.td}-${g.int}</td>
-        <td>${epa == null ? "—" : signed(epa, 2)}</td><td>${cpoe == null ? "—" : signed(cpoe, 1) + "%"}</td>
+        <td>${epa == null ? "—" : signed(epa, 2)}</td><td>${cpoe == null ? "—" : signed(cpoe, 1) + "%"}<small class="ad-under">${g.airN ? adotOf(g.air, g.airN).toFixed(1) : "—"}</small></td>
+        <td class="ad-col">${g.airN ? adotOf(g.air, g.airN).toFixed(1) : "—"}</td>
         <td>${rushCell(g.car, g.ryds, g.rtd)}</td></tr>`;
     }).join("")}
     <tr class="totals"><td>Season</td><td>${games.filter(g => g.m.pf > g.m.pa).length}-${games.filter(g => g.m.pf < g.m.pa).length}</td>
       <td>${sum("comp")}/${sum("att")}</td><td>${sum("yds")}</td><td>${sum("td")}-${sum("int")}</td>
-      <td>${seasonEpa == null ? "—" : signed(seasonEpa, 2)}</td><td>${seasonCpoe == null ? "—" : signed(seasonCpoe, 1) + "%"}</td>
+      <td>${seasonEpa == null ? "—" : signed(seasonEpa, 2)}</td><td>${seasonCpoe == null ? "—" : signed(seasonCpoe, 1) + "%"}<small class="ad-under">${seasonAdot == null ? "—" : seasonAdot.toFixed(1)}</small></td>
+      <td class="ad-col">${seasonAdot == null ? "—" : seasonAdot.toFixed(1)}</td>
       <td>${rushCell(sum("car"), sum("ryds"), sum("rtd"))}</td></tr>
     </tbody></table>` : `<div class="gd-msg">No games this season.</div>`;
 
@@ -5032,8 +5037,16 @@ function renderCfbQb() {
     // CPOE: this season's from the box scores above; past NFL seasons from nflverse play-by-play
     const cpoe = s.season === thisYear ? seasonCpoe : s.cpoe ?? null;
     const cpAtt = s.season === thisYear ? sum("cpAtt") : s.cpAtt || 0;
-    return { ...s, tname, epa, cpoe, cpAtt };
+    // aDOT: this season's from the box scores above (his games for that team); past seasons from the career file
+    const mine = games.filter(g => !s.teamId || g.team === s.teamId);
+    const sumMine = k => mine.reduce((a, g) => a + (g[k] || 0), 0);
+    const adot = s.season === thisYear ? adotOf(sumMine("air"), sumMine("airN")) : s.adot ?? null;
+    const airN = s.season === thisYear ? sumMine("airN") : s.airN || s.att || 0;
+    return { ...s, tname, epa, cpoe, cpAtt, adot, airN };
   });
+  const adW = rows.filter(s => s.adot != null && s.airN);
+  const careerAdot = adW.length ? adW.reduce((a, s) => a + s.adot * s.airN, 0) / adW.reduce((a, s) => a + s.airN, 0) : null;
+  const adCell = v => `<td class="ad-col">${v == null ? "—" : v.toFixed(1)}</td>`;
   const showCpoe = FB === "nfl";
   const cpW = rows.filter(s => s.cpoe != null && s.cpAtt);
   const careerCpoe = cpW.length ? cpW.reduce((a, s) => a + s.cpoe * s.cpAtt, 0) / cpW.reduce((a, s) => a + s.cpAtt, 0) : null;
@@ -5043,14 +5056,14 @@ function renderCfbQb() {
   const pct = (c, a) => a ? (c / a * 100).toFixed(1) + "%" : "—";
   const hasRtg = rows.some(s => s.rtg);
   document.getElementById("cq-career").innerHTML = rows.length ? `<table class="box qblog">
-    <thead><tr><th>Season</th><th class="gpc">GP</th><th>CMP/<wbr>ATT</th><th class="pc2">CMP%</th><th>YDS</th><th>TD-<wbr>INT</th>${hasRtg ? `<th class="rtg">RTG</th>` : ""}<th>EPA/<wbr>DB${showCpoe ? '<small class="cp-under">CPOE</small>' : ""}</th>${showCpoe ? '<th class="cp-col">CPOE</th>' : ""}<th>RUSH</th></tr></thead>
+    <thead><tr><th>Season</th><th class="gpc">GP</th><th>CMP/<wbr>ATT</th><th class="pc2">CMP%</th><th>YDS</th><th>TD-<wbr>INT</th>${hasRtg ? `<th class="rtg">RTG</th>` : ""}<th>EPA/<wbr>DB${showCpoe ? '<small class="cp-under">CPOE</small>' : ""}<small class="ad-under">aDOT</small></th>${showCpoe ? '<th class="cp-col">CPOE</th>' : ""}<th class="ad-col">aDOT</th><th>RUSH</th></tr></thead>
     <tbody>${rows.map(s => `<tr>
       <td><div class="qgame"><span class="wk">${esc(s.season)}${gpOf(s) ? `<span class="gp-in"> · ${gpOf(s)} GP</span>` : ""}</span><span class="cq-team">${s.teamId ? cfbLogo({ id: s.teamId }).replace(/width="34" height="34"/g, 'width="16" height="16"') : ""}${esc(s.tname)}</span></div></td><td class="gpc">${gpOf(s) ?? "—"}</td>
       <td>${s.cmp ?? 0}/${s.att ?? 0}</td><td class="pc2">${pct(s.cmp, s.att)}</td><td class="pts">${(s.yds ?? 0).toLocaleString()}</td><td>${s.td ?? 0}-${s.int ?? 0}</td>
-      ${hasRtg ? `<td class="rtg">${s.rtg ? s.rtg.toFixed(1) : "—"}</td>` : ""}<td>${s.epa == null ? "—" : signed(s.epa, 2)}${showCpoe ? `<small class="cp-under">${s.cpoe == null ? "—" : signed(s.cpoe, 1) + "%"}</small>` : ""}</td>${showCpoe ? `<td class="cp-col">${s.cpoe == null ? "—" : signed(s.cpoe, 1) + "%"}</td>` : ""}
+      ${hasRtg ? `<td class="rtg">${s.rtg ? s.rtg.toFixed(1) : "—"}</td>` : ""}<td>${s.epa == null ? "—" : signed(s.epa, 2)}${showCpoe ? `<small class="cp-under">${s.cpoe == null ? "—" : signed(s.cpoe, 1) + "%"}</small>` : ""}<small class="ad-under">${s.adot == null ? "—" : s.adot.toFixed(1)}</small></td>${showCpoe ? `<td class="cp-col">${s.cpoe == null ? "—" : signed(s.cpoe, 1) + "%"}</td>` : ""}${adCell(s.adot)}
       <td>${rushCell(s.car ?? 0, s.ryds ?? 0, s.rtd ?? 0)}</td></tr>`).join("")}
     <tr class="totals"><td>Career${rows.some(gpOf) ? `<span class="gp-in"> · ${rows.reduce((a, x) => a + (gpOf(x) || 0), 0)} GP</span>` : ""}</td><td class="gpc">${rows.some(gpOf) ? rows.reduce((a, x) => a + (gpOf(x) || 0), 0) : "—"}</td><td>${tot("cmp")}/${tot("att")}</td><td class="pc2">${pct(tot("cmp"), tot("att"))}</td><td>${tot("yds").toLocaleString()}</td><td>${tot("td")}-${tot("int")}</td>
-      ${hasRtg ? `<td class="rtg">—</td>` : ""}<td>${careerEpa == null ? "—" : signed(careerEpa, 2)}${showCpoe ? `<small class="cp-under">${careerCpoe == null ? "—" : signed(careerCpoe, 1) + "%"}</small>` : ""}</td>${showCpoe ? `<td class="cp-col">${careerCpoe == null ? "—" : signed(careerCpoe, 1) + "%"}</td>` : ""}<td>${rushCell(tot("car"), tot("ryds"), tot("rtd"))}</td></tr>
+      ${hasRtg ? `<td class="rtg">—</td>` : ""}<td>${careerEpa == null ? "—" : signed(careerEpa, 2)}${showCpoe ? `<small class="cp-under">${careerCpoe == null ? "—" : signed(careerCpoe, 1) + "%"}</small>` : ""}<small class="ad-under">${careerAdot == null ? "—" : careerAdot.toFixed(1)}</small></td>${showCpoe ? `<td class="cp-col">${careerCpoe == null ? "—" : signed(careerCpoe, 1) + "%"}</td>` : ""}${adCell(careerAdot)}<td>${rushCell(tot("car"), tot("ryds"), tot("rtd"))}</td></tr>
     </tbody></table>` : `<div class="gd-msg">No career stats found.</div>`;
 }
 
@@ -5132,7 +5145,7 @@ const FB_PROFILE = {
     ["Passing", [["Passing yards", r => r.yds, v => v.toLocaleString()], ["Passing TD", r => r.td, String], ["Interceptions", r => r.int, String, true],
       ["Yards / game", r => r.ypg, fbF1], ["Completion %", r => r.att ? r.comp / r.att * 100 : null, fbPc], ["Yards / attempt", r => r.att ? r.yds / r.att : null, fbF1],
       ["TD / game", fbPg("td"), fbF1], ["INT rate", r => r.att ? r.int / r.att * 100 : null, fbPc, true]]],
-    ["Efficiency", [["EPA / dropback", r => r.epa, v => fbSg(v, 2)], ["CPOE", r => r.cpoe, v => fbSg(v, 1) + "%"]]],
+    ["Efficiency", [["EPA / dropback", r => r.epa, v => fbSg(v, 2)], ["CPOE", r => r.cpoe, v => fbSg(v, 1) + "%"], ["aDOT", r => r.adot, fbF1, false, true]]],
     ["Rushing", [["Rushing yards", r => r.ryds, v => v.toLocaleString()], ["Rushing TD", r => r.rtd, String], ["Rush yards / game", fbPg("ryds"), fbF1]]],
   ],
   RB: [
@@ -5202,7 +5215,7 @@ function renderFbPctCard() {
       }).join("");
       return rows ? `<h3 class="dc-h">${title}</h3>${rows}` : "";
     }).join("");
-    body = `<div class="dc">${html}</div><p class="pp-note">${span ? `His team's last ${span} games (${me.gp} for him); rates that need a minimum sample drop out over short stretches. ` : ""}Vs ${pool.length} qualified ${noun}, the same ones as on the Players page.${pos === "WR" || pos === "TE" ? " aDOT is style, so it's gray." : ""}</p>`;
+    body = `<div class="dc">${html}</div><p class="pp-note">${span ? `His team's last ${span} games (${me.gp} for him); rates that need a minimum sample drop out over short stretches. ` : ""}Vs ${pool.length} qualified ${noun}, the same ones as on the Players page.${["QB", "WR", "TE"].includes(pos) ? " aDOT is style, so it's gray." : ""}</p>`;
   }
   el.hidden = false;
   el.innerHTML = `<div class="pp-section-head"><h2>Percentiles</h2>${seg}</div>${body}`;
@@ -5224,9 +5237,9 @@ function qbPool() {
     const w = teamWindow[g.team];
     if (!w || !w.weeks.has(g.week)) continue;
     if (cfb.confOnly && !isConfGame(g.confGame, g.team, g.opp)) continue;
-    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0, car: 0, ryds: 0, rtd: 0 });
+    const a = (agg[g.player] ||= { team: g.team, gp: 0, comp: 0, att: 0, yds: 0, td: 0, int: 0, db: 0, epa: 0, cpAtt: 0, cpComp: 0, cpExp: 0, car: 0, ryds: 0, rtd: 0, airN: 0, air: 0 });
     a.gp++;
-    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd"]) a[k] += g[k] || 0;
+    for (const k of ["comp", "att", "yds", "td", "int", "db", "epa", "cpAtt", "cpComp", "cpExp", "car", "ryds", "rtd", "airN", "air"]) a[k] += g[k] || 0;
     a.team = g.team; // most recent team
   }
   const qbs = Object.entries(agg)
@@ -5238,6 +5251,7 @@ function qbPool() {
       ypg: a.yds / a.gp,
       epa: a.db ? a.epa / a.db : null,
       cpoe: a.cpAtt ? (a.cpComp - a.cpExp) / a.cpAtt * 100 : null,
+      adot: a.airN && a.airN >= a.att * 0.6 ? a.air / a.airN : null,  // only when most of his throws have a depth
     }));
   // Ranks among qualified quarterbacks; ties share the better rank.
   for (const st of QB_STATS) {
@@ -8532,7 +8546,8 @@ document.fonts?.ready.then(() => { if (state.data) updateFit(); });
 const LW_POS = {
   QB: { src: () => cfbq, kind: "qb", keep: (r, q) => r.att > 0, cols: [
     ["yds", "YDS", r => r.yds], ["ca", "C/ATT", r => r.comp, (v, r) => `${r.comp}/${r.att}`],
-    ["cpoe", "CPOE", r => r.cpAtt ? (r.cpComp - r.cpExp) / r.cpAtt * 100 : null, v => signed(v, 1)], ["td", "TD", r => r.td], ["int", "INT", r => r.int, null, true],
+    ["cpoe", "CPOE", r => r.cpAtt ? (r.cpComp - r.cpExp) / r.cpAtt * 100 : null, v => signed(v, 1)],
+    ["adot", "aDOT", r => r.airN ? r.air / r.airN : null, v => v.toFixed(1)], ["td", "TD", r => r.td], ["int", "INT", r => r.int, null, true],
     ["ryds", "RUSH", r => r.ryds || 0]] },
   RB: { src: () => cfbr, kind: "rb", keep: () => true, cols: [
     ["ryds", "YDS", r => r.ryds], ["car", "CAR", r => r.car], ["rtd", "TD", r => r.rtd], ["rec", "REC", r => r.rec], ["recYds", "REC YDS", r => r.recYds],
