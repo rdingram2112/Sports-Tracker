@@ -11,7 +11,10 @@ Pick the sport with the menu at the top right: **NBA**, **College Basketball**, 
 
 Soccer has a second row of tabs, one per league: only the **Premier League** so far. Everything comes from ESPN.
 - **Table** (`#epltable`): ESPN's live table with European and relegation places marked, the last five results and expected goal difference. If ESPN can't be reached, it's worked out from the saved results. Tap a club for its matches.
-- **Fixtures** (`#eplfixtures`): upcoming matches (kickoff in your time zone, US TV, live scores refreshing every 30 seconds) and results with each side's expected goals (xG), for the league or one club.
+- **Fixtures** (`#eplfixtures`): upcoming matches (kickoff in your time zone, US TV, live scores refreshing every 30 seconds) and results with each side's expected goals (xG), for the league or one club. Tap a match for:
+  - **Line-ups**: scorers with assists, each side's xG, and both starting formations on a pitch with goals, assists, cards and substitutions marked, plus the bench. Players show ESPN's photo where it has one, otherwise their shirt number. Tap a player for their stats from that match.
+  - **Team stats** and **Players**: xG, xA, shots, chances and big chances created, touches in the opposition box, passes and more. Matches in play read these straight from ESPN and refresh every 30 seconds.
+  - Before line-ups are out (about an hour before kickoff), the two clubs' form and season numbers.
 - **Team stats** (`#eplteams`): per match with league ranks, for the season or each club's last 10 or 5: overview, attack, defense, possession, discipline.
 - **Player stats** (`#eplplayers`): attacking, creating, defending, goalkeeping and discipline, as totals or per 90 minutes, over the same windows, filtered by position and club. Bars are percentiles among regulars at the position (30+ minutes per club match).
 

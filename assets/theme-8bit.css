@@ -216,8 +216,8 @@ th.grp, td.grp { border-left: 3px solid var(--line); }
 .dot { animation: px-blink 1s steps(1) infinite; }
 
 /* Game popup */
-#game-dialog, #mlb-dialog, #search-dialog { border: 0 !important; --frame: var(--fg); box-shadow: var(--shadow), 8px 8px 0 3px #000 !important; background: var(--bg); }
-#game-dialog::backdrop, #mlb-dialog::backdrop, #search-dialog::backdrop {
+#game-dialog, #mlb-dialog, #soc-dialog, #soc-card, #search-dialog { border: 0 !important; --frame: var(--fg); box-shadow: var(--shadow), 8px 8px 0 3px #000 !important; background: var(--bg); }
+#game-dialog::backdrop, #mlb-dialog::backdrop, #soc-dialog::backdrop, #soc-card::backdrop, #search-dialog::backdrop {
   background: repeating-conic-gradient(rgba(0, 0, 0, 0.7) 0 25%, rgba(0, 0, 0, 0.55) 0 50%) 0 0 / 4px 4px;
 }
 

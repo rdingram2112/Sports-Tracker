@@ -1,11 +1,12 @@
 """Soccer data from ESPN: fixtures, results and match stats (with expected goals) for the Premier League.
 
 Writes, per league:
-  data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...],
+  data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...], tespn: [...],
                           matches: [{id, date, h, a, st, hs, as, tv, venue, tbd, t: [[home stats], [away stats]]}]}
                           st: pre | in | post | off (postponed, abandoned or canceled)
-  data/epl/players.json  {year, players: {id: {name, pos}}, cols: [match, player, team, ...stats], rows: [...]}
+  data/epl/players.json  {year, players: {id: {name, pos}}, cols: [match, player, team, ...stats], espn, rows: [...]}
                           one row per player who appeared in a finished match
+  tespn and espn are ESPN's names for the same columns, for the page to read matches not saved yet.
 
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
 few days are read again, because ESPN corrects stats after full time.
@@ -34,7 +35,8 @@ TEAM_STATS = {
     "bcm": "bigChanceMissed", "box": "touchesInOppBox", "cor": "wonCorners", "poss": "possessionPct",
     "pas": "totalPasses", "cmp": "accuratePasses", "f3": "finalThirdEntries", "tkl": "totalTackles",
     "int": "interceptions", "clr": "totalClearance", "rec": "ballRecovery", "hiw": "possWonAtt3rd",
-    "sv": "saves", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards",
+    "sv": "saves", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "kp": "shotAssists",
+    "a": "goalAssists", "xa": "expectedAssists",
 }
 PLAYER_STATS = {
     "min": "minutes", "gs": "starts", "g": "totalGoals", "a": "goalAssists", "pkg": "penaltyKickGoals",
@@ -224,8 +226,9 @@ def update(folder, code):
     used = {r[1] for r in rows}
     write(season_file, {"season": f"{year}-{(year + 1) % 100:02d}", "year": year, "updated": now.strftime("%Y-%m-%dT%H:%MZ"),
                         "teams": dict(sorted(teams.items(), key=lambda t: t[1]["name"])),
-                        "tcols": list(TEAM_STATS), "matches": matches})
-    write(players_file, {"year": year, "players": {p: v for p, v in sorted(players.items()) if p in used}, "cols": cols, "rows": rows})
+                        "tcols": list(TEAM_STATS), "tespn": list(TEAM_STATS.values()), "matches": matches})
+    write(players_file, {"year": year, "players": {p: v for p, v in sorted(players.items()) if p in used}, "cols": cols,
+                         "espn": list(PLAYER_STATS.values()), "rows": rows})
     print(f"{folder}: {len(rows)} player lines, {len(used)} players, {failed} matches to retry next time")
 
 
