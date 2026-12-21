@@ -79,8 +79,7 @@ jobs:
         run: python3 scripts/fetch_soccer.py
 
       - name: Find soccer player photos  # after the stats, which say which players to cover
-        continue-on-error: true  # Wikipedia being busy shouldn't block the rest
-        timeout-minutes: 10
+        continue-on-error: true
         run: python3 scripts/fetch_soccer_photos.py
 
       - name: Build the search list

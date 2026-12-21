@@ -1989,6 +1989,32 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .fx-s { text-align: center; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; } .fx-s span { padding: 0 4px; color: var(--muted); }
 .fx-s.dim { color: var(--muted); font-size: 16px; font-weight: 500; }
 .fx { cursor: pointer; } .fx:hover { background: var(--row-hover); } .fx:focus-visible { outline: 2px dashed var(--accent); outline-offset: -3px; }
+/* match popup: momentum, heat maps, shots */
+.mo { position: relative; display: flex; height: 190px; margin: 0 0 22px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, #10102a; touch-action: pan-y; cursor: crosshair; }
+.mo-c { position: relative; flex: 1 1 0; min-width: 0; } .mo-c.ht { box-shadow: inset 1px 0 0 var(--muted); }
+.mo-c i { position: absolute; left: 0; right: 1px; height: calc(var(--p) * .4); } .mo-c i.h { bottom: 50%; background: var(--hc); } .mo-c i.a { top: 50%; background: var(--ac); }
+.mo-c.on { background: rgba(255,255,255,.22); }
+.mo-c b { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; line-height: 16px; z-index: 1; } .mo-c b.h { top: 0; } .mo-c b.a { bottom: 0; }
+.mo-c u { position: absolute; left: 50%; margin-left: -4px; width: 8px; height: 11px; background: #f80020; z-index: 1; } .mo-c u.h { top: 17px; } .mo-c u.a { bottom: 17px; }
+.mo-c em { position: absolute; top: calc(100% + 3px); right: 0; font: 12px/14px var(--font-body); color: var(--muted); }
+#sm-body > .mo { margin-top: 4px; } #sm-body > .mo-n.b { margin-top: 0; }
+.mo-n { font-size: 14px; color: var(--muted); } .mo-n span { display: inline-flex; align-items: center; gap: 6px; } .mo-n b { color: var(--fg); }
+.mo-r { min-height: 1.4em; margin: 0; font-weight: 600; font-size: 15px; }
+.hm { display: block; width: 100%; height: auto; } .hm-bg { fill: #10102a; } .hm-l { fill: none; stroke: rgba(255,255,255,.5); stroke-width: .35; } .hm-l .goal { stroke: #fff; stroke-width: .7; }
+.hm rect[class^="h"]:not(.hm-bg) { shape-rendering: crispEdges; }
+.h1 { fill: #3b2210; background: #3b2210; } .h2 { fill: #74390c; background: #74390c; } .h3 { fill: #b3560c; background: #b3560c; } .h4 { fill: #ee8420; background: #ee8420; } .h5 { fill: #ffc98a; background: #ffc98a; }
+.hm-key { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; } .hm-key i { width: 14px; height: 11px; } .hm-key i:first-of-type { margin-left: 4px; } .hm-key i:last-of-type { margin-right: 4px; }
+.hm-cap { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); } .hm-cap span { display: inline-flex; align-items: center; gap: 5px; }
+#sm-body > .hm-cap + .hm { margin-top: 5px; }
+.hm-th { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 13px; color: var(--muted); } .hm-th b { display: block; font-size: 19px; color: var(--fg); }
+#sm-body > .hm-th, #sc-body > .hm-th { margin-top: 6px; }
+.hm-ball circle { fill: #fff; stroke: #000; stroke-width: .4; } .hm-ball .ring { fill: none; stroke: #fff; stroke-width: .5; }
+.hm.shot { max-width: 420px; margin-inline: auto; } .shot circle { fill: #10102a; stroke: #fff; stroke-width: .5; } .shot .g circle { fill: #f8d800; stroke: #000; }
+.shot path { fill: none; } .shot g > path { stroke: rgba(255,255,255,.35); stroke-width: .4; } .shot .g > path { stroke: #f8d800; stroke-width: .6; } .shot .hm-l path { stroke: rgba(255,255,255,.5); stroke-width: .35; }
+.shot text { font: 700 3px var(--font-body); fill: #fff; text-anchor: middle; } .shot .g text { fill: #000; }
+.sh-key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; margin: 0 3px 0 0; } .sh-key.g { background: #f8d800; border-color: #f8d800; } .sh-key.n { margin-left: 12px; }
+@media (max-width: 480px) { #sm-tabs button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
+.sh-list { columns: 2; margin: 6px 0 0; padding-left: 24px; font-size: 14px; } .sh-list li { padding: 2px 0; color: var(--muted); } .sh-list b { color: var(--fg); } .sh-list .g b { color: #f8d800; }
 /* match popup */
 #sm-title { display: grid; gap: 2px; }
 #sm-body, #sc-body { display: block; } #sm-body > * + *, #sc-body > * + * { margin-top: 12px; }
@@ -2474,7 +2500,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
       <div class="gd-head">
         <div class="gd-title" id="sm-title"></div>
         <div class="gd-actions">
-          <div class="seg gd-tabs" id="sm-tabs" role="group" aria-label="Match view"><button type="button" data-smtab="lineup">Line-ups</button><button type="button" data-smtab="team">Team stats</button><button type="button" data-smtab="players">Players</button></div>
+          <div class="seg gd-tabs" id="sm-tabs" role="group" aria-label="Match view"><button type="button" data-smtab="lineup">Line-ups</button><button type="button" data-smtab="momentum">Momentum</button><button type="button" data-smtab="team">Team stats</button><button type="button" data-smtab="players">Players</button></div>
           <button type="button" class="gd-close" id="sm-close" aria-label="Close match">✕</button>
         </div>
       </div>
@@ -11837,12 +11863,12 @@ document.getElementById("view-socteam").addEventListener("error", e => { if (e.t
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
-const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null };
+const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all" };
 const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const smMatch = () => socMatches().find(m => m.id === sm.id);
 function openSocMatch(id) {
-  if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null, on: false });
+  if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null, on: false, plays: { pages: [], list: null }, mom: {}, ball: "all" });
   sm.tab = "lineup";
   smDlg.showModal();
   socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
@@ -11858,7 +11884,7 @@ function loadSocMatch() {
       if (sm.id !== id || !smDlg.open) return;
       const m = smMatch();
       const on = smState() === "in";
-      if (on || sm.on) { for (const k in sm.core) sm.core[k].old = true; }  // read again when next shown; once more after the final whistle
+      if (on || sm.on) { for (const k in sm.core) sm.core[k].old = true; sm.plays.old = sm.mom.old = true; if (!on) sm.plays.pages = []; }  // read again when next shown; once more after the final whistle
       sm.on = on;
       renderSocMatch();
       if (sm.err || smState() === "in" || (m && m.st === "pre" && new Date(m.date) - Date.now() < 2 * 3600e3)) sm.timer = setTimeout(function again() { if (document.hidden) sm.timer = setTimeout(again, 30000); else loadSocMatch(); }, 30000);
@@ -11910,9 +11936,8 @@ function smEvents() {
 const smLast = n => { const w = n.trim().split(/\s+/); return w.length < 2 ? n : w.slice(/^(van|von|de|da|di|dos|den|der|el|le|la|ter|ten)$/i.test(w[1]) ? 1 : -1).join(" "); };
 const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return window.pxColor?.(c, true) || c; };
 // a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
-// says who has an ESPN photo and who has an openly licensed one from Wikipedia
-const smWiki = id => socD().photos?.wiki?.[id];
-const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
+// says who ESPN has a photo of
+const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : "";
 const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
 const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
   e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
@@ -11972,6 +11997,110 @@ function smPreviewHtml(m) {
   return `<div class="gd-msg">Line-ups appear here about an hour before kickoff.</div><div class="pitch-cap">${form(m.h)}<span>Last five</span>${form(m.a)}</div>` + (a && b ? `<h3 class="mg-h">This season, per match</h3>` + smCompare(m, [per("Points", r => r.pts / r.n), per("Goals", r => r.gf / r.n), per("Goals against", r => r.ga / r.n), per("Expected goals (xG)", r => r.f.xg / r.n), per("xG against", r => r.x.xg / r.n),
     per("Chances created", r => r.f.kp / r.n), per("Big chances created", r => r.f.bc / r.n), per("Touches in opposition box", r => r.f.box / r.n)]) : "");
 }
+/* ---------- where the ball was: every touch, from ESPN's play-by-play ----------
+   Each touch carries a spot on a 100 x 100 pitch, always seen from the player's own side: x runs from his goal
+   to the one he attacks, y from his right to his left. Up to 1,000 plays come per page, about two pages a match. */
+const smCoreUrl = path => `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/events/${sm.id}/competitions/${sm.id}/${path}`;
+const smRefId = (ref, kind) => new RegExp(`/${kind}/(\\d+)`).exec(ref || "")?.[1] || null;
+const SM_NOTOUCH = /^(Corner Awarded|Offside|Out|Foul|Handball|Attempted tackle|Drop of Ball)/, SM_SHOT = /^(Shot |Goal$|Goal - |Penalty)/;
+const smRepaint = () => { clearTimeout(sm.paint); sm.paint = setTimeout(renderSocMatch, 80); };
+function smPlays() {
+  const c = sm.plays, id = sm.id;
+  if (!c.loading && (c.old || (!c.list && !c.err))) {
+    c.loading = true; c.old = false;
+    (async () => {
+      const get = n => smJson(smCoreUrl(`plays?limit=1000&page=${n}`)), pages = c.pages.slice();
+      let n = Math.max(1, pages.length), more = true;  // full pages are kept; only the last is read again
+      while (more && n < 9) { const j = await get(n); pages[n - 1] = j.items || []; more = j.pageCount > n; n++; }
+      if (sm.id !== id) return;
+      c.pages = pages; c.err = false;
+      c.list = pages.flat().filter(i => i.fieldPositionX != null && i.team && i.valid !== false).map(i => ({
+        type: i.type?.text || "", text: i.text || "", min: i.clock?.displayValue || "", t: (i.clock?.value || 0) + (i.addedClock?.value || 0), half: i.period?.number || 1,
+        team: smRefId(i.team.$ref, "teams"), pid: smRefId(i.participants?.[0]?.athlete?.$ref, "athletes"), goal: !!i.scoringPlay, own: !!i.ownGoal,
+        x: i.fieldPositionX, y: i.fieldPositionY, x2: i.fieldPosition2X, y2: i.fieldPosition2Y }));
+    })().catch(() => { c.err = true; }).finally(() => { c.loading = false; if (sm.id === id && smDlg.open) smRepaint(); });
+  }
+  return c.list;
+}
+// ESPN's momentum: for each minute, the side on top and by how much (0 to 0.1)
+function smMomentum() {
+  const c = sm.mom, id = sm.id;
+  if (!c.loading && (c.old || (!c.list && !c.err))) {
+    c.loading = true; c.old = false;
+    smJson(smCoreUrl("momentum?limit=500")).then(j => { c.err = false; c.list = (j.items || []).map(i => ({ min: i.addedClock ? `${i.clock / 60}+${i.addedClock / 60}'` : `${i.clock / 60}'`, end: i.clock + (i.addedClock || 0), clock: i.clock, added: i.addedClock || 0, half: i.period, v: i.probability || 0, team: smRefId(i.competitor?.$ref, "competitors") })); })
+      .catch(() => { c.err = true; }).finally(() => { c.loading = false; if (sm.id === id && smDlg.open) smRepaint(); });
+  }
+  return c.list || null;
+}
+const smTouches = list => list.filter(p => !SM_NOTOUCH.test(p.type));
+// a pitch drawn in meters (105 x 68), goals at the left and right
+const smPitchSvg = (inner, label) => `<svg class="hm" viewBox="-1 -1 107 70" role="img" aria-label="${esc(label)}"><rect class="hm-bg" x="0" y="0" width="105" height="68"/>${inner}<g class="hm-l"><rect x="0" y="0" width="105" height="68"/><path d="M52.5 0V68M0 13.84H16.5V54.16H0M105 13.84H88.5V54.16H105M0 24.84H5.5V43.16H0M105 24.84H99.5V43.16H105"/><circle cx="52.5" cy="34" r="9.15"/></g></svg>`;
+/* Heat: count touches in squares of about 4 meters, spread each over its neighbors, then five steps up to the
+   busiest square. pts are [x, y] in meters. */
+const SM_STEPS = [0.1, 0.27, 0.45, 0.65, 0.85];
+function smHeat(pts) {
+  const W = 26, H = 17, g = new Float64Array(W * H), out = [], R = 3, S = 2 * 1.25 ** 2;
+  for (const [x, y] of pts) {
+    const cx = x / 105 * W - 0.5, cy = y / 68 * H - 0.5;
+    for (let j = Math.max(0, Math.round(cy) - R); j <= Math.min(H - 1, Math.round(cy) + R); j++)
+      for (let i = Math.max(0, Math.round(cx) - R); i <= Math.min(W - 1, Math.round(cx) + R); i++) g[j * W + i] += Math.exp(-((i - cx) ** 2 + (j - cy) ** 2) / S);
+  }
+  const top = Math.max(...g, 1);
+  g.forEach((v, k) => { const n = SM_STEPS.filter(s => v / top >= s).length; if (n) out.push(`<rect class="h${n}" x="${(k % W * 105 / W).toFixed(2)}" y="${(Math.floor(k / W) * 68 / H).toFixed(2)}" width="4.06" height="4.02"/>`); });
+  return out.join("");
+}
+const smHeatKey = `<span class="hm-key">Less <i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i> More</span>`;
+const smThirds = pts => { const n = [0, 0, 0]; for (const [x] of pts) n[x < 35 ? 0 : x < 70 ? 1 : 2]++; return n.map(v => pts.length ? Math.round(v / pts.length * 100) : 0); };
+function smMomentumHtml(m, ev) {
+  const M = smMomentum(), L = smPlays(), name = id => esc(socTeam(id).short);
+  let bars = `<div class="gd-msg">${sm.mom.err || M ? "ESPN has no momentum for this match yet." : "Loading momentum…"}</div>`;
+  if (M?.length) {
+    const top = Math.max(0.1, ...M.map(x => x.v)), col = min => { const [a, b] = min.replace(/'/g, "").split("+").map(Number); const i = M.findIndex(x => x.clock / 60 === a && x.added / 60 === (b || 0)); return i >= 0 ? i : M.findLastIndex(x => x.clock / 60 <= a); };
+    const marks = {}; for (const g of ev.goals) (marks[Math.max(0, col(g.min))] ||= []).push(g);
+    const reds = {}; for (const k of sm.sum?.keyEvents || []) if (/red/.test(k.type?.type || "")) reds[Math.max(0, col(k.clock?.displayValue || "0"))] = k.team?.id;
+    const won = id => M.filter(x => x.team === id && x.v > 0).length;
+    bars = `<div class="mo-n"><span>${socLogo(m.h, 20)} ${name(m.h)} on top <b>${won(m.h)}</b> min</span></div>
+      <div class="mo" id="sm-mo" role="img" aria-label="${esc(`Momentum by minute: ${socTeam(m.h).short} on top for ${won(m.h)} minutes, ${socTeam(m.a).short} for ${won(m.a)}`)}" style="--hc:${smColor(m.h)};--ac:${smColor(m.a)}">${M.map((x, i) => {
+        const home = x.team === m.h, gs = marks[i] || [], ht = i && x.half !== M[i - 1].half, pct = Math.max(2, x.v / top * 100).toFixed(0);
+        const tick = !x.added && x.clock % 900 === 0 ? `<em>${x.clock / 60}'</em>` : "";
+        return `<div class="mo-c${ht ? " ht" : ""}" data-mo="${esc(`${x.min} ${x.v < 0.002 ? "Even" : `${socTeam(x.team).short} on top`}${gs.map(g => ` · ⚽ ${smLast(g.name)}${g.own ? " (own goal)" : ""} for ${socTeam(g.team).short}`).join("")}${reds[i] ? ` · Red card, ${socTeam(reds[i]).short}` : ""}`)}"><i class="${home ? "h" : "a"}" style="--p:${pct}%"></i>${gs.some(g => g.team === m.h) ? `<b class="h">⚽</b>` : ""}${gs.some(g => g.team === m.a) ? `<b class="a">⚽</b>` : ""}${reds[i] ? `<u class="${reds[i] === m.h ? "h" : "a"}"></u>` : ""}${tick}</div>`; }).join("")}</div>
+      <div class="mo-n b"><span>${socLogo(m.a, 20)} ${name(m.a)} on top <b>${won(m.a)}</b> min</span></div>
+      <p class="mo-r" id="sm-mor" aria-live="polite">Tap or slide along the bars for each minute.</p>`;
+  }
+  let ball = `<div class="gd-msg">${sm.plays.err ? "ESPN has no touch-by-touch data for this match." : "Loading touches…"}</div>`;
+  if (L) {
+    const live = smState() === "in", T = smTouches(L), last = T.at(-1), opts = [["all", "All"], ["1", "1st half"], ["2", "2nd half"], ["l10", "Last 10 min"]].filter(o => o[0] !== "2" || T.some(p => p.half === 2));
+    if (!opts.some(o => o[0] === sm.ball)) sm.ball = "all";
+    const pick = T.filter(p => sm.ball === "all" || (sm.ball === "l10" ? p.half === last.half && p.t > last.t - 600 : String(p.half) === sm.ball));
+    // both sides on one pitch: home attacks to the right, so the away side's spots are turned around
+    const at = p => p.team === m.h ? [p.x * 1.05, (100 - p.y) * 0.68] : [(100 - p.x) * 1.05, p.y * 0.68], pts = pick.map(at), th = smThirds(pts), l = last && at(last);
+    const who = last && smName(last.pid);
+    ball = !T.length ? `<div class="gd-msg">No touches yet.</div>` : `<div class="mo-seg">${mlbSeg("smball", opts, sm.ball, "Part of the match")}</div>
+      <div class="hm-cap"><span>${socLogo(m.h, 18)} ${name(m.h)} attack →</span><span>← ${name(m.a)} attack ${socLogo(m.a, 18)}</span></div>
+      ${smPitchSvg(smHeat(pts) + (live ? `<g class="hm-ball"><circle cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="1.5"/><circle class="ring" cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="3"/></g>` : ""), `Where the ball was: ${th[0]}% in ${socTeam(m.h).short}'s third, ${th[1]}% in midfield, ${th[2]}% in ${socTeam(m.a).short}'s third`)}
+      <div class="hm-th"><span><b>${th[0]}%</b>${name(m.h)}'s third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>${name(m.a)}'s third</span></div>
+      <p class="pp-note">${smHeatKey} ${live ? `White dot: the last touch ESPN has logged${who ? `, by ${esc(who)}` : ""} (${esc(last.min)}). ` : ""}Where every touch by either side happened.${live ? " Read again every 30 seconds." : ""}</p>`;
+  }
+  return `<h3 class="mg-h">Momentum by minute</h3>${bars}<p class="pp-note">ESPN's reading of who was on top each minute: the taller the bar, the stronger the spell. ⚽ marks goals, on the scoring side.</p><h3 class="mg-h">Where the ball was</h3>${ball}`;
+}
+const smName = id => sm.sum?.rosters?.flatMap(r => r.roster || []).find(p => p.athlete.id === id)?.athlete.displayName || "";
+// one player's shots (seen from above the goal he attacks) and touches
+const smShotEnd = p => p.goal ? "Goal" : /Woodwork/.test(p.type) ? "Hit the woodwork" : /On Target|Saved/.test(p.type) ? "Saved" : /Blocked/.test(p.type) ? "Blocked" : /Off Target|Missed/.test(p.type) ? "Off target" : "No goal";
+function smPlayerMaps(pid) {
+  const L = smPlays();
+  if (!L) return `<h3 class="mg-h">Heat map</h3><div class="gd-msg">${sm.plays.err ? "ESPN has no touch-by-touch data for this match." : "Loading touches…"}</div>`;
+  const mine = L.filter(p => p.pid === pid), shots = mine.filter(p => SM_SHOT.test(p.type) && !p.own), T = smTouches(mine), pts = T.map(p => [p.x * 1.05, (100 - p.y) * 0.68]), th = smThirds(pts), goals = shots.filter(p => p.goal).length;
+  // goal at the top; far-out shots sit on the halfway line
+  const sx = y => (100 - y) * 0.68, sy = x => Math.min(52.5, (100 - x) * 1.05);
+  const spot = (p, i) => `<g class="${p.goal ? "g" : "n"}"><title>${esc(`${p.min} ${smShotEnd(p)}`)}</title>${p.x2 != null ? `<path d="M${sx(p.y).toFixed(1)} ${sy(p.x).toFixed(1)}L${sx(p.y2).toFixed(1)} ${sy(p.x2).toFixed(1)}"/>` : ""}<circle cx="${sx(p.y).toFixed(1)}" cy="${sy(p.x).toFixed(1)}" r="2.3"/><text x="${sx(p.y).toFixed(1)}" y="${(sy(p.x) + 1.05).toFixed(2)}">${i + 1}</text></g>`;
+  const order = shots.map((p, i) => [p, i]).sort((a, b) => a[0].goal - b[0].goal);  // goals drawn last, on top
+  const deep = Math.min(53, Math.max(32, ...shots.map(p => sy(p.x) + 4)));
+  const shotHtml = shots.length ? `<svg class="hm shot" viewBox="-1 -3 70 ${(deep + 3).toFixed(1)}" role="img" aria-label="${shots.length} shots, ${goals} goals"><rect class="hm-bg" x="0" y="0" width="68" height="53"/><g class="hm-l"><path d="M0 53V0H68V53M13.84 0V16.5H54.16V0M24.84 0V5.5H43.16V0M26.7 16.5A9.15 9.15 0 0 0 41.3 16.5"/><path class="goal" d="M30.34 0V-2H37.66V0"/></g>${order.map(([p, i]) => spot(p, i)).join("")}</svg>
+      <p class="pp-note"><span class="sh-key g"></span> Goal <span class="sh-key n"></span> No goal</p><ol class="sh-list">${shots.map(p => `<li class="${p.goal ? "g" : ""}"><b>${smShotEnd(p)}</b> ${esc(p.min)}</li>`).join("")}</ol>` : `<p class="pp-note">No shots in this match.</p>`;
+  return `<h3 class="mg-h">Shots${shots.length ? ` <small class="dim">${shots.length}, ${goals} ${goals === 1 ? "goal" : "goals"}</small>` : ""}</h3>${shotHtml}
+    <h3 class="mg-h">Heat map <small class="dim">attacking →</small></h3>${T.length ? `${smPitchSvg(smHeat(pts), `${T.length} touches: ${th[0]}% in the defensive third, ${th[1]}% in midfield, ${th[2]}% in the attacking third`)}
+    <div class="hm-th"><span><b>${th[0]}%</b>Defensive third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>Attacking third</span></div><p class="pp-note">${smHeatKey} ${T.length} touches logged by ESPN.</p>` : `<p class="pp-note">No touches logged yet.</p>`}`;
+}
 function renderSocMatch() {
   const m = smMatch(), body = document.getElementById("sm-body"), st = smState();
   if (!m) return;
@@ -11990,8 +12119,8 @@ function renderSocMatch() {
   const goal = g => `<li><button type="button" class="linkish" data-smplayer="${esc(g.id)}">⚽ ${esc(smLast(g.name))}</button> ${esc(g.min)}${g.own ? " (own goal)" : g.pen ? " (pen)" : ""}${g.as ? `<small>Assist: <button type="button" class="linkish" data-smplayer="${esc(g.as.id)}">${esc(smLast(g.as.displayName))}</button></small>` : ""}</li>`;
   const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
   const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
-  body.innerHTML = top + (sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
-    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats${Object.keys(socD().photos?.wiki || {}).length ? " (and photo credit)" : ""}.</p>` + smSubsHtml(rosters, ev));
+  body.innerHTML = top + (sm.tab === "momentum" ? (played ? smMomentumHtml(m, ev) : `<div class="gd-msg">Momentum starts at kickoff.</div>`) : sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
+    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, shots and heat map.</p>` + smSubsHtml(rosters, ev));
   if (sm.player && smCard.open) renderSocCard();
 }
 const SM_CARD = [
@@ -12009,15 +12138,24 @@ function renderSocCard() {
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
-      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) +
-    (smWiki(sm.player) && smPhoto(sm.player) === smWiki(sm.player).src ? `<p class="pp-note">Photo: <a href="${esc(smWiki(sm.player).page)}" target="_blank" rel="noopener">${esc([smWiki(sm.player).by, smWiki(sm.player).lic].filter(Boolean).join(", "))}, via Wikipedia</a> (cropped)</p>` : "");
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "");
 }
 smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
   if (p) { sm.player = p.dataset.smplayer; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
   else if (t) { sm.tab = t.dataset.smtab; renderSocMatch(); }
+  else if (e.target.closest("button[data-smball]")) { sm.ball = e.target.closest("button[data-smball]").dataset.smball; renderSocMatch(); }
   else if (e.target === smDlg || e.target.closest("#sm-close")) smDlg.close();
 });
+// the minute under the finger or pointer
+const smReadout = e => {
+  const mo = e.target.closest?.("#sm-mo"), out = document.getElementById("sm-mor");
+  if (!mo || !out) return;
+  const cs = mo.children, box = mo.getBoundingClientRect(), c = [...cs].find(x => x.getBoundingClientRect().right >= e.clientX) || cs[cs.length - 1];
+  if (e.clientX < box.left || !c) return;
+  mo.querySelector(".on")?.classList.remove("on"); c.classList.add("on"); out.textContent = c.dataset.mo;
+};
+for (const t of ["pointermove", "pointerdown"]) smDlg.addEventListener(t, smReadout);
 smCard.addEventListener("click", e => { if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
 smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
 for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
