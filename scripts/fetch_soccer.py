@@ -4,7 +4,7 @@ Writes, per league:
   data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...], tespn: [...],
                           matches: [{id, date, h, a, st, hs, as, tv, venue, tbd, t: [[home stats], [away stats]]}]}
                           st: pre | in | post | off (postponed, abandoned or canceled)
-  data/epl/players.json  {year, players: {id: {name, pos}}, cols: [match, player, team, ...stats], espn, rows: [...]}
+  data/epl/players.json  {year, players: {id: {name, pos, born}}, cols: [match, player, team, ...stats], espn, rows: [...]}
                           one row per player who appeared in a finished match
   tespn and espn are ESPN's names for the same columns, for the page to read matches not saved yet.
 
@@ -83,6 +83,11 @@ def stat_row(data, wanted, needs):
     out (all of them, in the first weeks of 2026-27), so any other missing stat counts as 0."""
     have = {s["name"]: s.get("value") for c in data.get("splits", {}).get("categories", []) for s in c.get("stats", [])}
     return [num(have.get(name)) for name in wanted.values()] if needs in have else None
+
+
+def birth_year(athlete):
+    born = str(athlete.get("dateOfBirth") or "")[:4]
+    return int(born) if born.isdigit() else 0   # used to tell players from their namesakes (fetch_soccer_photos.py)
 
 
 def match_state(status):
@@ -203,20 +208,21 @@ def update(folder, code):
             for a in athletes:
                 pos = (a.get("position") or {}).get("abbreviation", "")
                 if str(a["id"]) in players and pos in ("G", "D", "M", "F"):
-                    players[str(a["id"])]["pos"] = pos
+                    players[str(a["id"])].update(pos=pos, born=birth_year(a))
 
     # Players who have left the league aren't in a squad any more: ask for them one by one, once
     def lookup(pid):
         try:
-            pos = (get_json(f"{core}/athletes/{pid}").get("position") or {}).get("abbreviation", "")
-            return pid, pos if pos in ("G", "D", "M", "F") else ""
+            a = get_json(f"{core}/athletes/{pid}")
+            pos = (a.get("position") or {}).get("abbreviation", "")
+            return pid, {"pos": pos if pos in ("G", "D", "M", "F") else "", "born": birth_year(a)}
         except Exception as exc:
             print(f"  player {pid}: {exc}", file=sys.stderr)
-            return pid, ""
+            return pid, {}
 
     with ThreadPoolExecutor(4) as pool:
-        for pid, pos in pool.map(lookup, [p for p, v in players.items() if not v["pos"]]):
-            players[pid]["pos"] = pos
+        for pid, got in pool.map(lookup, [p for p, v in players.items() if not v["pos"] or "born" not in v]):
+            players[pid].update(got)
 
     finished = {m["id"] for m in matches if m["st"] == "post"}
     for m in matches:

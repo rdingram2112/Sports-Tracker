@@ -11432,7 +11432,7 @@ function socGet(key, url, parse, maxAge) {
     D.loading[key] = true; D.at[key] = Date.now();
     fetch(url, { cache: maxAge == null ? "no-cache" : "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(j => { D[key] = parse ? parse(j) : j; D.err[key] = false; }).catch(() => { D.err[key] = true; })
-      .finally(() => { D.loading[key] = false; if (isSocView(state.view)) render(); });
+      .finally(() => { D.loading[key] = false; if (isSocView(state.view)) render(); if (smDlg.open && (key === "players" || key === "photos")) renderSocMatch(); });
   }
   return D[key] || null;
 }
@@ -11694,7 +11694,7 @@ function openSocMatch(id) {
   if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null });
   sm.tab = "lineup";
   smDlg.showModal();
-  socPlayers();
+  socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
   loadSocMatch();
   renderSocMatch();
 }
@@ -11755,8 +11755,11 @@ function smEvents() {
 }
 const smLast = n => { const w = n.trim().split(/\s+/); return w.length < 2 ? n : w.slice(/^(van|von|de|da|di|dos|den|der|el|le|la|ter|ten)$/i.test(w[1]) ? 1 : -1).join(" "); };
 const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return window.pxColor?.(c, true) || c; };
-// ESPN's photo over the shirt number: it has photos of only some players, and the number shows for the rest
-const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i><img src="https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(p.athlete.id)}.png" alt="" class="sf-img"></span>`;
+// a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
+// says who has an ESPN photo and who has an openly licensed one from Wikipedia
+const smWiki = id => socD().photos?.wiki?.[id];
+const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/upload\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
+const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
 const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
   e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
 
@@ -11833,7 +11836,7 @@ function renderSocMatch() {
   const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
   const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
   body.innerHTML = top + (sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
-    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats.</p>` + smSubsHtml(rosters, ev));
+    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats${Object.keys(socD().photos?.wiki || {}).length ? " (and photo credit)" : ""}.</p>` + smSubsHtml(rosters, ev));
   if (sm.player && smCard.open) renderSocCard();
 }
 const SM_CARD = [
@@ -11851,7 +11854,8 @@ function renderSocCard() {
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
-      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`);
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) +
+    (smWiki(sm.player) && smPhoto(sm.player) === smWiki(sm.player).src ? `<p class="pp-note">Photo: <a href="${esc(smWiki(sm.player).page)}" target="_blank" rel="noopener">${esc([smWiki(sm.player).by, smWiki(sm.player).lic].filter(Boolean).join(", "))}, via Wikipedia</a> (cropped)</p>` : "");
 }
 smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
