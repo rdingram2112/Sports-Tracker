@@ -212,10 +212,8 @@ th.grp, td.grp { border-left: 3px solid var(--line); }
 .dc-bar { background: var(--surface-2); }
 .dc-bar i { background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.45) 6px 8px) !important; }
 
-/* ---------- Team sprites and colors (assets/theme-8bit.js) ---------- */
+/* ---------- Team colors (assets/theme-8bit.js) ---------- */
 .logo { position: relative; }
-.logo .px-sprite { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-.logo.px-on img { opacity: 0; }
 /* the team color as a small "platform" under each logo */
 .logo.px-tc::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 3px; background: var(--tc); }
 /* and down the left edge of a team's row */

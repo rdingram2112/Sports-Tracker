@@ -1,5 +1,4 @@
 /* 8-bit theme extras.
-   - Team logos are redrawn as small sprites (shrunk to a 16-32 pixel grid and blown back up without smoothing).
    - Team colors (data/team_colors.json, from scripts/fetch_team_colors.py) are snapped to an old-console palette
      and shown under each logo and down the left edge of team rows.
    - window.pxColor(hex) gives other code the snapped color, e.g. for the live drive tracker.
@@ -45,40 +44,9 @@
   };
   const colorOf = src => { const k = colors && keyOf(src); return k && colors[k[0]]?.[k[1]]?.[0]; };
 
-  /* ---------- Sprites ---------- */
-  const draw = (img, canvas) => {
-    if (!img.naturalWidth) return;
-    const box = canvas.parentElement.getBoundingClientRect();
-    const size = Math.max(box.width, box.height) || 28;
-    const grid = size > 72 ? 32 : size > 40 ? 24 : 16;        // pixels across the sprite
-    const w = grid, h = Math.max(1, Math.round(grid * (box.height || size) / (box.width || size)));
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);   // fit, like object-fit: contain
-    const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
-    canvas.parentElement.classList.add("px-on");
-  };
-  const spriteFor = img => {
-    if (img.dataset.px) return;
-    img.dataset.px = "1";
-    const holder = img.closest(".logo");
-    if (!holder) return;
-    const c = document.createElement("canvas");
-    c.className = "px-sprite";
-    c.setAttribute("aria-hidden", "true");
-    img.after(c);
-    const go = () => draw(img, c);
-    if (img.complete) go(); else img.addEventListener("load", go, { once: true });
-    img.addEventListener("error", () => c.remove(), { once: true });
-  };
-
   const tag = root => {
     for (const img of root.querySelectorAll(".logo img")) {
       if (img.classList.contains("logo-light")) continue;   // the theme always shows the dark logos
-      spriteFor(img);
       const col = colorOf(img.currentSrc || img.src);
       if (!col) continue;
       const holder = img.closest(".logo");
