@@ -1965,6 +1965,17 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .soc-nowh { display: flex; align-items: center; gap: 8px; padding: 9px 14px 5px; font: 700 14px var(--font-display); color: var(--live); } .soc-nowh .dot { width: 8px; height: 8px; background: var(--live); }
 .soc-form i { font: 700 12px/20px var(--font-body); width: 20px; text-align: center; background: var(--surface-2); color: var(--fg); }
 .soc-form .W { background: var(--good-bg); color: var(--good-fg); } .soc-form .L { background: var(--bad-bg); color: var(--bad-fg); }
+.fx-t small { display: block; font-size: 12px; }
+#socteam-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+#socteam-body .mt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } #socteam-body .mt-tile { align-content: start; }
+@media (max-width: 700px) { #socteam-body .mt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sct-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sct-card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--tc); padding: 10px 14px 12px; }
+.sct-card h3 { margin: 0 0 4px; font: 700 15px var(--font-display); }
+.sct-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 3.2em; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.sct-row b, .sct-row em { font-variant-numeric: tabular-nums; text-align: right; } .sct-row em { font-style: normal; color: var(--muted); }
+.sct-row em.rk-good { color: var(--good-fg); font-weight: 700; } .sct-row em.rk-bad { color: var(--bad-fg); font-weight: 700; }
+@media (max-width: 700px) { .sct-cards { grid-template-columns: minmax(0, 1fr); } }
 .fx-day { display: grid; gap: 4px; }
 .fx { display: grid; grid-template-columns: 84px minmax(0, 1fr) 64px minmax(0, 1fr) 150px; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
 .fx:last-child { border-bottom: 0; }
@@ -2392,6 +2403,12 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   <section id="view-soctable" hidden><div class="st-view" id="soctable-body"></div></section>
   <section id="view-socfixtures" hidden><div class="cfb mlb-board" id="socfixtures-body"></div></section>
   <section id="view-socteams" hidden><div class="cfb mlb-board" id="socteams-body"></div></section>
+  <section id="view-socteam" hidden>
+    <div class="pp">
+      <div><button type="button" class="pp-back" id="sct-back">‹ Back</button></div>
+      <div id="socteam-body"></div>
+    </div>
+  </section>
   <section id="view-socplayers" hidden><div class="cfb mlb-board" id="socplayers-body"></div></section>
   <section id="view-mlbplayer" hidden>
     <div class="pp">
@@ -2608,7 +2625,7 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers"];
+const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers", "socteam"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
@@ -8524,7 +8541,7 @@ function render() {
   }
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
-  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
+  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
   if (tabs.dataset.sport !== sport) {
     const short = { "Live scores": "Live", "Team stats": "Teams", "Player stats": "Players" };
@@ -11473,7 +11490,7 @@ function socLive() {
   socGet("day" + yday, base + day(yday), parse);
   clearTimeout(soc.timer);
   const next = (D.season?.matches || []).some(m => m.st !== "post" && Math.abs(new Date(m.date) - Date.now()) < 3 * 3600e3);
-  if (inPlay || next) soc.timer = setTimeout(() => { if (["soctable", "socfixtures"].includes(state.view) && !document.hidden) render(); else if (isSocView(state.view)) socLive(); }, 30000);
+  if (inPlay || next) soc.timer = setTimeout(() => { if (["soctable", "socfixtures", "socteam"].includes(state.view) && !document.hidden) render(); else if (isSocView(state.view)) socLive(); }, 30000);
 }
 function socMatches() {
   const D = socD();
@@ -11517,44 +11534,60 @@ function socAsItStands(rows) {
     .forEach((o, i) => { o.rank = i + 1; o.zone = zones[i]; });  // European and relegation places go with the position
   return out;
 }
+// the table's rows as they stand now; null while ESPN's is still loading
+function socTableRows() {
+  const live = socGet("table", `https://site.api.espn.com/apis/v2/sports/soccer/${SOC_LEAGUES[SOC].espn}/standings`, parseSocTable, 60000);
+  if (!live?.length && !socD().err.table) return null;
+  const all = socMatches(), done = all.filter(m => m.st === "post");
+  return { espn: !!live?.length, done, rows: socAsItStands(live?.length ? live : socOwnTable(done)), playing: all.filter(m => m.st === "in" && m.hs != null && socD().live[m.id]) };
+}
+const socFd = d => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const socForm = (mine, id) => mine.slice(-5).map(m => { const s = socSide(m, id), txt = `${s.r} ${s.gf}–${s.ga} ${s.home ? "vs" : "at"} ${socTeam(s.opp).short}, ${socFd(m.date)}`; return `<i class="${s.r}" title="${esc(txt)}">${s.r}</i>`; }).join("");
 function renderSocTable() {
   const box = document.getElementById("soctable-body"), D = socD();
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} table`;
   socLive();
-  const live = socGet("table", `https://site.api.espn.com/apis/v2/sports/soccer/${SOC_LEAGUES[SOC].espn}/standings`, parseSocTable, 60000);
-  if (!live?.length && !D.err.table) { box.innerHTML = `<div class="empty">Loading the table…</div>`; return; }
-  const done = socMatches().filter(m => m.st === "post");
-  const rows = socAsItStands(live?.length ? live : socOwnTable(done)), playing = socMatches().filter(m => m.st === "in" && m.hs != null && socD().live[m.id]);
-  document.getElementById("updated").textContent = live?.length ? (playing.length ? "As it stands, counting the matches being played now. " : "") + "Straight from ESPN; form and expected goals from the daily update." : "Couldn't reach ESPN, so this table is worked out from the saved results.";
+  const T = socTableRows();
+  if (!T) { box.innerHTML = `<div class="empty">Loading the table…</div>`; return; }
+  const { rows, done, playing } = T;
+  document.getElementById("updated").textContent = T.espn ? (playing.length ? "As it stands, counting the matches being played now. " : "") + "Straight from ESPN; form and expected goals from the daily update." : "Couldn't reach ESPN, so this table is worked out from the saved results.";
   const xgi = D.season.tcols.indexOf("xg");
-  const fd = d => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const body = rows.map(r => {
     const mine = socOfTeam(done, r.id), gd = r.gf - r.ga;
     const xgd = mine.reduce((s, m) => s + (m.t ? (m.t[0][xgi] - m.t[1][xgi]) * (m.h === r.id ? 1 : -1) : 0), 0);
-    const form = mine.slice(-5).map(m => { const s = socSide(m, r.id), txt = `${s.r} ${s.gf}–${s.ga} ${s.home ? "vs" : "at"} ${socTeam(s.opp).short}, ${fd(m.date)}`; return `<i class="${s.r}" title="${esc(txt)}">${s.r}</i>`; }).join("");
+    const form = socForm(mine, r.id);
     const z = socZone(r.zone);
     const mv = r.added ? r.was - r.rank : 0, ls = r.now && socSide(r.now, r.id);
     const chip = ls ? `<button type="button" class="soc-now ${ls.r}" data-socmatch="${esc(r.now.id)}" title="${esc(`${socTeam(r.now.h).short} ${r.now.hs}–${r.now.as} ${socTeam(r.now.a).short}, ${r.now.clock}`)}" aria-label="Playing now, ${ls.gf}–${ls.ga} ${ls.home ? "against" : "at"} ${esc(socTeam(ls.opp).short)}: match details">${ls.gf}–${ls.ga}</button>` : "";
-    return `<tr${r.now ? ` class="soc-live"` : ""}><td class="soc-rk${z ? " z-" + z : ""}">${r.rank}${mv ? `<small class="${mv > 0 ? "st-up" : "st-down"}" title="${mv > 0 ? "Up" : "Down"} ${Math.abs(mv)} as it stands">${mv > 0 ? "▲" : "▼"}</small>` : ""}</td><td class="tl"><button type="button" class="linkish st-team" data-socteam="${esc(r.id)}" aria-label="${esc(socTeam(r.id).name)}: fixtures and results">${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span>${r.ded ? `<small>−${r.ded}</small>` : ""}</button>${chip}</td>
+    return `<tr${r.now ? ` class="soc-live"` : ""}><td class="soc-rk${z ? " z-" + z : ""}">${r.rank}${mv ? `<small class="${mv > 0 ? "st-up" : "st-down"}" title="${mv > 0 ? "Up" : "Down"} ${Math.abs(mv)} as it stands">${mv > 0 ? "▲" : "▼"}</small>` : ""}</td><td class="tl"><button type="button" class="linkish st-team" data-socteam="${esc(r.id)}" aria-label="${esc(socTeam(r.id).name)}: team page">${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span>${r.ded ? `<small>−${r.ded}</small>` : ""}</button>${chip}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(gd, 0)}</td><td class="soc-pts">${r.pts}</td><td class="dk">${mine.length ? signed(xgd, 1) : "—"}</td><td class="dk"><span class="soc-form">${form}</span></td></tr>`;
   }).join("");
   const zones = [...new Map(rows.filter(r => socZone(r.zone)).map(r => [r.zone, socZone(r.zone)]))];
   const banner = playing.length ? `<div class="qblog-wrap fx-list"><div class="soc-nowh"><span class="dot"></span>Playing now</div>${playing.map(m => `<div class="fx is-live" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} ${m.hs}, ${socTeam(m.a).name} ${m.as}`)}: match details"><span class="fx-t"><span class="fx-live">${esc(m.clock || "Live")}</span></span>${socClub(m.h, m.hs > m.as, "h")}<b class="fx-s">${m.hs}<span>–</span>${m.as}</b>${socClub(m.a, m.as > m.hs, "a")}<span class="fx-m">${esc(m.tv || "")}</span></div>`).join("")}</div>` : "";
   box.innerHTML = `${banner}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table"><thead><tr><th>#</th><th class="tl">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th><th class="dk">xGD</th><th class="dk">Form</th></tr></thead><tbody>${body}</tbody></table></div>
     ${zones.length ? `<div class="soc-key">${zones.map(([n, c]) => `<span><i class="z-${c}"></i>${esc(n)}</span>`).join("")}</div>` : ""}
-    <p class="pp-note">Tap a club for its fixtures and results. xGD is expected goals for minus against: how the chances say the goal difference should look. Form is the last five finished matches, newest on the right.${playing.length ? " Clubs playing now show their score next to the name (their own goals first); points, goals and places count it as if the match ended now, and ▲▼ show places gained or lost by it." : ""}${rows.some(r => r.ded) ? " A small − number after a club is a points deduction." : ""}</p>`;
+    <p class="pp-note">Tap a club for its stats, players and matches. xGD is expected goals for minus against: how the chances say the goal difference should look. Form is the last five finished matches, newest on the right.${playing.length ? " Clubs playing now show their score next to the name (their own goals first); points, goals and places count it as if the match ended now, and ▲▼ show places gained or lost by it." : ""}${rows.some(r => r.ded) ? " A small − number after a club is a points deduction." : ""}</p>`;
 }
 
 /* ---------- fixtures and results ---------- */
 const socClub = (id, won, side) => `<span class="fx-${side}${won ? " won" : ""}"><span class="fx-n"><span class="full">${esc(socTeam(id).short)}</span><span class="abbr">${esc(socTeam(id).abbr)}</span></span>${socLogo(id, 24)}</span>`;
 const socLocalDay = d => new Date(d).toLocaleDateString("en-CA");
+function socFxRow(m, withDay) {
+  const xgi = socD().season.tcols.indexOf("xg");
+  const played = (m.st === "post" || m.st === "in") && m.hs != null;
+  const time = m.tbd ? "TBD" : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const mid = played ? `${m.hs}<span>–</span>${m.as}` : m.st === "off" ? "P–P" : "v";
+  const status = m.st === "in" ? `<span class="fx-live">${esc(m.clock || "Live")}</span>` : m.st === "post" ? "FT" : m.st === "off" ? "Off" : esc(time);
+  const meta = m.st === "post" ? (m.t ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "");
+  return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details"><span class="fx-t">${withDay && m.st !== "in" ? `${esc(socFd(m.date))}<small>${status}</small>` : status}</span>${socClub(m.h, m.st === "post" && m.hs > m.as, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${socClub(m.a, m.st === "post" && m.as > m.hs, "a")}<span class="fx-m">${meta}</span></div>`;
+}
 function renderSocFixtures() {
   const box = document.getElementById("socfixtures-body"), D = socD();
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${socf.tab === "res" ? "results" : "fixtures"}`;
   document.getElementById("updated").textContent = "Kickoffs in your time zone. Tap a match for line-ups and stats. Live scores refresh every 30 seconds.";
   socLive();
   if (socf.team !== "all" && !D.season.teams[socf.team]) socf.team = "all";
-  const today = socLocalDay(new Date()), xgi = D.season.tcols.indexOf("xg");
+  const today = socLocalDay(new Date());
   let list = socMatches();
   if (socf.team !== "all") list = socOfTeam(list, socf.team);
   // Upcoming keeps the whole of today, finished matches included
@@ -11566,18 +11599,9 @@ function renderSocFixtures() {
   }
   const days = [];
   for (const m of list) { const d = socLocalDay(m.date); if (days.at(-1)?.d !== d) days.push({ d, ms: [] }); days.at(-1).ms.push(m); }
-  const club = socClub;
-  const row = m => {
-    const played = (m.st === "post" || m.st === "in") && m.hs != null;
-    const time = m.tbd ? "TBD" : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    const mid = played ? `${m.hs}<span>–</span>${m.as}` : m.st === "off" ? "P–P" : "v";
-    const status = m.st === "in" ? `<span class="fx-live">${esc(m.clock || "Live")}</span>` : m.st === "post" ? "FT" : m.st === "off" ? "Off" : esc(time);
-    const meta = m.st === "post" ? (m.t ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "");
-    return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details"><span class="fx-t">${status}</span>${club(m.h, m.st === "post" && m.hs > m.as, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${club(m.a, m.st === "post" && m.as > m.hs, "a")}<span class="fx-m">${meta}</span></div>`;
-  };
   const clubs = Object.entries(D.season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>
-    ${days.map(g => { const l = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${l.sub || l.main}` : l.sub && l.main !== "Today" ? `${l.main} · ${l.sub}` : l.sub || l.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(row).join("")}</div></section>`; }).join("") || `<div class="gd-msg">No ${socf.tab === "res" ? "results yet" : "matches left this season"}.</div>`}
+    ${days.map(g => { const l = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${l.sub || l.main}` : l.sub && l.main !== "Today" ? `${l.main} · ${l.sub}` : l.sub || l.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(m => socFxRow(m)).join("")}</div></section>`; }).join("") || `<div class="gd-msg">No ${socf.tab === "res" ? "results yet" : "matches left this season"}.</div>`}
     ${total > list.length || socf.more ? `<div class="pmore"><button type="button" id="socf-more">${socf.more ? "Show fewer" : `Show all ${total} matches`}</button></div>` : ""}`;
 }
 
@@ -11626,6 +11650,13 @@ const SOC_TNOTES = {
 const socWinText = (win, n) => win === "season" ? "the season so far" : `each club's last ${n} matches`;
 const socStatsThrough = () => { const last = socD().season.matches.filter(m => m.t).at(-1); return last ? `Matches through ${new Date(last.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "No matches yet"; };
 const socHead = (stats, S, attr, first) => `<th><span class="th-plain">${first}</span></th>` + stats.map(([k, l, h]) => `<th class="${S.sort === k ? "on" : ""}"${S.sort === k ? ` aria-sort="${S.dir === "best" ? "descending" : "ascending"}"` : ""}><button type="button" data-${attr}="${k}">${l} <span class="arrow">${S.sort === k ? (S.dir === "best" ? "▲" : "▼") : ""}</span></button><small>${h}</small></th>`).join("");
+// each club's value ("_key") and league rank ("keyRk") for each stat
+function socRank(list, stats) {
+  for (const [k, , , f, , d] of stats) {
+    const vals = list.map(f);
+    list.forEach((r, i) => { const v = vals[i]; r["_" + k] = v; r[k + "Rk"] = v == null ? null : 1 + vals.filter(o => o != null && (d < 0 ? o < v - 1e-9 : o > v + 1e-9)).length; });
+  }
+}
 function renderSocTeams() {
   const box = document.getElementById("socteams-body");
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} team stats`;
@@ -11633,14 +11664,11 @@ function renderSocTeams() {
   soct.win = socPick(soct.win, SOC_WINDOWS, "season"); soct.group = socPick(soct.group, SOC_TGROUPS, "over");
   const stats = SOC_TSTATS[soct.group], list = socTeamRows(soct.win);
   if (!stats.some(x => x[0] === soct.sort)) { soct.sort = soct.group === "over" ? "xgd" : stats[0][0]; soct.dir = "best"; }
-  for (const [k, , , f, , d] of stats) {
-    const vals = list.map(f);
-    list.forEach((r, i) => { const v = vals[i]; r["_" + k] = v; r[k + "Rk"] = v == null ? null : 1 + vals.filter(o => o != null && (d < 0 ? o < v - 1e-9 : o > v + 1e-9)).length; });
-  }
+  socRank(list, stats);
   const k0 = "_" + soct.sort, dir = (stats.find(x => x[0] === soct.sort)[5] || 1) * (soct.dir === "best" ? 1 : -1);
   list.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || b.pts - a.pts);
   const body = list.map((r, i) => { const t = socTeam(r.id);
-    return `<tr><td><button type="button" class="pbtn" data-socteam="${esc(r.id)}" aria-label="${esc(t.name)}: fixtures and results"><div class="tteam"><span class="pos">${i + 1}</span>${socLogo(r.id, 26)}<div class="tn"><b><span class="full">${esc(t.short)}</span><span class="short">${esc(t.abbr)}</span></b><span>${r.w}-${r.d}-${r.l}</span></div></div></button></td>${
+    return `<tr><td><button type="button" class="pbtn" data-socteam="${esc(r.id)}" aria-label="${esc(t.name)}: team page"><div class="tteam"><span class="pos">${i + 1}</span>${socLogo(r.id, 26)}<div class="tn"><b><span class="full">${esc(t.short)}</span><span class="short">${esc(t.abbr)}</span></b><span>${r.w}-${r.d}-${r.l}</span></div></div></button></td>${
       stats.map(([k, , , , fm, d]) => { const v = r["_" + k], rk = r[k + "Rk"], cls = !d || rk == null ? "" : rk <= 5 ? "rk-good" : rk > list.length - 5 ? "rk-bad" : "";
         return `<td class="${soct.sort === k ? "on" : ""}"><span class="pv">${v == null ? "—" : fm(v)}</span><span class="pp ${cls}">${rk ? ordinal(rk) : "&nbsp;"}</span></td>`; }).join("")}</tr>`; }).join("");
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("soctwin", SOC_WINDOWS, soct.win, "Matches counted")}${mlbSel("soct-group", "Stats", SOC_TGROUPS, soct.group)}</div>
@@ -11669,17 +11697,27 @@ const SOC_PNOTES = {
   dis: "Fewer ranks higher in the bars; the list starts with the most.",
 };
 const SOC_QUAL = 30;  // minutes per club match to count as a regular (a third of the time)
-function socPlayerRows(win) {
+// `team`: only what players did for that club
+function socPlayerRows(win, team) {
   const P = socD().players, W = socWindow(win), ix = Object.fromEntries(P.cols.map((k, i) => [k, i])), keys = P.cols.slice(3), out = {};
   const inW = {}; for (const [id, l] of Object.entries(W)) inW[id] = new Set(l.map(m => m.id));
   for (const r of P.rows) {
-    if (!inW[r[2]]?.has(r[0])) continue;
+    if (!inW[r[2]]?.has(r[0]) || (team && r[2] !== team)) continue;
     const o = out[r[1]] ||= { id: r[1], name: P.players[r[1]]?.name || "", pos: P.players[r[1]]?.pos || "", apps: 0, clubs: new Set() };
     o.team = r[2]; o.clubs.add(r[2]); o.apps++;  // rows run in date order, so this ends on his latest club
     for (const k of keys) o[k] = (o[k] || 0) + r[ix[k]];
   }
   return Object.values(out).filter(o => o.min > 0).map(o => ({ ...o, q: o.min >= SOC_QUAL * W[o.team].length }));
 }
+// each player's value ("_key") and percentile ("keyPct") for each stat, against the regulars in `ref`
+function socPct(list, ref, stats, p90) {
+  const val = (o, x) => { const v = x[3](o); return v == null || x[4] === "r" || !p90 ? v : v / o.min * 90; };
+  for (const x of stats) for (const o of new Set([...list, ...ref])) o["_" + x[0]] = val(o, x);
+  // bars: percentile among the regulars at his position
+  for (const pos of ["G", "D", "M", "F"]) { const reg = ref.filter(o => o.pos === pos && o.q), mine = list.filter(o => o.pos === pos && o.q);
+    for (const [k, , , , , d] of stats) { const vals = reg.map(o => o["_" + k]).filter(v => v != null); for (const o of mine) if (o["_" + k] != null) o[k + "Pct"] = pctOf2(vals, o["_" + k], d > 0); } }
+}
+const socPFmt = (v, kind, p90) => kind === "t" ? Math.round(v).toLocaleString() : kind === "r" ? sfPct(v) : kind === "s" ? signed(v, p90 ? 2 : 1) : p90 ? v.toFixed(2) : kind === "x" ? v.toFixed(1) : String(Math.round(v));
 function renderSocPlayers() {
   const box = document.getElementById("socplayers-body");
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} player stats`;
@@ -11691,18 +11729,13 @@ function renderSocPlayers() {
   const stats = SOC_PSTATS[S.group], gk = S.group === "gk";
   if (!stats.some(x => x[0] === S.sort)) { S.sort = S.group === "dis" ? "yc" : stats[0][0]; S.dir = S.group === "dis" ? "worst" : "best"; }
   const list = socPlayerRows(S.win).filter(o => !gk || o.pos === "G");
-  const val = (o, x) => { const v = x[3](o); return v == null || x[4] === "r" || !p90 ? v : v / o.min * 90; };
-  for (const x of stats) for (const o of list) o["_" + x[0]] = val(o, x);
-  // bars: percentile among the regulars at his position
-  for (const pos of ["G", "D", "M", "F"]) { const mine = list.filter(o => o.pos === pos), reg = mine.filter(o => o.q);
-    for (const [k, , , , , d] of stats) { const vals = reg.map(o => o["_" + k]).filter(v => v != null); for (const o of reg) if (o["_" + k] != null) o[k + "Pct"] = pctOf2(vals, o["_" + k], d > 0); } }
+  socPct(list, list, stats, p90);
   const rows = list.filter(o => (!p90 && !gk || S.all || o.q) && (gk || S.pos === "all" || o.pos === S.pos) && (S.team === "all" || o.team === S.team));
   const k0 = "_" + S.sort, dir = stats.find(x => x[0] === S.sort)[5] * (S.dir === "best" ? 1 : -1);
   rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || a.min - b.min);
-  const fmt = (v, kind) => kind === "r" ? sfPct(v) : kind === "s" ? signed(v, p90 ? 2 : 1) : p90 ? v.toFixed(2) : kind === "x" ? v.toFixed(1) : String(Math.round(v));
   const total = rows.length, limit = 100, shown = S.more ? rows : rows.slice(0, limit);
   const body = shown.map((o, i) => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam"><span class="pos">${i + 1}</span>${socLogo(o.team, 26)}<div class="tn"><b>${esc(o.name)}</b><span>${esc(socTeam(o.team).abbr)}${o.clubs.size > 1 ? "*" : ""} · ${SOC_POSN[o.pos] || "—"}</span></div></div></td><td class="dim">${o.apps}</td><td class="dim">${Math.round(o.min).toLocaleString()}</td>${
-    stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : fmt(o["_" + k], kind)}</span>${mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 3}" class="ploading">No players match.</td></tr>`;
+    stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 3}" class="ploading">No players match.</td></tr>`;
   const clubs = Object.entries(socD().season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
   const head = socHead(stats, S, "socpsort", "Player").replace("</th>", `</th><th><span class="th-plain">GP</span></th><th><span class="th-plain">MIN</span></th>`);
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socpwin", SOC_WINDOWS, S.win, "Matches counted")}${mlbSeg("socpmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}
@@ -11713,6 +11746,90 @@ function renderSocPlayers() {
     <p class="pp-note">${esc(SOC_PNOTES[S.group])} Stats cover ${socWinText(S.win, { l10: 10, l5: 5 }[S.win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
   updateFit();
 }
+
+/* ---------- one club: place in the table, stats with league ranks, matches, players ---------- */
+const sct = Object.assign({ win: "season", mode: "tot", group: "att", sort: "g", dir: "best" }, load("st.socTeam", {}), { id: null, from: null });
+const socSaveT = () => { const { id, from, ...keep } = sct; save("st.socTeam", keep); };
+function openSocTeam(id) { sct.from = state.view; location.hash = `#${SOC}team-${id}`; }
+const SOC_TNAMES = { gf: "Goals", xgf: "Expected goals (xG)", npxg: "xG without penalties", xgsp: "xG from set pieces", sh: "Shots", sot: "Shots on target", kp: "Chances created", bc: "Big chances created", tbox: "Touches in opp. box",
+  ga: "Goals against", xga: "Expected goals against", cs: "Clean sheets", sha: "Shots faced", sota: "Shots on target faced", bca: "Big chances allowed", tki: "Tackles + interceptions", hiw: "Balls won up high",
+  poss: "Possession", pas: "Passes", cmpp: "Passes completed", f3: "Final-third entries", cor: "Corners", fc: "Fouls", yc: "Yellow cards", rc: "Red cards" };
+const SOC_PCOLS = [["apps", "GP", "matches", o => o.apps, "t", 1], ["min", "MIN", "minutes", o => o.min, "t", 1]];
+function renderSocTeam() {
+  const box = document.getElementById("socteam-body"), D = socD(), id = sct.id, t = D.season.teams[id], S = sct;
+  document.getElementById("headline").textContent = t ? t.name : "Club not found";
+  document.getElementById("updated").textContent = t ? `${socStatsThrough()}, updated daily. The table and today's scores are live.` : "";
+  if (!t) { box.innerHTML = `<div class="gd-msg">This club isn't in the ${esc(SOC_LEAGUES[SOC].name)} this season.</div>`; return; }
+  S.win = socPick(S.win, SOC_WINDOWS, "season"); S.group = socPick(S.group, SOC_PGROUPS, "att");
+  socLive(); socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
+  const T = socTableRows(), all = socMatches(), n = Object.keys(D.season.teams).length;
+  const rankCls = rk => rk <= 5 ? "rk-good" : rk > n - 5 ? "rk-bad" : "";
+
+  // place in the table
+  let head = "", tiles = `<div class="gd-msg">Loading the table…</div>`;
+  if (T) {
+    const me = T.rows.find(r => r.id === id), zone = me && socZone(me.zone);
+    const split = r => { const o = { id: r.id, h: [0, 0, 0], a: [0, 0, 0], hp: 0, ap: 0, cs: 0 };
+      for (const m of socOfTeam(T.done, r.id)) { const s = socSide(m, r.id), k = s.home ? "h" : "a"; o[k]["WDL".indexOf(s.r)]++; o[k + "p"] += s.r === "W" ? 3 : s.r === "D" ? 1 : 0; if (!s.ga) o.cs++; }
+      return o; };
+    const sp = T.rows.map(split), mine = sp.find(o => o.id === id);
+    if (me) {
+      const tile = (l, v, list, f, sub, less) => { const my = f(list.find(o => o.id === id)), rk = 1 + list.filter(o => less ? f(o) < my : f(o) > my).length, tied = list.filter(o => f(o) === my).length > 1;
+        return `<div class="mt-tile"><small>${l}</small><b>${v}</b><span class="${rankCls(rk)}">${tied ? "T-" : ""}${ordinal(rk)}</span>${sub ? `<em>${sub}</em>` : ""}</div>`; };
+      const per = v => me.p ? `${(v / me.p).toFixed(2)} a match` : "", rec = a => a.join("-");
+      tiles = `<div class="mt-tiles">
+        <div class="mt-tile"><small>Points</small><b>${me.pts}</b><span class="${rankCls(me.rank)}">${ordinal(me.rank)}</span><em>${per(me.pts)}</em></div>
+        ${tile("Wins", me.w, T.rows, r => r.w)}${tile("Goals for", me.gf, T.rows, r => r.gf, per(me.gf))}${tile("Goals against", me.ga, T.rows, r => r.ga, per(me.ga), true)}
+        ${tile("Goal difference", signed(me.gf - me.ga, 0), T.rows, r => r.gf - r.ga)}${tile("Clean sheets", mine.cs, sp, o => o.cs)}
+        ${tile("Home points", mine.hp, sp, o => o.hp, rec(mine.h))}${tile("Away points", mine.ap, sp, o => o.ap, rec(mine.a))}</div>
+        <p class="pp-note">Ranked among the ${n} clubs (T- means level with another club); for goals against, fewer ranks higher.${me.now ? " Points, wins and goals count the match being played now as it stands." : ""}${me.ded ? ` Points include a ${me.ded}-point deduction.` : ""}</p>`;
+      head = `<div class="pp-head mt-head"><div class="mt-logo">${socLogo(id, 96)}</div><div class="pp-id">${zone ? `<div class="pp-team soc-key"><span><i class="z-${zone}"></i>${esc(me.zone)}</span></div>` : ""}
+        <dl class="pp-facts"><div><dt>Position</dt><dd>${ordinal(me.rank)}</dd></div><div><dt>Points</dt><dd>${me.pts}</dd></div><div><dt>Won-drawn-lost</dt><dd>${me.w}-${me.d}-${me.l}</dd></div><div><dt>Form</dt><dd><span class="soc-form">${socForm(socOfTeam(T.done, id), id) || "—"}</span></dd></div></dl></div></div>`;
+    }
+  }
+
+  // stats with league ranks
+  const list = socTeamRows(S.win), r = list.find(o => o.id === id);
+  const cards = r ? [["att", "Attack"], ["def", "Defense"], ["pas", "Possession"], ["dis", "Discipline"]].map(([g, h]) => { const stats = SOC_TSTATS[g]; socRank(list, stats);
+    return `<div class="sct-card"><h3>${h}</h3>${stats.map(([k, , , , fm, d]) => { const v = r["_" + k], rk = r[k + "Rk"];
+      return `<div class="sct-row"><span>${SOC_TNAMES[k]}</span><b>${v == null ? "—" : fm(v)}</b><em class="${d && rk ? rankCls(rk) : ""}">${rk ? ordinal(rk) : ""}</em></div>`; }).join("")}</div>`; }).join("") : "";
+
+  // matches
+  const own = socOfTeam(all, id), now = own.filter(m => m.st === "in" && D.live[m.id]), next = own.filter(m => m.st === "pre" && Date.parse(m.date) > Date.now() - 3 * 3600e3).slice(0, 3), last = own.filter(m => m.st === "post").slice(-5).reverse();
+  const block = (h, l) => l.length ? `<h3 class="dc-h">${h}</h3><div class="qblog-wrap fx-list">${l.map(m => socFxRow(m, true)).join("")}</div>` : "";
+
+  // players
+  let players = `<div class="gd-msg">${D.err.players ? "Couldn't load the player stats." : "Loading players…"}</div>`;
+  if (D.players) {
+    const gk = S.group === "gk", p90 = S.mode === "p90", stats = [...SOC_PCOLS, ...SOC_PSTATS[S.group]];
+    if (!stats.some(x => x[0] === S.sort)) { S.sort = S.group === "dis" ? "yc" : SOC_PSTATS[S.group][0][0]; S.dir = S.group === "dis" ? "worst" : "best"; }
+    const rows = socPlayerRows(S.win, id).filter(o => !gk || o.pos === "G");
+    socPct(rows, socPlayerRows(S.win), SOC_PSTATS[S.group], p90);
+    for (const o of rows) { o._apps = o.apps; o._min = o.min; }
+    const k0 = "_" + S.sort, dir = stats.find(x => x[0] === S.sort)[5] * (S.dir === "best" ? 1 : -1);
+    rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || b.min - a.min);
+    players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b>${esc(o.name)}</b><span>${SOC_POSN[o.pos] || "—"}</span></div></div></td>${
+      stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${kind === "t" ? "" : mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 1}" class="ploading">No players yet.</td></tr>`}</tbody></table></div>
+      <p class="pp-note">Tap a column to sort by it, and again to flip the order. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.</p>`;
+  }
+  const left = box.querySelector(".table-box")?.scrollLeft || 0;
+  box.innerHTML = `${head}
+    <div class="pp-section"><h2>In the table</h2>${tiles}</div>
+    <div class="pp-section"><h2>Team stats</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctwin", SOC_WINDOWS, S.win, "Matches counted for team and player stats")}</div>${cards ? `<div class="sct-cards" style="--tc:${smColor(id)}">${cards}</div><p class="pp-note">Per match over ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, ranked against the other clubs (green top 5, red bottom 5). Possession, passes and tackles are a matter of style, so they carry no color.</p>` : `<div class="gd-msg">No matches yet.</div>`}</div>
+    <div class="pp-section"><h2>Players</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}${mlbSel("sct-group", "Stats", SOC_PGROUPS, S.group)}</div>${players}</div>
+    <div class="pp-section"><h2>Matches</h2>${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
+  updateFit();
+  const tb = box.querySelector(".table-box"); if (tb && left) tb.scrollLeft = left;
+}
+document.getElementById("sct-back").addEventListener("click", () => setView(isSocView(sct.from) && sct.from !== "socteam" ? sct.from : "soctable"));
+document.getElementById("view-socteam").addEventListener("click", e => {
+  const w = e.target.closest("button[data-sctwin]"), m = e.target.closest("button[data-sctmode]"), so = e.target.closest("button[data-sctsort]");
+  if (e.target.id === "sct-fix") { socf.team = sct.id; socf.more = false; socSaveF(); location.hash = `#${SOC}fixtures`; window.scrollTo(0, 0); return; }
+  if (w) sct.win = w.dataset.sctwin; else if (m) sct.mode = m.dataset.sctmode; else if (so) socSortBy(sct, so.dataset.sctsort); else return;
+  socSaveT(); render();
+});
+document.getElementById("view-socteam").addEventListener("change", e => { if (e.target.id === "sct-group") { sct.group = e.target.value; socSaveT(); render(); } });
+document.getElementById("view-socteam").addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
@@ -11896,7 +12013,7 @@ smDlg.addEventListener("click", e => {
 smCard.addEventListener("click", e => { if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
 smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
 for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
-for (const v of ["soctable", "socfixtures"]) {
+for (const v of ["soctable", "socfixtures", "socteam"]) {
   document.getElementById("view-" + v).addEventListener("click", e => { const f = e.target.closest("[data-socmatch]"); if (f) openSocMatch(f.dataset.socmatch); });
   document.getElementById("view-" + v).addEventListener("keydown", e => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches("div[data-socmatch]")) { e.preventDefault(); openSocMatch(e.target.dataset.socmatch); }
@@ -11912,7 +12029,7 @@ function renderSoccer() {
     document.getElementById(state.view + "-body").innerHTML = `<div class="gd-msg">${D.err.season ? `Couldn't load the ${SOC_LEAGUES[SOC].name} data.` : "Loading…"}</div>`;
     return;
   }
-  ({ soctable: renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers })[state.view]();
+  ({ soctable: renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam })[state.view]();
 }
 document.getElementById("league-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-league]");
@@ -11921,7 +12038,7 @@ document.getElementById("league-tabs").addEventListener("click", e => {
 });
 for (const v of ["soctable", "socteams"]) document.getElementById("view-" + v).addEventListener("click", e => {
   const t = e.target.closest("button[data-socteam]");
-  if (t) { socf.team = t.dataset.socteam; socf.more = false; socSaveF(); location.hash = `#${SOC}fixtures`; window.scrollTo(0, 0); }
+  if (t) openSocTeam(t.dataset.socteam);
 });
 document.getElementById("view-socfixtures").addEventListener("click", e => {
   const b = e.target.closest("button[data-socftab]");
@@ -11964,7 +12081,7 @@ const viewFromHash = () => {
     return VIEWS.includes(h) ? h : "mlblive";
   }
   const sl = Object.keys(SOC_LEAGUES).find(k => h.startsWith(k));
-  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); return VIEWS.includes(h) ? h : "soctable"; }
+  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable"; return VIEWS.includes(h) ? h : "soctable"; }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
   else if (h.startsWith("cfb")) switchLeague("cfb");
   else if (h.startsWith("cbb")) { switchBb("ncaab"); h = h.slice(3); }
@@ -12013,6 +12130,7 @@ function setView(v) {
   if (state.view === "team" && !state.bbTeam) state.view = "stats";
   if (state.view === "mlbplayer" && !state.mlbId) state.view = "mlbhitters";
   if (state.view === "mlbteam" && !state.mlbTeamAbbr) state.view = "mlbteams";
+  if (state.view === "socteam" && !sct.id) state.view = "soctable";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
   if (state.view === "cfbpayroll" && FB !== "nfl") state.view = "cfbplayers";  // salary caps: NFL only
@@ -12027,13 +12145,13 @@ function setView(v) {
     : state.view === "mlbdepth" && mdep.team ? "#mlbdepth-" + mdep.team : state.view === "mlbfarm" && mfarm.team ? "#mlbfarm-" + mfarm.team : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
   if (!isFbView(state.view) && !isMlbView(state.view) && !isSocView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
-  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3);
+  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3) + (state.view === "socteam" ? "-" + sct.id : "");
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }
   if (state.view === "cfbteam") { state.ctFromApp = prev != null ? true : state.ctFromApp; window.scrollTo(0, 0); }
   if (state.view === "team") { state.btFromApp = prev != null ? true : state.btFromApp; window.scrollTo(0, 0); }
-  if ((state.view === "mlbplayer" || state.view === "mlbteam") && prev !== state.view) window.scrollTo(0, 0);
+  if (["mlbplayer", "mlbteam", "socteam"].includes(state.view) && prev !== state.view) window.scrollTo(0, 0);
   if (state.view !== "mlblive") clearTimeout(mlbLive.timer);
   if (!isSocView(state.view)) clearTimeout(soc.timer);
   render();
