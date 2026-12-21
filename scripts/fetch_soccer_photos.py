@@ -5,7 +5,8 @@ Reads data/epl/players.json and writes data/epl/photos.json:
 
 A Wikipedia page counts only if its short description says footballer and gives the birth year ESPN has, so a
 namesake's photo isn't used. Players without a match are tried again after RETRY_DAYS. If Wikipedia says to slow
-down, the script waits as long as it asks, and after a few times stops and leaves the rest for the next run.
+down, the script waits as long as it asks. After a few times, or when its time is up, it saves what it has and leaves
+the rest for the next run.
 
 Run: python3 scripts/fetch_soccer_photos.py          (add "espn" to skip Wikipedia)
 """
@@ -30,6 +31,9 @@ RETRY_DAYS = 30
 PAUSE = 3          # seconds between Wikipedia requests
 MAX_WAIT = 90      # longest wait Wikipedia can ask for before we give up for the day
 MAX_SEARCHES = 80  # one request each, so spread a new season's over a few runs
+LOOKUP_TIME = 330  # seconds of looking up in all, waits included; the workflow stops this script at 10 minutes, before it could save
+CREDIT_TIME = 120  # and this much more for the photos' credits
+deadline = 0.0     # set in update()
 
 
 class Stop(Exception):
@@ -51,6 +55,8 @@ def espn_has(pid):
 def wiki(**params):
     url = API + "?" + urllib.parse.urlencode({"action": "query", "format": "json", "formatversion": 2, **params})
     for attempt in range(4):
+        if time.monotonic() + PAUSE > deadline:
+            raise Stop("Out of time for today")
         time.sleep(PAUSE)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
@@ -60,7 +66,7 @@ def wiki(**params):
                 raise Stop(f"Wikipedia answered {e.code}")
             after = e.headers.get("Retry-After", "")
             wait = int(after) + 1 if after.isdigit() else 20 * (attempt + 1)
-            if attempt == 3 or wait > MAX_WAIT:
+            if attempt == 3 or wait > MAX_WAIT or time.monotonic() + wait > deadline:
                 raise Stop("Wikipedia asked us to slow down")
             print(f"  Wikipedia is busy; waiting {wait}s", file=sys.stderr)
             time.sleep(wait)
@@ -131,6 +137,7 @@ def credits(files):
 
 
 def update(folder, use_wiki):
+    global deadline
     src, path = ROOT / folder / "players.json", ROOT / folder / "photos.json"
     if not src.exists():
         return
@@ -147,10 +154,12 @@ def update(folder, use_wiki):
 
     if use_wiki and todo:
         found, done = {}, set()
+        deadline = time.monotonic() + LOOKUP_TIME
         try:
             find_pages(players, todo, found, done)
         except Stop as e:
             print(f"  {e}; the rest wait for the next run", file=sys.stderr)
+        deadline = time.monotonic() + CREDIT_TIME
         try:
             by = credits({p["pageimage"] for p in found.values()}) if found else {}
         except Stop as e:  # no photo goes up without its credit

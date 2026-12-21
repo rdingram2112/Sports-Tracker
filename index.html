@@ -11842,7 +11842,7 @@ const smDlg = document.getElementById("soc-dialog"), smCard = document.getElemen
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const smMatch = () => socMatches().find(m => m.id === sm.id);
 function openSocMatch(id) {
-  if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null });
+  if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null, on: false });
   sm.tab = "lineup";
   smDlg.showModal();
   socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
@@ -11857,7 +11857,9 @@ function loadSocMatch() {
     .finally(() => {
       if (sm.id !== id || !smDlg.open) return;
       const m = smMatch();
-      if (smState() === "in") { for (const k in sm.core) sm.core[k].old = true; }  // read again when next shown
+      const on = smState() === "in";
+      if (on || sm.on) { for (const k in sm.core) sm.core[k].old = true; }  // read again when next shown; once more after the final whistle
+      sm.on = on;
       renderSocMatch();
       if (sm.err || smState() === "in" || (m && m.st === "pre" && new Date(m.date) - Date.now() < 2 * 3600e3)) sm.timer = setTimeout(function again() { if (document.hidden) sm.timer = setTimeout(again, 30000); else loadSocMatch(); }, 30000);
     });
@@ -11866,10 +11868,11 @@ const smState = () => sm.sum?.header?.competitions?.[0]?.status?.type?.state || 
 // stats as {key: number}, straight from ESPN for a match the daily files don't have
 function smCore(key, path, cols, espn) {
   const c = sm.core[key] ||= {}, id = sm.id;
+  if (!espn.length) { c.err = true; return null; }  // saved data without ESPN's names for the stats: say so, don't show zeros
   if (!c.loading && (c.old || (!c.v && !c.err))) {
     c.loading = true; c.old = false;
     smJson(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/events/${id}/competitions/${id}/competitors/${path}`)
-      .then(j => { const have = Object.fromEntries((j.splits?.categories || []).flatMap(x => x.stats || []).map(s => [s.name, s.value])); c.v = Object.fromEntries(cols.map((k, i) => [k, Number(have[espn[i]]) || 0])); c.err = false; })
+      .then(j => { const have = Object.fromEntries((j.splits?.categories || []).flatMap(x => x.stats || []).map(s => [s.name, s.value])); c.v = Object.fromEntries(cols.map((k, i) => [k, Number(have[espn[i]]) || 0])); c.err = false; c.at = Date.now(); })
       .catch(() => { c.err = true; })
       .finally(() => { c.loading = false; if (sm.id === id && smDlg.open) { clearTimeout(sm.paint); sm.paint = setTimeout(renderSocMatch, 80); } });
   }
@@ -11909,7 +11912,7 @@ const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return 
 // a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
 // says who has an ESPN photo and who has an openly licensed one from Wikipedia
 const smWiki = id => socD().photos?.wiki?.[id];
-const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/upload\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
+const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
 const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
 const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
   e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
@@ -11952,7 +11955,8 @@ function smTeamHtml(m) {
   const T = smTeamStats(m);
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
   for (const t of T) t.cmpp = t.pas ? t.cmp / t.pas * 100 : 0;
-  return smCompare(m, SM_TEAM.map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)]));
+  return smCompare(m, SM_TEAM.map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
+    (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
 const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["kp", "CC"], ["bc", "BCC"], ["box", "BOX"], ["pas", "PASS"], ["cmpp", "CMP%", "%"]];
 function smPlayersHtml(m, rosters, ev) {
