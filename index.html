@@ -476,7 +476,7 @@ tbody tr:hover td { background: var(--head-bg); }
 .live-card .open-hint { padding: 0 14px 10px; font-size: 12px; color: var(--muted); }
 
 /* Box score popup */
-#game-dialog, #mlb-dialog {
+#game-dialog, #mlb-dialog, #soc-dialog, #soc-card {
   width: min(1000px, calc(100vw - 24px));
   max-width: none; /* browsers cap dialogs narrower by default */
   max-height: calc(100dvh - 24px);
@@ -487,7 +487,7 @@ tbody tr:hover td { background: var(--head-bg); }
   color: var(--fg);
   overflow: hidden;
 }
-#game-dialog::backdrop, #mlb-dialog::backdrop { background: rgba(8, 12, 18, 0.55); }
+#game-dialog::backdrop, #mlb-dialog::backdrop, #soc-dialog::backdrop, #soc-card::backdrop { background: rgba(8, 12, 18, 0.55); }
 .gd { display: grid; grid-template-rows: auto 1fr; max-height: calc(100dvh - 26px); }
 .gd > *, .gd-head > * { min-width: 0; }
 .gd-head {
@@ -564,7 +564,7 @@ tbody tr:hover td { background: var(--head-bg); }
   .gd-toggle { padding: 6px 8px; font-size: 12px; }
   /* Buttons get their own row above the score so nothing pushes the popup off screen */
   .gd-head { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
-  #game-dialog, #mlb-dialog { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
+  #game-dialog, #mlb-dialog, #soc-dialog, #soc-card { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
   .gd { max-height: calc(100dvh - 14px); }
   .gd-body { padding-inline: 8px; }
   .gd-actions { justify-content: space-between; }
@@ -1499,7 +1499,7 @@ tr.team-row.open > td, tr.prow.open > td { background: var(--row-hover); }
 .pp-facts dd { font-size: 16px; }
 
 /* Box score popup */
-dialog#game-dialog, dialog#mlb-dialog { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
+dialog#game-dialog, dialog#mlb-dialog, dialog#soc-dialog, dialog#soc-card { border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
 .gd-close { border-radius: 999px; }
 /* Search */
 .search-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
@@ -1971,6 +1971,52 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .fx .won { font-weight: 700; }
 .fx-s { text-align: center; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; } .fx-s span { padding: 0 4px; color: var(--muted); }
 .fx-s.dim { color: var(--muted); font-size: 16px; font-weight: 500; }
+.fx { cursor: pointer; } .fx:hover { background: var(--row-hover); } .fx:focus-visible { outline: 2px dashed var(--accent); outline-offset: -3px; }
+/* match popup */
+#sm-title { display: grid; gap: 2px; }
+#sm-body, #sc-body { display: block; } #sm-body > * + *, #sc-body > * + * { margin-top: 12px; }
+#soc-card { width: min(560px, calc(100vw - 24px)); }
+.sm-goals { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; }
+.sm-goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; font-size: 14px; } .sm-goals ul:first-child { text-align: right; }
+.sm-goals small { display: block; color: var(--muted); } .sm-goals .linkish { font-weight: 600; text-align: inherit; } .sm-goals small .linkish { font-weight: 400; }
+.sm-xg { display: flex; gap: 8px; align-items: baseline; align-self: start; font-variant-numeric: tabular-nums; } .sm-xg small { color: var(--muted); }
+.pitch-cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .pitch-cap > span { display: inline-flex; align-items: center; gap: 6px; } .pitch-cap b { color: var(--accent); }
+.pitch { position: relative; height: 540px; overflow: hidden; background: repeating-linear-gradient(90deg, #0b7a2a 0 8.333%, #0a6e26 8.333% 16.666%); }
+.pitch-l { position: absolute; inset: 10px; border: 2px solid rgba(255,255,255,.55); }
+.pitch-l i { position: absolute; border: 2px solid rgba(255,255,255,.55); box-sizing: border-box; }
+.pl-half { left: 50%; top: -2px; bottom: -2px; border-width: 0 0 0 2px !important; margin-left: -1px; }
+.pl-circ { width: 130px; height: 130px; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50% !important; }
+.pl-box { width: 15.7%; height: 59%; top: 20.5%; } .pl-six { width: 5.2%; height: 27%; top: 36.5%; }
+.pitch-l .h { left: -2px; } .pitch-l .a { right: -2px; }
+.pitch .sp { position: absolute; left: var(--hx); top: var(--hy); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 92px; padding: 0; background: none; border: 0; color: #fff; cursor: pointer; font: 600 13px/1.1 var(--font-body); }
+.sp:hover .sf, .sp:focus-visible .sf { border-color: #fff; }
+.sp-f { position: relative; }
+.sp-n { max-width: 100%; padding: 1px 4px; background: rgba(0,0,0,.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf { position: relative; display: grid; place-items: center; flex: none; width: var(--fs); height: var(--fs); background: #14142e; border: 3px solid var(--tc, var(--line)); overflow: hidden; color: #fff; }
+.sf i { font: 700 calc(var(--fs) * .45)/1 var(--font-display); font-style: normal; }
+.sf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; background: #2a2a5e; }
+.sp-b { position: absolute; right: -14px; top: -6px; display: grid; gap: 2px; justify-items: start; } .sp-b.in { position: static; display: inline-flex; vertical-align: middle; align-items: center; }
+.sp-b b { font: 700 11px/14px var(--font-body); padding: 0 2px; background: #000; color: #fff; } .sp-b .as { background: #fcfcfc; color: #000; } .sp-b .og { background: #a80020; }
+.sp-b i { width: 9px; height: 12px; } .sp-b .yc { background: #f8d800; } .sp-b .rc { background: #f80020; }
+.sp-off { position: absolute; left: -16px; bottom: -3px; font: 600 11px/13px var(--font-body); padding: 0 2px; background: #000; color: #ff9a9a; }
+.sm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.sm-sub { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 0; text-align: left; font: 14px/1.25 var(--font-body); color: var(--fg); background: none; border: 0; cursor: pointer; } .sm-sub:hover b { color: var(--accent); } .sm-sub small { display: block; color: var(--muted); }
+.sm-cmp { display: grid; gap: 11px; }
+.sm-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: baseline; gap: 4px 8px; font-variant-numeric: tabular-nums; } .sm-row span { text-align: center; color: var(--muted); font-size: 14px; } .sm-row b { font-weight: 500; } .sm-row b:nth-of-type(2) { text-align: right; } .sm-row .up { color: var(--accent); font-weight: 700; }
+.sm-row > i { grid-column: 1 / -1; display: flex; gap: 3px; height: 6px; } .sm-row u { min-width: 2px; }
+.sm-ptab { min-width: 100%; } .sm-ptab td:first-child { white-space: nowrap; } .sm-ptab tbody tr { cursor: pointer; }
+.sc-head { display: flex; gap: 14px; align-items: center; } .sc-head h2 { margin: 0; font: 700 22px var(--font-display); } .sc-head p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .sc-grid div { display: grid; gap: 1px; padding: 8px 10px; background: var(--surface-2); } .sc-grid b { font: 700 21px/1.1 var(--font-display); } .sc-grid b small { font-size: 13px; color: var(--muted); } .sc-grid span { font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) {
+  .pitch { height: 760px; background: repeating-linear-gradient(0deg, #0b7a2a 0 8.333%, #0a6e26 8.333% 16.666%); }
+  .pitch .sp { left: var(--vx); top: var(--vy); width: 66px; font-size: 12px; }
+  .sp .sf { width: 38px; height: 38px; }
+  .pl-half { left: -2px; right: -2px; top: 50%; bottom: auto; border-width: 2px 0 0 !important; margin: -1px 0 0; }
+  .pl-circ { width: 100px; height: 100px; }
+  .pl-box { width: 59%; height: 15.7%; left: 20.5% !important; right: auto !important; } .pl-six { width: 27%; height: 5.2%; left: 36.5% !important; right: auto !important; }
+  .pitch-l .h { top: -2px; } .pitch-l .a { top: auto; bottom: -2px; }
+}
+@media (max-width: 520px) { .sm-two { grid-template-columns: 1fr; gap: 6px; } }
 .fx .abbr { display: none; }
 @media (max-width: 480px) { .fx .full { display: none; } .fx .abbr { display: inline; } }
 .soc-stats .tteam .tn b span { font-size: inherit; color: inherit; }
@@ -2400,6 +2446,22 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
     </div>
   </section>
 
+  <dialog id="soc-dialog" class="gdlg" aria-labelledby="sm-title">
+    <div class="gd">
+      <div class="gd-head">
+        <div class="gd-title" id="sm-title"></div>
+        <div class="gd-actions">
+          <div class="seg gd-tabs" id="sm-tabs" role="group" aria-label="Match view"><button type="button" data-smtab="lineup">Line-ups</button><button type="button" data-smtab="team">Team stats</button><button type="button" data-smtab="players">Players</button></div>
+          <button type="button" class="gd-close" id="sm-close" aria-label="Close match">✕</button>
+        </div>
+      </div>
+      <div class="gd-body" id="sm-body"></div>
+    </div>
+  </dialog>
+  <dialog id="soc-card" class="gdlg" aria-label="Player match stats">
+    <div class="gd"><div class="gd-head"><div class="gd-title">Match stats</div><div class="gd-actions"><button type="button" class="gd-close" id="sc-close" aria-label="Close player">✕</button></div></div>
+      <div class="gd-body" id="sc-body"></div></div>
+  </dialog>
   <dialog id="mlb-dialog" class="gdlg" aria-labelledby="mg-title">
     <div class="gd">
       <div class="gd-head">
@@ -11370,7 +11432,7 @@ function socGet(key, url, parse, maxAge) {
     D.loading[key] = true; D.at[key] = Date.now();
     fetch(url, { cache: maxAge == null ? "no-cache" : "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(j => { D[key] = parse ? parse(j) : j; D.err[key] = false; }).catch(() => { D.err[key] = true; })
-      .finally(() => { D.loading[key] = false; if (isSocView(state.view)) render(); });
+      .finally(() => { D.loading[key] = false; if (isSocView(state.view)) render(); if (smDlg.open && (key === "players" || key === "photos")) renderSocMatch(); });
   }
   return D[key] || null;
 }
@@ -11459,7 +11521,7 @@ const socLocalDay = d => new Date(d).toLocaleDateString("en-CA");
 function renderSocFixtures() {
   const box = document.getElementById("socfixtures-body"), D = socD();
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${socf.tab === "res" ? "results" : "fixtures"}`;
-  document.getElementById("updated").textContent = "Kickoffs in your time zone. Live scores from ESPN refresh every 30 seconds.";
+  document.getElementById("updated").textContent = "Kickoffs in your time zone. Tap a match for line-ups and stats. Live scores refresh every 30 seconds.";
   socLive();
   if (socf.team !== "all" && !D.season.teams[socf.team]) socf.team = "all";
   const today = socLocalDay(new Date()), xgi = D.season.tcols.indexOf("xg");
@@ -11481,7 +11543,7 @@ function renderSocFixtures() {
     const mid = played ? `${m.hs}<span>–</span>${m.as}` : m.st === "off" ? "P–P" : "v";
     const status = m.st === "in" ? `<span class="fx-live">${esc(m.clock || "Live")}</span>` : m.st === "post" ? "FT" : m.st === "off" ? "Off" : esc(time);
     const meta = m.st === "post" ? (m.t ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "");
-    return `<div class="fx${m.st === "in" ? " is-live" : ""}"><span class="fx-t">${status}</span>${club(m.h, m.st === "post" && m.hs > m.as, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${club(m.a, m.st === "post" && m.as > m.hs, "a")}<span class="fx-m">${meta}</span></div>`;
+    return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details"><span class="fx-t">${status}</span>${club(m.h, m.st === "post" && m.hs > m.as, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${club(m.a, m.st === "post" && m.as > m.hs, "a")}<span class="fx-m">${meta}</span></div>`;
   };
   const clubs = Object.entries(D.season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
   box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>
@@ -11516,7 +11578,7 @@ const SOC_TSTATS = {
   over: [["ppm", "PTS", "per match", r => r.pts / r.n, sf2, 1], ["gf", "GF", "goals for", r => r.gf / r.n, sf2, 1], ["ga", "GA", "goals against", r => r.ga / r.n, sf2, -1],
     ["xgf", "xG", "expected for", r => r.f.xg / r.n, sf2, 1], ["xga", "xGA", "expected ag.", r => r.x.xg / r.n, sf2, -1], ["xgd", "xGD", "xG − xGA", r => (r.f.xg - r.x.xg) / r.n, sfs2, 1], ["poss", "POSS", "possession", r => r.f.poss / r.n, sfPct, 0]],
   att: [["gf", "GF", "goals for", r => r.gf / r.n, sf2, 1], ["xgf", "xG", "expected goals", r => r.f.xg / r.n, sf2, 1], ["npxg", "npxG", "no penalties", r => r.f.npxg / r.n, sf2, 1], ["xgsp", "SP xG", "set pieces", r => r.f.xgsp / r.n, sf2, 1],
-    ["sh", "SH", "shots", r => r.f.sh / r.n, sf1, 1], ["sot", "SOT", "on target", r => r.f.sot / r.n, sf1, 1], ["bc", "BC", "big chances", r => r.f.bc / r.n, sf1, 1], ["tbox", "BOX", "box touches", r => r.f.box / r.n, sf1, 1]],
+    ["sh", "SH", "shots", r => r.f.sh / r.n, sf1, 1], ["sot", "SOT", "on target", r => r.f.sot / r.n, sf1, 1], ["kp", "CC", "chances created", r => r.f.kp / r.n, sf1, 1], ["bc", "BCC", "big chances cr.", r => r.f.bc / r.n, sf1, 1], ["tbox", "BOX", "box touches", r => r.f.box / r.n, sf1, 1]],
   def: [["ga", "GA", "goals against", r => r.ga / r.n, sf2, -1], ["xga", "xGA", "expected ag.", r => r.x.xg / r.n, sf2, -1], ["cs", "CS%", "clean sheets", r => r.cs / r.n * 100, sfPct, 1], ["sha", "SHA", "shots faced", r => r.x.sh / r.n, sf1, -1],
     ["sota", "SOTA", "on target ag.", r => r.x.sot / r.n, sf1, -1], ["bca", "BCA", "big ch. against", r => r.x.bc / r.n, sf1, -1], ["tki", "T+I", "tackles + int.", r => (r.f.tkl + r.f.int) / r.n, sf1, 0], ["hiw", "HIGH", "won up high", r => r.f.hiw / r.n, sf1, 1]],
   pas: [["poss", "POSS", "possession", r => r.f.poss / r.n, sfPct, 0], ["pas", "PASS", "passes", r => r.f.pas / r.n, v => String(Math.round(v)), 0], ["cmpp", "CMP%", "completed", r => r.f.pas ? r.f.cmp / r.f.pas * 100 : null, sfPct, 1],
@@ -11560,8 +11622,8 @@ function renderSocTeams() {
 /* ---------- player stats ---------- */
 // kind: n = count, x = expected goals and the like (decimals), s = signed, r = rate (the same per 90 or in total)
 const SOC_PSTATS = {
-  att: [["g", "G", "goals", o => o.g, "n", 1], ["xg", "xG", "expected goals", o => o.xg, "x", 1], ["gxg", "G−xG", "finishing", o => o.g - o.xg, "s", 1], ["npxg", "npxG", "no penalties", o => o.npxg, "x", 1], ["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["sh", "SH", "shots", o => o.sh, "n", 1], ["sot", "SOT", "on target", o => o.sot, "n", 1]],
-  cre: [["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["kp", "KP", "key passes", o => o.kp, "n", 1], ["bc", "BC", "big chances", o => o.bc, "n", 1], ["f3", "FTP", "final-third passes", o => o.f3, "n", 1], ["prg", "PRG", "prog. carries", o => o.prg, "n", 1], ["drb", "DRB", "dribbles won", o => o.drb, "n", 1], ["cmpp", "CMP%", "passes completed", o => o.pas ? o.cmp / o.pas * 100 : null, "r", 1]],
+  att: [["g", "G", "goals", o => o.g, "n", 1], ["xg", "xG", "expected goals", o => o.xg, "x", 1], ["gxg", "G−xG", "finishing", o => o.g - o.xg, "s", 1], ["npxg", "npxG", "no penalties", o => o.npxg, "x", 1], ["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["sh", "SH", "shots", o => o.sh, "n", 1], ["sot", "SOT", "on target", o => o.sot, "n", 1], ["box", "BOX", "opp. box touches", o => o.box, "n", 1]],
+  cre: [["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["kp", "CC", "chances created", o => o.kp, "n", 1], ["bc", "BCC", "big chances cr.", o => o.bc, "n", 1], ["f3", "FTP", "final-third passes", o => o.f3, "n", 1], ["prg", "PRG", "prog. carries", o => o.prg, "n", 1], ["drb", "DRB", "dribbles won", o => o.drb, "n", 1], ["cmpp", "CMP%", "passes completed", o => o.pas ? o.cmp / o.pas * 100 : null, "r", 1]],
   def: [["tkl", "TKL", "tackles", o => o.tkl, "n", 1], ["int", "INT", "interceptions", o => o.int, "n", 1], ["blk", "BLK", "blocks", o => o.blk, "n", 1], ["clr", "CLR", "clearances", o => o.clr, "n", 1], ["rec", "REC", "recoveries", o => o.rec, "n", 1], ["aw", "AER", "aerials won", o => o.aw, "n", 1], ["dup", "DUEL%", "duels won", o => o.du ? o.duw / o.du * 100 : null, "r", 1]],
   gk: [["psx", "PREV", "goals prevented", o => o.xgotc - o.gc, "s", 1], ["svp", "SV%", "save rate", o => o.sv + o.gc ? o.sv / (o.sv + o.gc) * 100 : null, "r", 1], ["sv", "SV", "saves", o => o.sv, "n", 1], ["gc", "GA", "goals against", o => o.gc, "n", -1], ["xgotc", "xGOT", "faced", o => o.xgotc, "x", -1], ["cs", "CS", "clean sheets", o => o.cs, "n", 1]],
   dis: [["fc", "FOUL", "fouls", o => o.fc, "n", -1], ["yc", "YC", "yellow cards", o => o.yc, "n", -1], ["rc", "RC", "red cards", o => o.rc, "n", -1]],
@@ -11571,7 +11633,7 @@ const SOC_POS = [["all", "All positions"], ["F", "Forwards"], ["M", "Midfielders
 const SOC_POSN = { G: "GK", D: "DF", M: "MF", F: "FW" };
 const SOC_PNOTES = {
   att: "xG adds up how likely each of his shots was to go in; G−xG above zero means he has scored more than his chances were worth.",
-  cre: "xA is how likely his passes were to become assists. KP is passes that led to a shot.",
+  cre: "xA is how likely his passes were to become assists. CC is chances created: passes that led to a shot, assists included. BCC is the big ones, where a goal should be expected.",
   def: "Defending counts run higher for players whose clubs have less of the ball.",
   gk: "PREV is goals prevented: the expected goals of the on-target shots he faced (xGOT) minus the goals he let in. SV% is saves out of saves plus goals.",
   dis: "Fewer ranks higher in the bars; the list starts with the most.",
@@ -11621,6 +11683,194 @@ function renderSocPlayers() {
     <p class="pp-note">${esc(SOC_PNOTES[S.group])} Stats cover ${socWinText(S.win, { l10: 10, l5: 5 }[S.win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
   updateFit();
 }
+/* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
+   Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
+   update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
+const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null };
+const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
+const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const smMatch = () => socMatches().find(m => m.id === sm.id);
+function openSocMatch(id) {
+  if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null });
+  sm.tab = "lineup";
+  smDlg.showModal();
+  socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
+  loadSocMatch();
+  renderSocMatch();
+}
+function loadSocMatch() {
+  const id = sm.id;
+  clearTimeout(sm.timer);
+  smJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${SOC_LEAGUES[SOC].espn}/summary?event=${id}`)
+    .then(j => { if (sm.id === id) { sm.sum = j; sm.err = false; } }).catch(() => { if (sm.id === id && !sm.sum) sm.err = true; })
+    .finally(() => {
+      if (sm.id !== id || !smDlg.open) return;
+      const m = smMatch();
+      if (smState() === "in") { for (const k in sm.core) sm.core[k].old = true; }  // read again when next shown
+      renderSocMatch();
+      if (sm.err || smState() === "in" || (m && m.st === "pre" && new Date(m.date) - Date.now() < 2 * 3600e3)) sm.timer = setTimeout(function again() { if (document.hidden) sm.timer = setTimeout(again, 30000); else loadSocMatch(); }, 30000);
+    });
+}
+const smState = () => sm.sum?.header?.competitions?.[0]?.status?.type?.state || smMatch()?.st || "pre";
+// stats as {key: number}, straight from ESPN for a match the daily files don't have
+function smCore(key, path, cols, espn) {
+  const c = sm.core[key] ||= {}, id = sm.id;
+  if (!c.loading && (c.old || (!c.v && !c.err))) {
+    c.loading = true; c.old = false;
+    smJson(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/events/${id}/competitions/${id}/competitors/${path}`)
+      .then(j => { const have = Object.fromEntries((j.splits?.categories || []).flatMap(x => x.stats || []).map(s => [s.name, s.value])); c.v = Object.fromEntries(cols.map((k, i) => [k, Number(have[espn[i]]) || 0])); c.err = false; })
+      .catch(() => { c.err = true; })
+      .finally(() => { c.loading = false; if (sm.id === id && smDlg.open) { clearTimeout(sm.paint); sm.paint = setTimeout(renderSocMatch, 80); } });
+  }
+  return c.v || null;
+}
+function smTeamStats(m) {
+  const S = socD().season, obj = a => Object.fromEntries(S.tcols.map((k, i) => [k, a[i]]));
+  if (m.t) return m.t.map(obj);
+  const out = [m.h, m.a].map(t => smCore("t" + t, `${t}/statistics`, S.tcols, S.tespn || []));
+  return out[0] && out[1] ? out : null;
+}
+function smPlayerStats(m, pid, tid) {
+  const P = socPlayers();
+  if (!P) return null;
+  if (sm.rowsFor !== m.id || sm.rowsSrc !== P) { sm.rowsFor = m.id; sm.rowsSrc = P; sm.rows = Object.fromEntries(P.rows.filter(r => r[0] === m.id).map(r => [r[1], r])); }
+  const r = sm.rows[pid], keys = P.cols.slice(3);
+  return r ? Object.fromEntries(keys.map((k, i) => [k, r[i + 3]])) : smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
+}
+// goals, cards and substitutions, by player
+function smEvents() {
+  const ev = { goals: [], by: {} }, of = id => (ev.by[id] ||= { g: 0, og: 0, a: 0, y: 0, r: 0 });
+  for (const k of sm.sum?.keyEvents || []) {
+    const t = k.type?.type || "", ps = (k.participants || []).map(p => p.athlete), min = k.clock?.displayValue || "";
+    if (!ps.length || k.shootout) continue;
+    if (k.scoringPlay) {
+      const own = t === "own-goal", as = own ? null : ps[1];
+      ev.goals.push({ min, team: k.team?.id, id: ps[0].id, name: ps[0].displayName, own, pen: /^penalty/.test(t), as });
+      of(ps[0].id)[own ? "og" : "g"]++; if (as) of(as.id).a++;
+    } else if (/yellow/.test(t)) of(ps[0].id).y++;
+    else if (/red/.test(t)) of(ps[0].id).r++;
+    else if (t === "substitution" && ps[1]) { of(ps[0].id).on = min; of(ps[0].id).forName = ps[1].displayName; of(ps[1].id).off = min; of(ps[1].id).byName = ps[0].displayName; }
+  }
+  return ev;
+}
+const smLast = n => { const w = n.trim().split(/\s+/); return w.length < 2 ? n : w.slice(/^(van|von|de|da|di|dos|den|der|el|le|la|ter|ten)$/i.test(w[1]) ? 1 : -1).join(" "); };
+const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return window.pxColor?.(c, true) || c; };
+// a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
+// says who has an ESPN photo and who has an openly licensed one from Wikipedia
+const smWiki = id => socD().photos?.wiki?.[id];
+const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/upload\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
+const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
+const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
+  e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
+
+/* Where each starter stands. ESPN gives a formation ("4-2-3-1") and a position ("CD-L", "AM-R"): order the
+   outfielders from the back, cut that into the formation's lines, then order each line from left to right.
+   Returns [player, depth 0 (own goal) to 1 (halfway), across 0 (his left) to 1]. */
+const SM_DEPTH = [[/^(CD|LB|RB|D)/, 1], [/^(SW|DM)/, 2], [/^(CM|LM|RM|M)/, 3], [/^AM/, 4], [/^(RF|LF|CF)/, 5], [/^F/, 6]];
+const smDepth = p => (SM_DEPTH.find(([re]) => re.test(p.position?.abbreviation || "")) || [0, 3])[1];
+const smAcross = p => { const a = p.position?.abbreviation || ""; return /^L/.test(a) ? -3 : /^R/.test(a) ? 3 : /-L$/.test(a) ? -1 : /-R$/.test(a) ? 1 : 0; };
+function smPlaces(side) {
+  const xi = side.roster.filter(p => p.starter), gk = xi.find(p => p.formationPlace === "1") || xi.find(p => p.position?.abbreviation === "G");
+  const out = xi.filter(p => p !== gk).sort((a, b) => smDepth(a) - smDepth(b)), lines = [];
+  let cut = (side.formation || "").split("-").map(Number);
+  if (cut.reduce((a, b) => a + b, 0) !== out.length) cut = [1, 2, 3, 4, 5, 6].map(d => out.filter(p => smDepth(p) === d).length).filter(Boolean);
+  for (const n of cut) lines.push(out.splice(0, n).sort((a, b) => smAcross(a) - smAcross(b)));
+  if (gk) lines.unshift([gk]);
+  return lines.flatMap((l, i) => l.map((p, j) => [p, (i + 0.5) / lines.length, l.length === 2 ? 0.3 + 0.4 * j : (j + 0.5) / l.length]));
+}
+function smPitchHtml(rosters, ev) {
+  const dot = (side, home) => smPlaces(side).map(([p, d, s]) => {
+    // sideways pitch: home attacks to the right; upright pitch (phones): home attacks down
+    const hx = home ? d / 2 : 1 - d / 2, hy = home ? s : 1 - s, vx = home ? 1 - s : s, vy = hx, e = ev.by[p.athlete.id];
+    return `<button type="button" class="sp" data-smplayer="${esc(p.athlete.id)}" aria-label="${esc(p.athlete.displayName)}: match stats" style="--hx:${(hx * 100).toFixed(1)}%;--hy:${(hy * 100).toFixed(1)}%;--vx:${(vx * 100).toFixed(1)}%;--vy:${(vy * 100).toFixed(1)}%;--tc:${smColor(side.team.id)}">
+      <span class="sp-f">${smFace(p, 44)}<span class="sp-b">${smBadges(e)}</span>${e?.off ? `<span class="sp-off" title="Substituted">▼${esc(e.off)}</span>` : ""}</span><span class="sp-n">${esc(smLast(p.athlete.displayName))}</span></button>`; }).join("");
+  const [h, a] = rosters, cap = r => `<span>${socLogo(r.team.id, 20)} ${esc(socTeam(r.team.id).short)} <b>${esc(r.formation || "")}</b></span>`;
+  return `<div class="pitch-cap">${cap(h)}${cap(a)}</div><div class="pitch"><div class="pitch-l"><i class="pl-half"></i><i class="pl-circ"></i><i class="pl-box h"></i><i class="pl-six h"></i><i class="pl-box a"></i><i class="pl-six a"></i></div>${dot(h, true)}${dot(a, false)}</div>`;
+}
+function smSubsHtml(rosters, ev) {
+  return `<div class="sm-two">${rosters.map(r => { const on = r.roster.filter(p => !p.starter && p.subbedIn).sort((a, b) => parseInt(ev.by[a.athlete.id]?.on) - parseInt(ev.by[b.athlete.id]?.on)), un = r.roster.filter(p => !p.starter && !p.subbedIn);
+    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span></button>`; }).join("") || `<p class="pp-note">None used${smState() === "in" ? " yet" : ""}.</p>`}
+      ${un.length ? `<p class="pp-note">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
+}
+const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penalties", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"], ["bcm", "Big chances missed"],
+  ["box", "Touches in opposition box"], ["poss", "Possession", "%"], ["pas", "Passes"], ["cmpp", "Passes completed", "%"], ["f3", "Final-third entries"], ["cor", "Corners"], ["tkl", "Tackles"], ["int", "Interceptions"], ["sv", "Saves"], ["fc", "Fouls"], ["yc", "Yellow cards"], ["rc", "Red cards"]];
+const smNum = (v, f) => v == null ? "—" : f === "%" ? Math.round(v) + "%" : f ? v.toFixed(f) : String(Math.round(v));
+const SM_LESS = /against|missed|Fouls|cards/;  // the smaller number is the better one
+const smCompare = (m, rows) => `<div class="sm-cmp">${rows.map(([l, a, b, ta, tb]) => { const s = Math.abs(a) + Math.abs(b), w = s ? Math.abs(a) / s * 100 : 50, d = SM_LESS.test(l) ? -1 : 1; return `<div class="sm-row"><b class="${d * (a - b) > 0 ? "up" : ""}">${ta}</b><span>${l}</span><b class="${d * (b - a) > 0 ? "up" : ""}">${tb}</b><i><u style="width:${w}%;background:${smColor(m.h)}"></u><u style="flex:1;background:${smColor(m.a)}"></u></i></div>`; }).join("")}</div>`;
+function smTeamHtml(m) {
+  const T = smTeamStats(m);
+  if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
+  for (const t of T) t.cmpp = t.pas ? t.cmp / t.pas * 100 : 0;
+  return smCompare(m, SM_TEAM.map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)]));
+}
+const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["kp", "CC"], ["bc", "BCC"], ["box", "BOX"], ["pas", "PASS"], ["cmpp", "CMP%", "%"]];
+function smPlayersHtml(m, rosters, ev) {
+  return rosters.map(r => `<h3 class="mg-h">${socLogo(r.team.id, 22)} ${esc(socTeam(r.team.id).name)}</h3><div class="qblog-wrap"><table class="box sm-ptab"><thead><tr><th>Player</th>${SM_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${
+    r.roster.filter(p => p.starter || p.subbedIn).map(p => { const s = smPlayerStats(m, p.athlete.id, r.team.id); if (s) s.cmpp = s.pas ? s.cmp / s.pas * 100 : null;
+      return `<tr data-smplayer="${esc(p.athlete.id)}"><td><button type="button" class="linkish" data-smplayer="${esc(p.athlete.id)}">${p.starter ? "" : `<small class="dim">▲</small> `}${esc(p.athlete.shortName || p.athlete.displayName)}</button> <span class="sp-b in">${smBadges(ev.by[p.athlete.id])}</span></td>${SM_COLS.map(([k, , f]) => `<td>${s ? smNum(s[k], f) : "…"}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>`).join("") +
+    `<p class="pp-note">Tap a player for everything. CC is chances created (passes that led to a shot, assists included), BCC big chances created, BOX touches in the opposition box. ▲ came on as a substitute.</p>`;
+}
+function smPreviewHtml(m) {
+  const by = Object.fromEntries(socTeamRows("season").map(r => [r.id, r])), a = by[m.h], b = by[m.a], done = socMatches().filter(x => x.st === "post");
+  const form = id => `<span class="soc-form">${socOfTeam(done, id).slice(-5).map(x => { const s = socSide(x, id); return `<i class="${s.r}" title="${s.gf}–${s.ga} ${s.home ? "vs" : "at"} ${esc(socTeam(s.opp).short)}">${s.r}</i>`; }).join("")}</span>`;
+  const per = (l, f) => [l, f(a), f(b), f(a).toFixed(2), f(b).toFixed(2)];
+  return `<div class="gd-msg">Line-ups appear here about an hour before kickoff.</div><div class="pitch-cap">${form(m.h)}<span>Last five</span>${form(m.a)}</div>` + (a && b ? `<h3 class="mg-h">This season, per match</h3>` + smCompare(m, [per("Points", r => r.pts / r.n), per("Goals", r => r.gf / r.n), per("Goals against", r => r.ga / r.n), per("Expected goals (xG)", r => r.f.xg / r.n), per("xG against", r => r.x.xg / r.n),
+    per("Chances created", r => r.f.kp / r.n), per("Big chances created", r => r.f.bc / r.n), per("Touches in opposition box", r => r.f.box / r.n)]) : "");
+}
+function renderSocMatch() {
+  const m = smMatch(), body = document.getElementById("sm-body"), st = smState();
+  if (!m) return;
+  const c = sm.sum?.header?.competitions?.[0], score = k => c?.competitors?.find(x => x.homeAway === k)?.score, played = st === "in" || st === "post" && m.st !== "off";
+  const hs = played ? score("home") ?? m.hs ?? "" : "", as = played ? score("away") ?? m.as ?? "" : "";
+  const when = new Date(m.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const status = m.st === "off" ? "Postponed" : st === "in" ? c?.status?.type?.shortDetail || m.clock || "Live" : st === "post" ? "Full time" : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  document.getElementById("sm-title").innerHTML = `<span class="mg-tt">${socLogo(m.h, 24)} ${esc(socTeam(m.h).abbr)} ${played ? `${esc(hs)}–${esc(as)}` : "v"} ${esc(socTeam(m.a).abbr)} ${socLogo(m.a, 24)}</span><small class="${st === "in" ? "fx-live" : "dim"}">${esc([status, when, m.venue].filter(Boolean).join(" · "))}</small>`;
+  const rosters = ["home", "away"].map(k => sm.sum?.rosters?.find(r => r.homeAway === k)).filter(r => r?.roster?.some(p => p.starter));
+  const ready = rosters.length === 2;
+  document.getElementById("sm-tabs").hidden = !ready;
+  document.querySelectorAll("#sm-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.smtab === sm.tab)));
+  if (!sm.sum && m.st !== "pre") { body.innerHTML = `<div class="gd-msg">${sm.err ? "Couldn't reach ESPN for this match. Trying again…" : "Loading the match…"}</div>`; return; }
+  if (!ready) { body.innerHTML = m.st === "pre" ? smPreviewHtml(m) : `<div class="gd-msg">ESPN has no line-ups for this match.</div>`; return; }
+  const ev = smEvents(), T = played ? smTeamStats(m) : null;
+  const goal = g => `<li><button type="button" class="linkish" data-smplayer="${esc(g.id)}">⚽ ${esc(smLast(g.name))}</button> ${esc(g.min)}${g.own ? " (own goal)" : g.pen ? " (pen)" : ""}${g.as ? `<small>Assist: <button type="button" class="linkish" data-smplayer="${esc(g.as.id)}">${esc(smLast(g.as.displayName))}</button></small>` : ""}</li>`;
+  const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
+  const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
+  body.innerHTML = top + (sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
+    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats${Object.keys(socD().photos?.wiki || {}).length ? " (and photo credit)" : ""}.</p>` + smSubsHtml(rosters, ev));
+  if (sm.player && smCard.open) renderSocCard();
+}
+const SM_CARD = [
+  ["Goalkeeping", [["sv", "Saves"], ["gc", "Goals conceded"], ["xgotc", "xGOT faced", 2], ["prev", "Goals prevented", "s"]], "G"],
+  ["Attacking", [["g", "Goals"], ["xg", "Expected goals", 2], ["npxg", "xG, no penalties", 2], ["sh", "Shots"], ["sot", "On target"], ["bcm", "Big chances missed"], ["box", "Touches in opp. box"], ["drb", "Dribbles completed"]]],
+  ["Creating and passing", [["a", "Assists"], ["xa", "Expected assists", 2], ["kp", "Chances created"], ["bc", "Big chances created"], ["cmp", "Passes completed", "of", "pas"], ["f3", "Final-third passes"], ["prg", "Progressive carries"]]],
+  ["Defending", [["tkl", "Tackles"], ["int", "Interceptions"], ["blk", "Blocks"], ["clr", "Clearances"], ["rec", "Recoveries"], ["duw", "Duels won", "of", "du"], ["aw", "Aerials won"], ["fc", "Fouls"]]],
+];
+function renderSocCard() {
+  const m = smMatch(), r = sm.sum?.rosters?.find(x => x.roster?.some(p => p.athlete.id === sm.player)), p = r?.roster.find(x => x.athlete.id === sm.player);
+  if (!m || !p) return;
+  const s = smPlayerStats(m, sm.player, r.team.id), e = smEvents().by[sm.player], pos = socD().players?.players?.[sm.player]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
+  const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
+  if (s) s.prev = s.xgotc - s.gc;
+  document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
+      <p>${[s ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
+    (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) +
+    (smWiki(sm.player) && smPhoto(sm.player) === smWiki(sm.player).src ? `<p class="pp-note">Photo: <a href="${esc(smWiki(sm.player).page)}" target="_blank" rel="noopener">${esc([smWiki(sm.player).by, smWiki(sm.player).lic].filter(Boolean).join(", "))}, via Wikipedia</a> (cropped)</p>` : "");
+}
+smDlg.addEventListener("click", e => {
+  const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
+  if (p) { sm.player = p.dataset.smplayer; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
+  else if (t) { sm.tab = t.dataset.smtab; renderSocMatch(); }
+  else if (e.target === smDlg || e.target.closest("#sm-close")) smDlg.close();
+});
+smCard.addEventListener("click", e => { if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
+smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
+for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
+document.getElementById("view-socfixtures").addEventListener("click", e => { const f = e.target.closest("[data-socmatch]"); if (f) openSocMatch(f.dataset.socmatch); });
+document.getElementById("view-socfixtures").addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-socmatch]")) { e.preventDefault(); openSocMatch(e.target.dataset.socmatch); }
+});
+
 function renderSoccer() {
   const D = socD(), S = socSeason();
   document.getElementById("season").textContent = `${SOC_LEAGUES[SOC].name}${S ? ` · ${S.season}` : ""}`;
