@@ -6159,9 +6159,17 @@ function renderCfbBox(data) {
     const pct = y => y.avail ? `${Math.round(y.gained / y.avail * 100)}%` : "—";
     if (ya.avail || yh.avail) ayRow = `<tr><td>${pct(ya)}</td><th scope="row">Available yards %</th><td>${pct(yh)}</td></tr>`;
   }
+  // Average yards to go on 3rd down (both leagues), right after 3rd down efficiency
+  let thirdRow = "";
+  if (data.drives?.length) {
+    const da = thirdDownDistFromDrives(data.drives, away.id), dh = thirdDownDistFromDrives(data.drives, home.id);
+    const avg = d => d.n ? `${(d.total / d.n).toFixed(1)} yds` : "—";
+    if (da.n || dh.n) thirdRow = `<tr><td>${avg(da)}</td><th scope="row">Avg 3rd down distance</th><td>${avg(dh)}</td></tr>`;
+  }
   const boxRows = CFB_BOX_TEAM.filter(([k]) => ta[k] != null || th[k] != null);
+  if (!boxRows.some(([k]) => k === "3rd down efficiency")) thirdRow = "";
   let teamRows = (boxRows.some(([k]) => k === "Total Yards") ? "" : ayRow) + boxRows
-    .map(([k, label]) => `<tr><td>${esc(ta[k] ?? "—")}</td><th scope="row">${label}</th><td>${esc(th[k] ?? "—")}</td></tr>${k === "Total Yards" ? ayRow : ""}`).join("");
+    .map(([k, label]) => `<tr><td>${esc(ta[k] ?? "—")}</td><th scope="row">${label}</th><td>${esc(th[k] ?? "—")}</td></tr>${k === "Total Yards" ? ayRow : ""}${k === "3rd down efficiency" ? thirdRow : ""}`).join("");
   // College box scores have no red-zone line, so count it from the drives
   if (FB === "cfb" && data.drives?.length) {
     const ra = redZoneFromDrives(data.drives, away.id), rh = redZoneFromDrives(data.drives, home.id);
@@ -6484,6 +6492,18 @@ function availableYardsFromDrives(drives, teamId) {
 }
 
 // College red zone from the drives: trips inside the 20, touchdowns and scores (touchdown or field goal) per team
+// Yards to go on each 3rd down a team ran a play on. Leaves out timeouts, no-play penalties and the like,
+// so it counts the same snaps as ESPN's 3rd down efficiency.
+function thirdDownDistFromDrives(drives, teamId) {
+  let n = 0, total = 0;
+  for (const dr of drives || []) for (const p of dr.plays) {
+    if (p.start.team !== teamId || p.start.down !== 3 || !(p.start.dist > 0)) continue;
+    if (/timeout|penalty|end of|end period|two-minute|kickoff|official/i.test(p.type)) continue;
+    n++; total += p.start.dist;
+  }
+  return { n, total };
+}
+
 function redZoneFromDrives(drives, teamId) {
   let trips = 0, td = 0, fg = 0;
   for (const dr of drives || []) {
