@@ -11753,7 +11753,10 @@ const socSaveT = () => { const { id, from, ...keep } = sct; save("st.socTeam", k
 function openSocTeam(id) { sct.from = state.view; location.hash = `#${SOC}team-${id}`; }
 const SOC_TNAMES = { gf: "Goals", xgf: "Expected goals (xG)", npxg: "xG without penalties", xgsp: "xG from set pieces", sh: "Shots", sot: "Shots on target", kp: "Chances created", bc: "Big chances created", tbox: "Touches in opp. box",
   ga: "Goals against", xga: "Expected goals against", cs: "Clean sheets", sha: "Shots faced", sota: "Shots on target faced", bca: "Big chances allowed", tki: "Tackles + interceptions", hiw: "Balls won up high",
-  poss: "Possession", pas: "Passes", cmpp: "Passes completed", f3: "Final-third entries", cor: "Corners", fc: "Fouls", yc: "Yellow cards", rc: "Red cards" };
+  poss: "Possession (average)", pas: "Passes", cmpp: "Passes completed", f3: "Final-third entries", cor: "Corners", fc: "Fouls", yc: "Yellow cards", rc: "Red cards" };
+// the club page adds the per-match stats up over the matches chosen; only possession and pass completion stay percentages
+const socTTotals = g => SOC_TSTATS[g].map(([k, l, h, f, fm, d]) => ["poss", "cmpp"].includes(k) ? [k, l, h, f, fm, d]
+  : [k, l, h, k === "cs" ? r => r.cs : r => f(r) * r.n, ["xgf", "npxg", "xgsp", "xga"].includes(k) ? sf1 : v => Math.round(v).toLocaleString(), d]);
 const SOC_PCOLS = [["apps", "GP", "matches", o => o.apps, "t", 1], ["min", "MIN", "minutes", o => o.min, "t", 1]];
 function renderSocTeam() {
   const box = document.getElementById("socteam-body"), D = socD(), id = sct.id, t = D.season.teams[id], S = sct;
@@ -11776,10 +11779,10 @@ function renderSocTeam() {
     if (me) {
       const tile = (l, v, list, f, sub, less) => { const my = f(list.find(o => o.id === id)), rk = 1 + list.filter(o => less ? f(o) < my : f(o) > my).length, tied = list.filter(o => f(o) === my).length > 1;
         return `<div class="mt-tile"><small>${l}</small><b>${v}</b><span class="${rankCls(rk)}">${tied ? "T-" : ""}${ordinal(rk)}</span>${sub ? `<em>${sub}</em>` : ""}</div>`; };
-      const per = v => me.p ? `${(v / me.p).toFixed(2)} a match` : "", rec = a => a.join("-");
+      const rec = a => a.join("-");
       tiles = `<div class="mt-tiles">
-        <div class="mt-tile"><small>Points</small><b>${me.pts}</b><span class="${rankCls(me.rank)}">${ordinal(me.rank)}</span><em>${per(me.pts)}</em></div>
-        ${tile("Wins", me.w, T.rows, r => r.w)}${tile("Goals for", me.gf, T.rows, r => r.gf, per(me.gf))}${tile("Goals against", me.ga, T.rows, r => r.ga, per(me.ga), true)}
+        <div class="mt-tile"><small>Points</small><b>${me.pts}</b><span class="${rankCls(me.rank)}">${ordinal(me.rank)}</span></div>
+        ${tile("Wins", me.w, T.rows, r => r.w)}${tile("Goals for", me.gf, T.rows, r => r.gf)}${tile("Goals against", me.ga, T.rows, r => r.ga, "", true)}
         ${tile("Goal difference", signed(me.gf - me.ga, 0), T.rows, r => r.gf - r.ga)}${tile("Clean sheets", mine.cs, sp, o => o.cs)}
         ${tile("Home points", mine.hp, sp, o => o.hp, rec(mine.h))}${tile("Away points", mine.ap, sp, o => o.ap, rec(mine.a))}</div>
         <p class="pp-note">Ranked among the ${n} clubs (T- means level with another club); for goals against, fewer ranks higher.${me.now ? " Points, wins and goals count the match being played now as it stands." : ""}${me.ded ? ` Points include a ${me.ded}-point deduction.` : ""}</p>`;
@@ -11790,7 +11793,7 @@ function renderSocTeam() {
 
   // stats with league ranks
   const list = socTeamRows(S.win), r = list.find(o => o.id === id);
-  const cards = r ? [["att", "Attack"], ["def", "Defense"], ["pas", "Possession"], ["dis", "Discipline"]].map(([g, h]) => { const stats = SOC_TSTATS[g]; socRank(list, stats);
+  const cards = r ? [["att", "Attack"], ["def", "Defense"], ["pas", "Possession"], ["dis", "Discipline"]].map(([g, h]) => { const stats = socTTotals(g); socRank(list, stats);
     return `<div class="sct-card"><h3>${h}</h3>${stats.map(([k, , , , fm, d]) => { const v = r["_" + k], rk = r[k + "Rk"];
       return `<div class="sct-row"><span>${SOC_TNAMES[k]}</span><b>${v == null ? "—" : fm(v)}</b><em class="${d && rk ? rankCls(rk) : ""}">${rk ? ordinal(rk) : ""}</em></div>`; }).join("")}</div>`; }).join("") : "";
 
@@ -11815,7 +11818,7 @@ function renderSocTeam() {
   const left = box.querySelector(".table-box")?.scrollLeft || 0;
   box.innerHTML = `${head}
     <div class="pp-section"><h2>In the table</h2>${tiles}</div>
-    <div class="pp-section"><h2>Team stats</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctwin", SOC_WINDOWS, S.win, "Matches counted for team and player stats")}</div>${cards ? `<div class="sct-cards" style="--tc:${smColor(id)}">${cards}</div><p class="pp-note">Per match over ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, ranked against the other clubs (green top 5, red bottom 5). Possession, passes and tackles are a matter of style, so they carry no color.</p>` : `<div class="gd-msg">No matches yet.</div>`}</div>
+    <div class="pp-section"><h2>Team stats</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctwin", SOC_WINDOWS, S.win, "Matches counted for team and player stats")}</div>${cards ? `<div class="sct-cards" style="--tc:${smColor(id)}">${cards}</div><p class="pp-note">Totals over ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, ranked against the other clubs (green top 5, red bottom 5). Possession is the average per match. Possession, passes and tackles are a matter of style, so they carry no color.</p>` : `<div class="gd-msg">No matches yet.</div>`}</div>
     <div class="pp-section"><h2>Players</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}${mlbSel("sct-group", "Stats", SOC_PGROUPS, S.group)}</div>${players}</div>
     <div class="pp-section"><h2>Matches</h2>${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
   updateFit();
