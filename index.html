@@ -11987,7 +11987,7 @@ const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa",
 function smPlayersHtml(m, rosters, ev) {
   return rosters.map(r => `<h3 class="mg-h">${socLogo(r.team.id, 22)} ${esc(socTeam(r.team.id).name)}</h3><div class="qblog-wrap"><table class="box sm-ptab"><thead><tr><th>Player</th>${SM_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${
     r.roster.filter(p => p.starter || p.subbedIn).map(p => { const s = smPlayerStats(m, p.athlete.id, r.team.id); if (s) s.cmpp = s.pas ? s.cmp / s.pas * 100 : null;
-      return `<tr data-smplayer="${esc(p.athlete.id)}"><td><button type="button" class="linkish" data-smplayer="${esc(p.athlete.id)}">${p.starter ? "" : `<small class="dim">▲</small> `}${esc(p.athlete.shortName || p.athlete.displayName)}</button> <span class="sp-b in">${smBadges(ev.by[p.athlete.id])}</span></td>${SM_COLS.map(([k, , f]) => `<td>${s ? smNum(s[k], f) : "…"}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>`).join("") +
+      return `<tr data-smplayer="${esc(p.athlete.id)}"><td><button type="button" class="linkish" data-smplayer="${esc(p.athlete.id)}">${p.starter ? "" : `<small class="dim">▲</small> `}${esc(p.athlete.shortName || p.athlete.displayName)}</button> <span class="sp-b in">${smBadges(ev.by[p.athlete.id])}</span></td>${SM_COLS.map(([k, , f]) => `<td>${!s ? "…" : k === "min" && !s.min ? "—" : smNum(s[k], f)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>`).join("") +
     `<p class="pp-note">Tap a player for everything. CC is chances created (passes that led to a shot, assists included), BCC big chances created, BOX touches in the opposition box. ▲ came on as a substitute.</p>`;
 }
 function smPreviewHtml(m) {
@@ -12136,7 +12136,7 @@ function renderSocCard() {
   const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
   if (s) s.prev = s.xgotc - s.gc;
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
-      <p>${[s ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
+      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
       : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "");
 }
