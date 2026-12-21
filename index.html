@@ -11653,7 +11653,7 @@ const socHead = (stats, S, attr, first) => `<th><span class="th-plain">${first}<
 // each club's value ("_key") and league rank ("keyRk") for each stat
 function socRank(list, stats) {
   for (const [k, , , f, , d] of stats) {
-    const vals = list.map(f);
+    const vals = list.map(r => { const v = f(r); return Number.isFinite(v) ? v : null; });  // a column the saved data lacks shows —
     list.forEach((r, i) => { const v = vals[i]; r["_" + k] = v; r[k + "Rk"] = v == null ? null : 1 + vals.filter(o => o != null && (d < 0 ? o < v - 1e-9 : o > v + 1e-9)).length; });
   }
 }
