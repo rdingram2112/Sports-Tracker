@@ -990,7 +990,7 @@ button.ct-opp:hover .full { text-decoration: underline; }
 }
 .pp-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
 img.mlbhs { opacity: 0; transition: opacity .15s; } img.mlbhs.ok { opacity: 1; }
-.pp-photo img.mlbhs { object-position: center; }
+.pp-photo img.mlbhs { object-position: center; } .pp-photo img.mlbhs[data-espn] { object-position: center 12%; }
 .pp-photo.noimg::before { content: attr(data-init); font: 700 44px var(--font-display); color: var(--muted); }
 .pp-id { display: grid; gap: 6px; min-width: 0; }
 .pp-team { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); }
@@ -8988,7 +8988,8 @@ const MLB_WINDOWS = [["season", "Season"], ["l30", "Last 30 days"], ["l14", "Las
 const mlbPhoto = (id, w = 96) => `https://img.mlbstatic.com/mlb-photos/image/upload/w_${w},q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/silo/current`;
 const mlbShot = (id, name, size = 34) => `<span class="shot" data-init="${esc(initials(name || ""))}"><img class="mlbhs" crossorigin="anonymous" src="${mlbPhoto(id)}" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
 // a player with no photo gets MLB's generic graphic (a white home plate on navy) rather than an error: spot it
-// (navy corner, white middle) and show his initials instead. Photos stay hidden until checked, so it never flashes.
+// (navy corner, white middle) and show ESPN's photo instead, or his initials if ESPN has none either. During a
+// lockout MLB sends the graphic for everyone on a 40-man roster. Photos stay hidden until checked, so it never flashes.
 function mlbGenericShot(im) {
   try {
     const c = document.createElement("canvas"); c.width = c.height = 16;
@@ -9001,8 +9002,24 @@ function mlbGenericShot(im) {
 document.addEventListener("load", e => {
   const im = e.target;
   if (im.tagName !== "IMG" || !im.classList.contains("mlbhs")) return;
-  if (mlbGenericShot(im)) { im.parentNode?.classList.add("noimg"); im.remove(); } else im.classList.add("ok");
+  if (!im.dataset.espn && mlbGenericShot(im)) mlbEspnShot(im); else im.classList.add("ok");
 }, true);
+document.addEventListener("error", e => {  // no photo anywhere: his initials
+  const im = e.target;
+  if (im.tagName !== "IMG" || !im.classList.contains("mlbhs")) return;
+  im.parentNode?.classList.add("noimg"); im.remove();
+}, true);
+// swap in ESPN's photo; ESPN's player ids come from data/mlb/photos.json (scripts/fetch_mlb_photos.py), read once when first needed
+let mlbEspnIds;
+async function mlbEspnShot(im) {
+  im.dataset.espn = "1";  // tried: whatever loads next is kept, and an error means initials
+  mlbEspnIds ||= fetch("data/mlb/photos.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => d.espn || {}).catch(() => { mlbEspnIds = null; return {}; });
+  const id = (await mlbEspnIds)[im.src.match(/\/people\/(\d+)\//)?.[1]];
+  if (!id) { im.parentNode?.classList.add("noimg"); im.remove(); return; }
+  const path = `/i/headshots/mlb/players/full/${encodeURIComponent(id)}.png`;
+  im.src = im.closest(".pp-photo") ? `https://a.espncdn.com${path}` : `https://a.espncdn.com/combiner/i?img=${path}&w=96&h=70&scale=crop`;
+}
 // a data file from the daily update, loaded once; re-renders the MLB page when it arrives
 function mlbGet(key, path) {
   if (mlb[key]) return mlb[key];
@@ -10638,7 +10655,6 @@ function renderMlbPlayer() {
     for (const k of order) if ((k === "pit" && (showPit || pRow)) || (k === "hit" && (showHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
   }
   el.innerHTML = html;
-  el.querySelector(".pp-photo img")?.addEventListener("error", e => { e.target.parentNode.classList.add("noimg"); e.target.remove(); });
 }
 document.getElementById("mp-body").addEventListener("change", e => {
   if (e.target.id === "mp-year") { mp.year = Number(e.target.value); render(); }
