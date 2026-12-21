@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sports Tracker: football scoreboard mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Scoreboard direction: neutral black, hard edges, one signal yellow, team colors carry the rest. */
+:root {
+  --bg: #0c0c0d;
+  --panel: #151517;
+  --panel-2: #1d1d20;
+  --rule: #2a2a2e;
+  --fg: #f4f4f2;
+  --dim: #8d8d93;
+  --signal: #ffd200;      /* the one UI accent: active states, sorted column, top ranks */
+  --signal-ink: #0c0c0d;
+  --hot: #ff3b30;         /* live + bottom ranks */
+  --disp: "Barlow Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 var(--body); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+
+/* ---------- Masthead ---------- */
+.mast { display: flex; align-items: stretch; height: 52px; background: #000; border-bottom: 3px solid var(--signal); }
+.brand { display: flex; align-items: center; padding: 0 22px 0 18px; background: var(--signal); color: var(--signal-ink);
+  font: italic 800 24px/1 var(--disp); letter-spacing: .01em; text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); padding-right: 34px; }
+.brand b { font-weight: 800; margin-left: 5px; opacity: .55; }
+.leagues { display: flex; margin-left: 6px; }
+.leagues button { background: none; border: 0; padding: 0 18px; font: 700 17px var(--disp); letter-spacing: .06em; color: var(--dim); cursor: pointer; position: relative; }
+.leagues button[aria-current="true"] { color: var(--fg); }
+.leagues button[aria-current="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -3px; height: 3px; background: #fff; }
+.mast .spacer { flex: 1; }
+.mast .search { width: 52px; border: 0; border-left: 1px solid #222; background: none; cursor: pointer; display: grid; place-items: center; }
+
+/* ---------- Ticker (the Live tab, always visible) ---------- */
+.ticker { display: flex; background: #000; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
+.tk-tag { flex: none; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: var(--hot); color: #fff; font: 800 13px var(--disp); letter-spacing: .1em; }
+.tk-tag i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.tk { flex: none; display: grid; grid-template-columns: auto auto; column-gap: 12px; padding: 6px 16px; border-right: 1px solid var(--rule); font: 700 15px/1.2 var(--disp); cursor: pointer; }
+.tk .t { display: flex; align-items: center; gap: 6px; letter-spacing: .03em; }
+.tk .t img { width: 16px; height: 16px; }
+.tk .s { text-align: right; }
+.tk .lose { color: var(--dim); }
+.tk .clock { grid-column: 1 / -1; font: 600 11px var(--disp); letter-spacing: .1em; color: var(--signal); }
+.tk .clock.final { color: var(--dim); }
+
+/* ---------- Page shell ---------- */
+.wrap { max-width: 1400px; margin: 0 auto; padding: 0 16px 60px; }
+.views { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); margin: 0 -16px; padding: 0 16px; overflow-x: auto; }
+.views button { background: none; border: 0; padding: 14px 14px 11px; font: 700 15px var(--disp); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+.views button[aria-current="true"] { color: var(--fg); border-bottom-color: var(--signal); }
+
+/* Context + controls on one line, no hero */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 0; }
+.ctx { font: 600 12px var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.ctx b { color: var(--fg); font-weight: 700; }
+.ctx .sep { margin: 0 8px; color: #444; }
+.seg { display: inline-flex; border: 1px solid #333; }
+.seg button { background: none; border: 0; border-right: 1px solid #333; padding: 6px 13px; font: 700 14px var(--disp); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--signal); color: var(--signal-ink); }
+.seg input { width: 46px; background: none; border: 0; border-left: 1px solid #333; color: var(--fg); font: 700 14px var(--disp); text-align: center; }
+.bar .grow { flex: 1; }
+.info { width: 22px; height: 22px; border: 1px solid #444; border-radius: 50%; background: none; color: var(--dim); font: 700 12px var(--disp); cursor: help; }
+
+h2.sec { display: flex; align-items: center; gap: 12px; margin: 26px 0 0; font: italic 800 22px var(--disp); letter-spacing: .02em; text-transform: uppercase; }
+h2.sec::before { content: ""; width: 6px; height: 20px; background: var(--signal); transform: skewX(-14deg); }
+h2.sec small { font: 600 12px var(--disp); letter-spacing: .12em; color: var(--dim); font-style: normal; }
+
+/* ---------- Teams table ---------- */
+.tbl-box { overflow-x: auto; margin-top: 12px; border-top: 3px solid var(--fg); }
+table { width: 100%; border-collapse: collapse; min-width: 1080px; }
+th { position: sticky; top: 0; background: var(--bg); text-align: right; padding: 9px 10px 7px; font: 700 13px var(--disp); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid #333; white-space: nowrap; vertical-align: bottom; }
+th:first-child { text-align: left; }
+th.grp { border-left: 1px solid #333; }
+th.sort { color: var(--signal-ink); background: var(--signal); }
+th.sort::after { content: " ▼"; font-size: 10px; }
+td { padding: 0 10px; height: 42px; text-align: right; border-bottom: 1px solid var(--rule); font: 600 17px var(--disp); letter-spacing: .02em; white-space: nowrap; }
+td.grp { border-left: 1px solid #222; }
+td.sort { background: rgba(255, 210, 0, .07); color: #fff; font-weight: 800; }
+td:first-child { text-align: left; padding: 0; }
+.tm { display: flex; align-items: center; height: 42px; }
+.tm .chip { width: 6px; align-self: stretch; background: var(--c); margin-right: 10px; }
+.tm .pos { width: 22px; font: 600 13px var(--disp); color: var(--dim); }
+.tm img { width: 24px; height: 24px; margin-right: 9px; }
+.tm .ab { font: 800 18px var(--disp); letter-spacing: .04em; width: 44px; }
+.tm .nm { font: 500 14px var(--body); color: var(--dim); }
+tr:hover td { background: var(--panel); }
+tr:hover td.sort { background: rgba(255, 210, 0, .11); }
+/* rank: plain small number; only the extremes get color */
+.rk { display: inline-block; min-width: 22px; margin-left: 5px; font: 600 12px var(--disp); color: #5d5d63; text-align: left; vertical-align: 1px; }
+.rk.top { color: var(--signal); font-weight: 800; }
+.rk.bot { color: var(--hot); font-weight: 800; }
+.legend { display: flex; gap: 18px; margin-top: 10px; font: 600 12px var(--disp); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.legend span::before { content: "#"; margin-right: 4px; font-weight: 800; }
+.legend .t::before { color: var(--signal); } .legend .b::before { color: var(--hot); }
+
+/* ---------- Matchup cards ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; margin-top: 14px; }
+.card { background: var(--panel); border-top: 3px solid var(--fg); }
+.mh { display: grid; grid-template-columns: 1fr auto 1fr; height: 84px; position: relative; }
+.side { display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--c); position: relative; overflow: hidden; }
+.side.home { flex-direction: row-reverse; text-align: right; }
+.side img { width: 46px; height: 46px; position: relative; z-index: 1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+.side .ab { font: italic 800 34px/0.9 var(--disp); letter-spacing: .01em; position: relative; z-index: 1; }
+.side .rec { font: 600 13px var(--disp); letter-spacing: .08em; opacity: .8; position: relative; z-index: 1; }
+.side::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.25)); }
+.side.light { color: #111; }
+.mid { display: grid; place-items: center; align-content: center; gap: 3px; width: 64px; background: #000; z-index: 2; }
+.mid .time { font: 800 18px/1 var(--disp); }
+.mid .ampm { font: 700 11px var(--disp); letter-spacing: .12em; color: var(--dim); }
+.mh .away { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); margin-right: -14px; }
+.mh .home { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); margin-left: -14px; }
+.line { display: grid; grid-template-columns: 1fr 1fr 1.3fr; background: #000; font: 700 14px var(--disp); letter-spacing: .05em; }
+.line > div { padding: 7px 12px; border-right: 1px solid #222; }
+.line > div:last-child { border-right: 0; text-align: right; }
+.line span { display: block; font: 600 10px var(--disp); letter-spacing: .16em; color: var(--dim); text-transform: uppercase; }
+.tv { padding: 6px 12px; font: 600 12px var(--disp); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; border-bottom: 1px solid var(--rule); }
+.tv b { color: var(--fg); }
+.rows { padding: 4px 0 8px; }
+.r { display: grid; grid-template-columns: 1fr 86px 1fr; align-items: center; height: 34px; padding: 0 12px; position: relative; }
+.r .v { font: 600 17px var(--disp); color: var(--dim); display: flex; align-items: baseline; gap: 5px; }
+.r .v.h { justify-content: flex-end; }
+.r .v.win { color: #fff; font-weight: 800; }
+.r .lbl { text-align: center; font: 700 12px var(--disp); letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+.r .v .rk { margin: 0; min-width: 0; }
+/* tug bar: which side has the edge, and by how much (rank gap) */
+.r .tug { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; background: #232326; }
+.r .tug i { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.edge { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-top: 1px solid var(--rule); font: 700 13px var(--disp); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.edge b { color: var(--fg); font-size: 16px; }
+.edge .pips { display: flex; gap: 3px; }
+.edge .pips i { width: 10px; height: 10px; background: #2a2a2e; transform: skewX(-14deg); }
+
+
+
+/* ---------- Football additions ---------- */
+.tk .t img { width: 18px; height: 18px; }
+
+/* Featured game: score bug + drive tracker */
+.feat { margin-top: 14px; background: var(--panel); border-top: 3px solid var(--fg); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.feat .left { border-right: 1px solid var(--rule); }
+.bug { display: grid; grid-template-columns: 1fr auto 1fr; height: 104px; }
+.bug .side img { width: 62px; height: 62px; }
+.bug .side .ab { font-size: 44px; }
+.bug .score { font: italic 800 58px/1 var(--disp); position: relative; z-index: 1; margin-left: auto; padding-right: 6px; }
+.bug .home .score { margin-left: 0; margin-right: auto; padding: 0 0 0 6px; }
+.bug .poss::before { content: ""; position: absolute; z-index: 2; top: 10px; width: 0; height: 0; border: 7px solid transparent; }
+.bug .away.poss::before { right: 26px; border-top-color: var(--signal); }
+.bug .home.poss::before { left: 26px; border-top-color: var(--signal); }
+.bug .mid { width: 96px; }
+.bug .mid .q { font: 800 16px var(--disp); letter-spacing: .1em; color: var(--signal); }
+.bug .mid .time { font-size: 26px; }
+.dd { display: flex; align-items: center; background: #000; font: 700 15px var(--disp); letter-spacing: .08em; text-transform: uppercase; }
+.dd > * { padding: 8px 14px; border-right: 1px solid #222; }
+.dd .down { background: var(--signal); color: var(--signal-ink); font-weight: 800; font-size: 17px; }
+.dd .grow { flex: 1; border: 0; }
+.dd > * { white-space: nowrap; }
+.dd .to { display: flex; gap: 3px; align-items: center; }
+.dd .to i { width: 14px; height: 4px; background: #fff; }
+.dd .to i.used { background: #333; }
+.example { font: 700 11px var(--disp); letter-spacing: .14em; color: var(--signal); border: 1px dashed var(--signal); padding: 2px 7px; margin: 10px 14px 0; display: inline-block; }
+
+/* The field: 0 = away end zone back line side, ball position in yards from the away goal line */
+.field-wrap { padding: 14px 14px 16px; }
+.field { position: relative; height: 92px; display: grid; grid-template-columns: 8.33% 1fr 8.33%; background: #1f5d2c; overflow: hidden; }
+.field .ez { display: grid; place-items: center; font: italic 800 20px var(--disp); letter-spacing: .1em; color: rgba(255,255,255,.9); writing-mode: vertical-rl; }
+.field .ez.l { transform: rotate(180deg); }
+.field .grass { position: relative;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 2px, transparent 2px 10%),
+    repeating-linear-gradient(90deg, transparent 0 5%, rgba(255,255,255,.18) 5% calc(5% + 1px), transparent calc(5% + 1px) 10%),
+    repeating-linear-gradient(90deg, #22662f 0 10%, #1d5b2a 10% 20%); }
+.field .grass::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
+.field .num { position: absolute; bottom: 4px; transform: translateX(-50%); font: 700 13px var(--disp); color: rgba(255,255,255,.65); }
+.field .drive { position: absolute; top: 34px; height: 24px; background: color-mix(in srgb, var(--c) 75%, transparent); border: 1px solid rgba(255,255,255,.35); }
+.field .fd { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+.field .los { position: absolute; top: 0; bottom: 0; width: 3px; background: #2f8cff; }
+.field .ball { position: absolute; top: 37px; width: 22px; height: 16px; margin-left: -11px; background: #7a3b12; border-radius: 50%; border: 2px solid #fff; }
+.drive-sum span { white-space: nowrap; }
+.drive-sum { flex-wrap: wrap; row-gap: 4px; display: flex; gap: 22px; margin-top: 10px; font: 700 13px var(--disp); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.drive-sum b { color: var(--fg); font-size: 16px; margin-left: 6px; }
+.lastplay { margin-top: 8px; font: 500 14px var(--body); color: var(--dim); }
+.lastplay b { color: var(--fg); font-weight: 600; }
+
+/* Unit-vs-unit panel */
+.right .hd { padding: 12px 14px 4px; font: italic 800 17px var(--disp); letter-spacing: .04em; text-transform: uppercase; }
+.right .hd small { font: 600 11px var(--disp); font-style: normal; letter-spacing: .14em; color: var(--dim); margin-left: 8px; }
+.unit { display: grid; grid-template-columns: 1fr 70px 1fr; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--rule); }
+.unit .u { display: flex; align-items: center; gap: 8px; font: 700 13px var(--disp); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.unit .u.r { flex-direction: row-reverse; text-align: right; }
+.unit .u img { width: 22px; height: 22px; }
+.unit .u .val { display: block; font: 800 20px var(--disp); color: var(--fg); letter-spacing: .02em; }
+.unit .vs { text-align: center; font: 800 12px var(--disp); letter-spacing: .14em; color: #555; }
+.unit .vs b { display: block; font-size: 12px; letter-spacing: .1em; }
+.unit .meter { grid-column: 1 / -1; height: 4px; background: #232326; margin-top: 7px; position: relative; }
+.unit .meter i { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.unit .meter::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #555; }
+
+/* Final cards: big score in the banner, loser knocked back */
+.mh .score { font: italic 800 40px/1 var(--disp); margin-left: auto; position: relative; z-index: 1; }
+.mh .home .score { margin-left: 0; margin-right: auto; }
+.mh .side.lost { filter: saturate(.15) brightness(.55); }
+.mh .side.lost .score { opacity: .8; }
+.mid .fin { font: 800 14px var(--disp); letter-spacing: .12em; }
+.result { display: grid; grid-template-columns: 1fr 1fr; background: #000; font: 700 14px var(--disp); letter-spacing: .05em; }
+.result > div { padding: 7px 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.result > div + div { border-left: 1px solid #222; }
+.result span { font: 600 10px var(--disp); letter-spacing: .16em; color: var(--dim); }
+.result em { font-style: normal; font-weight: 800; padding: 1px 6px; }
+.result .yes { background: var(--signal); color: var(--signal-ink); }
+.result .no { color: var(--dim); border: 1px solid #333; }
+.div-tag { position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); font: 800 9px var(--disp); letter-spacing: .14em; color: var(--signal); }
+/* group divider drawn like a yard line with hash marks */
+.grp-h { position: relative; margin: 8px 12px 2px; height: 18px; display: grid; place-items: center;
+  background: repeating-linear-gradient(90deg, #333 0 1px, transparent 1px 8px) center / 100% 6px no-repeat; }
+.grp-h span { background: var(--panel); padding: 0 8px; font: 800 11px var(--disp); letter-spacing: .16em; color: var(--fg); text-transform: uppercase; }
+.r .v { font-size: 16px; }
+.r { height: 31px; }
+
+@media (max-width: 960px) { .feat { grid-template-columns: 1fr; } .feat .left { border-right: 0; } }
+@media (max-width: 700px) {
+  .brand { font-size: 19px; padding-left: 12px; padding-right: 26px; }
+  .brand b { display: none; }
+  .leagues button { padding: 0 9px; font-size: 15px; }
+  .bug { height: 84px; } .bug .side img { width: 40px; height: 40px; } .bug .side .ab { font-size: 30px; } .bug .score { font-size: 40px; }
+  .bug .side { gap: 6px; padding: 0 10px; } .bug .mid { width: 70px; } .bug .side .ab-wrap { display: none; }
+  .field { height: 76px; } .field .drive { top: 26px; } .field .ball { top: 29px; }
+  .dd { font-size: 13px; } .dd > * { padding: 7px 9px; } .dd .to { display: none; } .dd .down { font-size: 15px; }
+  .unit .u { font-size: 11px; letter-spacing: .04em; } .unit .u img { display: none; } .unit { grid-template-columns: 1fr 34px 1fr; }
+  .unit .u .val { font-size: 18px; white-space: nowrap; }
+}
+</style>
+</head>
+<body>
+
+<div class="mast">
+  <div class="brand">Sports<b>Tracker</b></div>
+  <nav class="leagues">
+    <button>NBA</button><button>NCAAB</button><button>CFB</button><button aria-current="true">NFL</button><button>MLB</button><button>★</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="search" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+</div>
+
+<div class="ticker" id="ticker"><div class="tk-tag" style="background:#333"><i style="animation:none;background:var(--signal)"></i>WK 15</div></div>
+
+<div class="wrap">
+  <nav class="views">
+    <button>Scores</button><button>Teams</button><button aria-current="true">Matchups</button><button>Players</button><button>Leaders</button><button>Standings</button><button>Payroll</button>
+  </nav>
+
+  <div class="bar">
+    <div class="ctx"><b>NFL 2026</b><span class="sep">/</span>Week 15<span class="sep">/</span>Dec 16–22</div>
+    <div class="seg"><button aria-label="Previous week">‹</button><button aria-pressed="true">Wk 15</button><button aria-label="Next week">›</button></div>
+    <div class="seg"><button aria-pressed="true">Season</button><button>L3</button><button>L5</button><input placeholder="#" aria-label="Last N games"></div>
+    <div class="seg"><button>Raw</button><button aria-pressed="true">Opp-adj</button></div>
+    <div class="grow"></div>
+    <button class="info" title="Lines are ESPN's before kickoff. EPA and rates are adjusted for each opponent's strength. Ranks are among all 32 teams.">i</button>
+  </div>
+
+  <h2 class="sec">Monday night <small>Patriots at Chiefs · ESPN / ABC</small></h2>
+  <section class="feat" id="feat"></section>
+
+  <h2 class="sec">Final <small>Week 15 · Season stats before kickoff</small></h2>
+  <div class="cards" id="cards"></div>
+
+  <h2 class="sec">Team stats <small>Points &amp; yards · Season</small></h2>
+  <div class="tbl-box"><table id="teams"></table></div>
+  <div class="legend"><span class="t">Top 5</span><span class="b">Bottom 5</span></div>
+</div>
+
+<script>
+const L = a => `https://a.espncdn.com/i/teamlogos/nfl/500-dark/${a.toLowerCase()}.png`;
+const T = {
+  SF:['49ers','#aa0000'], BUF:['Bills','#00338d'], DAL:['Cowboys','#0b2a5b'], CAR:['Panthers','#0085ca'],
+  DET:['Lions','#0076b6'], CHI:['Bears','#1c2b4a'], CIN:['Bengals','#fb4f14'], JAX:['Jaguars','#006778'],
+  KC:['Chiefs','#e31837'], LV:['Raiders','#a5acaf',1], SEA:['Seahawks','#1a3d66'], DEN:['Broncos','#fb4f14'],
+  LAR:['Rams','#0a4fc0'], LAC:['Chargers','#0080c6'], PHI:['Eagles','#004c54'], NE:['Patriots','#0b2d5b'],
+  ATL:['Falcons','#a71930'], WSH:['Commanders','#5a1414'], BAL:['Ravens','#241773'], PIT:['Steelers','#ffb612',1],
+  GB:['Packers','#203731'], MIA:['Dolphins','#008e97'], NYJ:['Jets','#125740'], ARI:['Cardinals','#97233f'],
+  NO:['Saints','#d3bc8d',1], TB:['Buccaneers','#d50a0a'], MIN:['Vikings','#4f2683'], TEN:['Titans','#4b92db'], IND:['Colts','#002c5f'],
+  HOU:['Texans','#03202f'], CLE:['Browns','#ff3c00'], NYG:['Giants','#0b2265'],
+};
+/* Bars and pips need to show up on black: lift very dark team colors toward white */
+const barC = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  return Math.max(r, g, b) < 120 ? `color-mix(in srgb, ${hex} 55%, #fff)` : hex; };
+const rk = (n, neutral) => `<span class="rk ${neutral ? '' : n <= 5 ? 'top' : n >= 28 ? 'bot' : ''}">${n}</span>`;
+
+/* Ticker: the real Week 15 finals */
+const fin = [['DAL',23,'LAR',30],['SF',31,'LAC',21],['SEA',25,'PHI',17],['CHI',28,'BUF',34],['ATL',22,'WSH',21],['BAL',13,'PIT',13,'FINAL/OT'],
+  ['CIN',20,'CAR',45],['CLE',13,'NYG',21],['IND',14,'TEN',20],['JAX',16,'HOU',10],['MIA',7,'GB',28],['NO',32,'TB',20],['NYJ',35,'ARI',14],['DEN',31,'LV',30],['DET',27,'MIN',24]];
+document.getElementById('ticker').insertAdjacentHTML('beforeend',
+  `<div class="tk"><span class="t"><img src="${L('NE')}" alt="">NE</span><span class="s"></span><span class="t"><img src="${L('KC')}" alt="">KC</span><span class="s"></span><span class="clock">MON 8:15 PM ET</span></div>` +
+  fin.map(([a,as,h,hs,c]) => `
+  <div class="tk">
+    <span class="t ${as < hs ? 'lose' : ''}"><img src="${L(a)}" alt="">${a}</span><span class="s ${as < hs ? 'lose' : ''}">${as}</span>
+    <span class="t ${hs < as ? 'lose' : ''}"><img src="${L(h)}" alt="">${h}</span><span class="s ${hs < as ? 'lose' : ''}">${hs}</span>
+    <span class="clock final">${c || 'FINAL'}</span>
+  </div>`).join(''));
+
+/* ---------- Featured game (NE @ KC). Unit stats are real; the in-game state is an example ---------- */
+(() => {
+  const a = 'NE', h = 'KC', [, ac] = T[a], [, hc] = T[h];
+  const live = { q: 'Q3', clock: '6:42', as: 10, hs: 17, poss: 'KC', ball: 66, start: 25, togo: 7, down: '2nd',
+    spot: 'NE 34', plays: 7, yds: 41, top: '3:58', toA: 2, toH: 3,
+    last: '<b>P. Mahomes pass short right to T. Kelce for 9 yards</b> (tackled by C. Gonzalez)' };
+  const fdYd = live.ball + live.togo;  // yards from the KC goal line, KC driving toward NE
+  // field drawn KC end zone on the left: x% of the 100-yard grass
+  const pct = y => y + '%';
+  const nums = [10,20,30,40,50,60,70,80,90].map(y => `<span class="num" style="left:${y}%">${y <= 50 ? y : 100 - y}</span>`).join('');
+  const units = [
+    ['Pass offense vs pass defense', h, 'OFF / DB', '+0.17', 5, a, 'DEF / DB', '+0.08', 20],
+    ['Run offense vs run defense', h, 'OFF / RUSH', '+0.05', 4, a, 'DEF / RUSH', '−0.09', 4],
+    ['Pass offense vs pass defense', a, 'OFF / DB', '+0.10', 12, h, 'DEF / DB', '−0.03', 8],
+    ['Pass rush vs protection', h, 'PRESSURE', '13.3%', 28, a, 'PRESS. ALLOWED', '15.0%', 13],
+    ['Success rate', h, 'OFF SUCCESS', '47.4%', 6, a, 'DEF SUCCESS', '41.9%', 16],
+  ];
+  document.getElementById('feat').innerHTML = `
+    <div class="left">
+      <div class="bug mh">
+        <div class="side away ${live.poss === a ? 'poss' : ''}" style="--c:${ac}"><img src="${L(a)}" alt=""><div class="ab-wrap"><div class="ab">${a}</div><div class="rec">7-6</div></div><span class="score">${live.as}</span></div>
+        <div class="mid"><span class="q">${live.q}</span><span class="time">${live.clock}</span></div>
+        <div class="side home ${live.poss === h ? 'poss' : ''}" style="--c:${hc}"><img src="${L(h)}" alt=""><div class="ab-wrap"><div class="ab">${h}</div><div class="rec">9-4</div></div><span class="score">${live.hs}</span></div>
+      </div>
+      <div class="dd"><span class="down">${live.down} &amp; ${live.togo}</span><span>Ball on ${live.spot}</span><span class="grow"></span>
+        <span class="to">${a} ${'<i></i>'.repeat(live.toA)}${'<i class="used"></i>'.repeat(3 - live.toA)}</span>
+        <span class="to">${h} ${'<i></i>'.repeat(live.toH)}${'<i class="used"></i>'.repeat(3 - live.toH)}</span></div>
+      <span class="example">EXAMPLE LIVE STATE · GAME HASN'T STARTED</span>
+      <div class="field-wrap">
+        <div class="field">
+          <div class="ez l" style="background:${hc}">${h}</div>
+          <div class="grass">${nums}
+            <div class="drive" style="--c:${hc};left:${pct(live.start)};width:${pct(live.ball - live.start)}"></div>
+            <div class="los" style="left:${pct(live.ball)}"></div>
+            <div class="fd" style="left:${pct(fdYd)}"></div>
+            <div class="ball" style="left:${pct(live.ball)}"></div>
+          </div>
+          <div class="ez" style="background:${ac}">${a}</div>
+        </div>
+        <div class="drive-sum"><span>Drive<b>${live.plays} plays · ${live.yds} yds</b></span><span>Time<b>${live.top}</b></span><span>Started<b>KC ${live.start}</b></span></div>
+        <div class="lastplay">Last play: ${live.last}</div>
+      </div>
+      <div class="line"><div><span>Spread</span>KC −10.5</div><div><span>O/U</span>37.5</div><div><span>Moneyline</span>NE +445 · KC −598</div></div>
+    </div>
+    <div class="right">
+      <div class="hd">Unit vs unit<small>Opp-adjusted EPA · rank of 32</small></div>
+      ${units.map(([t, o, ol, ov, or, d, dl, dv, dr]) => {
+        const oc = barC(T[o][1]), dc = barC(T[d][1]), diff = dr - or;   // positive: offense ranks better than the defense it faces
+        const w = Math.min(Math.abs(diff), 31) / 31 * 50;
+        const bar = diff > 0 ? `<i style="--c:${oc};right:50%;width:${w}%"></i>` : diff < 0 ? `<i style="--c:${dc};left:50%;width:${w}%"></i>` : '';
+        return `<div class="unit">
+          <div class="u"><img src="${L(o)}" alt=""><div>${o} ${ol}<span class="val">${ov} ${rk(or)}</span></div></div>
+          <div class="vs">VS</div>
+          <div class="u r"><img src="${L(d)}" alt=""><div>${d} ${dl}<span class="val">${rk(dr)} ${dv}</span></div></div>
+          <div class="meter">${bar}</div></div>`;
+      }).join('')}
+    </div>`;
+})();
+
+/* ---------- Final cards: real Week 15 results, season stats going in ---------- */
+const games = [
+  {a:'DAL', ar:'5-9', as:23, h:'LAR', hr:'8-6', hs:30, fav:'LAR', sp:4.5, ou:51.5, groups:[
+    ['Points & yards', [['PTS/G','29.6',3,'22.8',16],['OPP/G','29.8',31,'18.8',6],['YDS/G','373.5',6,'368.3',8],['OPP YDS','383.8',31,'296.2',4]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.11',5,'+0.07',9],['OFF / DB','+0.16',6,'+0.07',16],['DEF / PLAY','+0.16',32,'−0.06',4],['DEF / DB','+0.22',30,'−0.05',6]]],
+    ['Success rate', [['OFF','47.9%',5,'48.0%',4],['DEF','46.9%',30,'40.0%',9]]]]},
+  {a:'SF', ar:'13-1', as:31, h:'LAC', hr:'2-12', hs:21, fav:'SF', sp:10, ou:50.5, groups:[
+    ['Points & yards', [['PTS/G','30.5',1,'17.8',31],['OPP/G','19.8',7,'26.1',23],['YDS/G','389.0',2,'292.8',29],['OPP YDS','304.9',6,'345.4',25]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.23',1,'−0.13',32],['OFF / DB','+0.35',1,'−0.14',30],['DEF / PLAY','−0.02',12,'+0.07',27],['DEF / DB','0.00',11,'+0.11',26]]],
+    ['Success rate', [['OFF','53.0%',1,'36.6%',30],['DEF','41.2%',12,'43.3%',21]]]]},
+  {a:'CHI', ar:'11-3', as:28, h:'BUF', hr:'12-2', hs:34, fav:'BUF', sp:3, ou:56.5, groups:[
+    ['Points & yards', [['PTS/G','27.5',7,'30.0',2],['OPP/G','20.3',9,'21.6',13],['YDS/G','373.8',5,'374.1',4],['OPP YDS','331.1',15,'325.1',11]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.06',10,'+0.12',4],['OFF / DB','+0.11',9,'+0.17',3],['DEF / PLAY','−0.05',7,'+0.01',13],['DEF / DB','−0.10',3,'0.00',13]]],
+    ['Success rate', [['OFF','43.3%',11,'46.1%',7],['DEF','38.7%',3,'44.1%',24]]]]},
+  {a:'SEA', ar:'9-5', as:25, h:'PHI', hr:'4-10', hs:17, fav:'SEA', sp:11.5, ou:39.5, groups:[
+    ['Points & yards', [['PTS/G','24.2',10,'18.8',29],['OPP/G','16.5',2,'26.2',24],['YDS/G','329.4',15,'258.5',32],['OPP YDS','244.2',1,'361.2',27]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.01',15,'−0.10',31],['OFF / DB','+0.11',11,'−0.10',29],['DEF / PLAY','−0.12',1,'+0.06',25],['DEF / DB','−0.13',2,'+0.12',27]]],
+    ['Success rate', [['OFF','42.7%',12,'34.1%',31],['DEF','35.1%',1,'40.5%',10]]]]},
+];
+document.getElementById('cards').innerHTML = games.map(g => {
+  const [, ac, al] = T[g.a], [, hc, hl] = T[g.h];
+  let aw = 0, hw = 0;
+  const body = g.groups.map(([gname, rows]) => `<div class="grp-h"><span>${gname}</span></div>` + rows.map(([lb, av, ar, hv, hr]) => {
+    const aWin = ar < hr, hWin = hr < ar; aw += aWin; hw += hWin;
+    const gap = Math.min(Math.abs(ar - hr), 31) / 31 * 50;
+    const tug = aWin ? `<i style="--c:${barC(ac)};right:50%;width:${gap}%"></i>` : hWin ? `<i style="--c:${barC(hc)};left:50%;width:${gap}%"></i>` : '';
+    return `<div class="r"><span class="v ${aWin ? 'win' : ''}">${av}${rk(ar)}</span><span class="lbl">${lb}</span><span class="v h ${hWin ? 'win' : ''}">${rk(hr)}${hv}</span><span class="tug">${tug}</span></div>`;
+  }).join('')).join('');
+  // betting result
+  const favMargin = (g.fav === g.a ? g.as - g.hs : g.hs - g.as);
+  const dog = g.fav === g.a ? g.h : g.a;
+  const ats = favMargin > g.sp ? [g.fav, 'yes'] : favMargin < g.sp ? [dog, 'yes'] : ['PUSH', 'no'];
+  const tot = g.as + g.hs, ouRes = tot > g.ou ? 'OVER' : tot < g.ou ? 'UNDER' : 'PUSH';
+  const lead = aw > hw ? g.a : g.h, lc = barC(aw > hw ? ac : hc);
+  const pips = Array.from({length: 10}, (_, i) => `<i style="${i < Math.max(aw, hw) ? `background:${lc}` : ''}"></i>`).join('');
+  const aLost = g.as < g.hs, hLost = g.hs < g.as;
+  return `<article class="card">
+    <div class="mh">
+      <div class="side away ${al ? 'light' : ''} ${aLost ? 'lost' : ''}" style="--c:${ac}"><img src="${L(g.a)}" alt=""><div><div class="ab">${g.a}</div><div class="rec">${g.ar}</div></div><span class="score">${g.as}</span></div>
+      <div class="mid"><span class="fin">FINAL</span></div>
+      <div class="side home ${hl ? 'light' : ''} ${hLost ? 'lost' : ''}" style="--c:${hc}"><img src="${L(g.h)}" alt=""><div><div class="ab">${g.h}</div><div class="rec">${g.hr}</div></div><span class="score">${g.hs}</span></div>
+    </div>
+    <div class="result">
+      <div><span>${g.fav} −${g.sp}</span><em class="${ats[1]}">${ats[0] === 'PUSH' ? 'PUSH' : ats[0] + ' COVERS'}</em></div>
+      <div><span>O/U ${g.ou}</span><em class="${ouRes === 'PUSH' ? 'no' : 'yes'}">${ouRes} · ${tot}</em></div>
+    </div>
+    <div class="rows">${body}</div>
+    <div class="edge"><span>Statistical edge</span><span class="pips">${pips}</span><b>${lead} ${Math.max(aw, hw)}–${Math.min(aw, hw)}</b></div>
+  </article>`;
+}).join('');
+
+/* ---------- Teams table: real season numbers ---------- */
+const cols = [['GP',''],['PTS/G','sort'],['OPP/G',''],['YDS/G',''],['OPP YDS',''],['AY %','grp'],['OPP AY %','']];
+const recs = {SF:'13-1',BUF:'12-2',DAL:'5-9',CAR:'8-6',DET:'11-3',CHI:'11-3',CIN:'9-5',JAX:'10-4',KC:'9-4',LV:'5-9',SEA:'9-5',DEN:'11-3'};
+const rows = [
+ ['SF',14,'30.5',1,'19.9',7,'392.2',1,'305.9',6,'57.7',1,'43.4',9],
+ ['BUF',14,'30.3',2,'22.1',13,'379.1',6,'335.1',17,'55.7',4,'46.8',23],
+ ['DAL',14,'29.1',3,'29.8',31,'366.5',8,'382.8',32,'56.6',2,'57.2',32],
+ ['CAR',14,'29.0',4,'26.7',27,'381.3',3,'361.9',29,'51.3',7,'48.4',24],
+ ['DET',14,'28.6',5,'22.8',16,'391.7',2,'329.0',14,'55.2',5,'45.1',17],
+ ['CHI',14,'27.5',6,'21.3',10,'380.3',4,'339.1',19,'49.9',9,'42.7',7],
+ ['CIN',14,'26.9',7,'22.6',15,'363.1',9,'356.3',26,'55.9',3,'50.1',26],
+ ['JAX',14,'26.9',8,'16.6',4,'336.4',13,'307.8',7,'47.8',12,'39.8',3],
+ ['KC',13,'24.5',9,'16.6',3,'379.1',5,'295.1',4,'51.2',8,'43.0',8],
+ ['LV',14,'24.2',10,'29.4',30,'322.6',20,'378.1',30,'46.7',13,'52.2',29],
+ ['SEA',14,'24.2',10,'16.6',2,'329.6',15,'252.6',1,'48.1',11,'36.9',2],
+ ['DEN',14,'24.1',12,'21.4',11,'300.1',27,'333.6',16,'42.1',21,'42.6',6],
+];
+document.getElementById('teams').innerHTML =
+  `<thead><tr><th>Team</th>${cols.map(([c,k]) => `<th class="${k}">${c}</th>`).join('')}</tr></thead><tbody>` +
+  rows.map((r, i) => {
+    const [a, gp, ...v] = r;
+    let cells = `<td>${gp}</td>`;
+    for (let j = 0; j < v.length; j += 2) {
+      const ci = j / 2 + 1;
+      cells += `<td class="${cols[ci][1]}">${v[j]}${ci >= 5 ? '%' : ''}${rk(v[j+1])}</td>`;
+    }
+    return `<tr><td><div class="tm" style="--c:${T[a][1]}"><span class="chip"></span><span class="pos">${i+1}</span><img src="${L(a)}" alt=""><span class="ab">${a}</span><span class="nm">${T[a][0]} · ${recs[a]}</span></div></td>${cells}</tr>`;
+  }).join('') + '</tbody>';
+</script>
+</body>
+</html>
