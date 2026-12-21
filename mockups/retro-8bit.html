@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sports Tracker: 8-bit mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* 8-bit direction: a small fixed palette, two pixel fonts, hard 4px steps everywhere, no smoothing. */
+:root {
+  --bg: #0d0d26;
+  --panel: #1a1a40;
+  --panel-2: #24245a;
+  --ink: #fcfcfc;
+  --dim: #8c8cc4;
+  --low: #4a4a86;
+  --gold: #fcd800;
+  --red: #f83858;
+  --green: #58d854;
+  --sky: #3cbcfc;
+  --px: 4px;
+  --pix: "Press Start 2P", monospace;
+  --term: "VT323", monospace;
+}
+* { box-sizing: border-box; }
+html { image-rendering: pixelated; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 22px/1.1 var(--term); -webkit-font-smoothing: none; font-smooth: never; }
+/* faint CRT scanlines */
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 99;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); }
+button { font: inherit; color: inherit; }
+
+/* a pixel border with stepped corners */
+.px { --b: var(--ink); box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--b), 0 var(--px) 0 0 var(--b), calc(-1 * var(--px)) 0 0 0 var(--b), var(--px) 0 0 0 var(--b); }
+.px-in { box-shadow: inset 0 calc(-1 * var(--px)) 0 0 rgba(0,0,0,.35), inset 0 var(--px) 0 0 rgba(255,255,255,.18); }
+
+/* ---------- Masthead ---------- */
+.mast { display: flex; align-items: center; gap: 22px; padding: 16px 20px 14px; background: #000; border-bottom: var(--px) solid var(--ink); flex-wrap: wrap; }
+.brand { font: 18px/1 var(--pix); color: var(--gold); text-shadow: 3px 3px 0 var(--red), 6px 6px 0 #000; letter-spacing: 1px; white-space: nowrap; }
+.brand small { display: block; margin-top: 8px; font-size: 8px; color: var(--dim); text-shadow: none; letter-spacing: 2px; }
+.leagues { display: flex; gap: 4px; flex-wrap: wrap; }
+.leagues button { background: none; border: 0; padding: 8px 10px 8px 22px; font: 11px var(--pix); color: var(--dim); cursor: pointer; position: relative; }
+.leagues button[aria-current="true"] { color: var(--ink); }
+.leagues button[aria-current="true"]::before { content: "▶"; position: absolute; left: 4px; color: var(--gold); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.mast .spacer { flex: 1; }
+.search { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border: 0; font: 10px var(--pix); color: var(--dim); cursor: pointer; }
+.search::after { content: "_"; color: var(--gold); animation: blink 1s steps(1) infinite; }
+
+/* ---------- Marquee ticker ---------- */
+.ticker { display: flex; background: var(--gold); color: #000; overflow: hidden; border-bottom: var(--px) solid #000; }
+.tk-tag { flex: none; padding: 9px 14px; background: #000; color: var(--gold); font: 10px var(--pix); z-index: 1; }
+.track { display: flex; gap: 36px; padding: 7px 0 5px 24px; white-space: nowrap; animation: scroll 60s steps(600) infinite; font: 24px/1 var(--term); }
+.track b { font-weight: normal; }
+.track .l { opacity: .45; }
+.track .st { font: 8px var(--pix); vertical-align: 3px; margin-left: 6px; }
+@keyframes scroll { to { transform: translateX(-50%); } }
+
+/* ---------- Page ---------- */
+.wrap { max-width: 1400px; margin: 0 auto; padding: 0 20px 60px; }
+.views { display: flex; gap: 4px; padding: 16px 0 0; flex-wrap: wrap; }
+.views button { background: var(--panel); border: 0; padding: 10px 12px; font: 10px var(--pix); color: var(--dim); cursor: pointer; }
+.views button[aria-current="true"] { background: var(--ink); color: #000; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 20px 0 6px; }
+.ctx { font: 9px/1.6 var(--pix); color: var(--dim); }
+.ctx b { color: var(--gold); font-weight: normal; }
+.seg { display: inline-flex; gap: 4px; }
+.seg button { background: var(--panel); border: 0; padding: 7px 10px; font: 9px var(--pix); color: var(--dim); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--gold); color: #000; }
+.bar .grow { flex: 1; }
+.info { background: var(--panel); border: 0; width: 30px; height: 30px; font: 10px var(--pix); color: var(--gold); cursor: help; }
+
+h2.sec { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 34px 0 18px; font: 14px/1 var(--pix); color: var(--ink); text-transform: uppercase; }
+h2.sec::before { content: "■"; color: var(--red); }
+h2.sec small { font: 20px var(--term); color: var(--dim); text-transform: none; }
+
+/* pixelated logos: drawn small to a canvas, scaled up with no smoothing */
+canvas.logo { image-rendering: pixelated; display: block; }
+
+/* ---------- Featured: versus screen ---------- */
+.vs-box { background: var(--panel); margin: 4px; }
+.vs-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; }
+.team { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--c); position: relative; }
+.team.home { flex-direction: row-reverse; text-align: right; }
+.team .ab { font: 26px/1 var(--pix); text-shadow: 4px 4px 0 rgba(0,0,0,.45); }
+.team .rec { font: 20px var(--term); opacity: .85; margin-top: 6px; }
+.team .sc { font: 44px/1 var(--pix); margin-left: auto; text-shadow: 4px 4px 0 rgba(0,0,0,.45); }
+.team.home .sc { margin-left: 0; margin-right: auto; }
+.team.poss::after { content: "◆"; position: absolute; top: 6px; font: 12px var(--pix); color: var(--gold); animation: blink .6s steps(1) infinite; }
+.team.away.poss::after { right: 12px; } .team.home.poss::after { left: 12px; }
+.clockbox { display: grid; place-items: center; align-content: center; gap: 8px; padding: 0 18px; background: #000; }
+.clockbox .q { font: 10px var(--pix); color: var(--gold); }
+.clockbox .t { font: 20px var(--pix); }
+.dd { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #000; }
+.dd > span { padding: 8px 10px; background: var(--panel-2); font: 10px var(--pix); color: var(--dim); }
+.dd .down { background: var(--gold); color: #000; }
+.dd .to i { display: inline-block; width: 8px; height: 8px; background: var(--ink); margin-left: 4px; }
+.dd .to i.used { background: var(--low); }
+.example { margin: 12px 16px 0; font: 8px var(--pix); color: var(--gold); }
+.example::before { content: "! "; color: var(--red); }
+
+.vs-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0; }
+.vs-body > div { padding: 14px 16px 16px; }
+.vs-body > div + div { border-left: var(--px) solid #000; }
+
+/* the field, all hard edges */
+.field { position: relative; display: grid; grid-template-columns: 8.33% 1fr 8.33%; height: 96px; background: #00a800; border: var(--px) solid var(--ink); }
+.field .ez { display: grid; place-items: center; font: 10px var(--pix); writing-mode: vertical-rl; color: #fff; }
+.field .ez.l { transform: rotate(180deg); }
+.grass { position: relative; background:
+  repeating-linear-gradient(90deg, #fcfcfc 0 4px, transparent 4px 10%),
+  repeating-linear-gradient(90deg, #00a800 0 5%, #009400 5% 10%); }
+.grass .hash { position: absolute; inset: 20px 0 auto; height: 4px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.6) 0 4px, transparent 4px 2%); }
+.grass .hash.b { inset: auto 0 20px; }
+.grass .num { position: absolute; bottom: 30px; transform: translateX(-50%); font: 8px var(--pix); color: rgba(255,255,255,.8); }
+.grass .drive { position: absolute; top: 40px; height: 16px; background: repeating-linear-gradient(90deg, var(--c) 0 8px, transparent 8px 12px); }
+.grass .los { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--sky); }
+.grass .fd { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--gold); }
+/* 8x5 football sprite drawn with box-shadows, 3px per pixel */
+.ball { position: absolute; top: 40px; width: 3px; height: 3px; margin-left: -12px; color: #8a4a14;
+  box-shadow: 6px 0, 9px 0, 12px 0, 15px 0,
+    3px 3px, 6px 3px #fff, 9px 3px, 12px 3px #fff, 15px 3px, 18px 3px,
+    0 6px, 3px 6px, 6px 6px #fff, 9px 6px #fff, 12px 6px #fff, 15px 6px #fff, 18px 6px, 21px 6px,
+    3px 9px, 6px 9px #fff, 9px 9px, 12px 9px #fff, 15px 9px, 18px 9px,
+    6px 12px, 9px 12px, 12px 12px, 15px 12px; animation: bob 1s steps(2) infinite; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.drive-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font: 20px var(--term); color: var(--dim); }
+.drive-sum b { color: var(--ink); font-weight: normal; }
+.lastplay { margin-top: 10px; padding: 10px 12px; background: #000; font: 20px/1.15 var(--term); color: var(--ink); }
+.lastplay::before { content: "▶ "; color: var(--gold); }
+
+/* unit vs unit as segmented power meters */
+.um-h { font: 10px var(--pix); color: var(--gold); margin-bottom: 12px; }
+.um { margin-bottom: 12px; }
+.um .lab { display: flex; justify-content: space-between; font: 8px var(--pix); color: var(--dim); margin-bottom: 6px; }
+.um .meters { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; }
+.um .vs { text-align: center; font: 8px var(--pix); color: var(--red); }
+.meter { display: flex; gap: 2px; height: 14px; }
+.meter.rev { flex-direction: row-reverse; }
+.meter i { flex: 1; background: var(--low); opacity: .5; }
+.meter i.on { background: var(--c); opacity: 1; }
+.um .vals { display: flex; justify-content: space-between; font: 20px var(--term); margin-top: 2px; }
+.um .vals .n { color: var(--dim); }
+
+.odds { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; padding: 10px 16px; background: #000; font: 20px var(--term); }
+.odds span { display: block; font: 8px var(--pix); color: var(--dim); margin-bottom: 4px; }
+
+/* ---------- Final cards ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; }
+.card { background: var(--panel); margin: 4px; }
+.mh { display: grid; grid-template-columns: 1fr 1fr; }
+.mh .team { padding: 12px; gap: 10px; }
+.mh .team .ab { font-size: 16px; }
+.mh .team .rec { font-size: 18px; margin-top: 4px; }
+.mh .team .sc { font-size: 26px; }
+.mh .team.lost { background: var(--panel-2); color: var(--dim); }
+.mh .team.lost .ab, .mh .team.lost .sc { text-shadow: none; }
+.mh .team.lost canvas { filter: grayscale(1) brightness(.6); }
+.fin-tag { grid-column: 1 / -1; padding: 6px 12px; background: #000; font: 8px var(--pix); color: var(--dim); display: flex; justify-content: space-between; }
+.fin-tag .ok { color: var(--gold); }
+.res { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: #000; }
+.res > div { padding: 6px 10px; background: var(--panel-2); display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 18px var(--term); color: var(--dim); }
+.res em { font: 8px var(--pix); font-style: normal; padding: 5px 6px; }
+.res .yes { background: var(--gold); color: #000; }
+.res .no { background: var(--low); color: var(--ink); }
+.grp-h { margin: 14px 12px 4px; font: 8px var(--pix); color: var(--gold); display: flex; align-items: center; gap: 8px; }
+.grp-h::after { content: ""; flex: 1; height: 4px; background: repeating-linear-gradient(90deg, var(--low) 0 4px, transparent 4px 8px); }
+.r { display: grid; grid-template-columns: 1fr 92px 1fr; align-items: center; padding: 2px 12px; }
+.r .v { font: 22px/1 var(--term); color: var(--dim); display: flex; gap: 6px; align-items: baseline; }
+.r .v.h { justify-content: flex-end; }
+.r .v.win { color: var(--ink); }
+.r .v.win::before { content: "▸"; color: var(--gold); }
+.r .v.h.win::before { content: none; }
+.r .v.h.win::after { content: "◂"; color: var(--gold); }
+.r .lbl { text-align: center; font: 7px var(--pix); color: var(--dim); }
+.tug { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 6px; margin-top: 3px; }
+.tug i { background: var(--panel-2); }
+.tug i.on { background: var(--c); }
+.rk { font: 16px var(--term); color: var(--low); }
+.rk.top { color: var(--gold); }
+.rk.bot { color: var(--red); }
+.edge { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; background: #000; font: 8px var(--pix); color: var(--dim); }
+.edge b { font-weight: normal; color: var(--ink); font-size: 10px; }
+.edge .hp { display: flex; gap: 2px; }
+.edge .hp i { width: 8px; height: 12px; background: var(--low); }
+
+/* ---------- Table ---------- */
+.tbl-box { overflow-x: auto; background: var(--panel); margin: 4px; }
+table { width: 100%; border-collapse: collapse; min-width: 900px; }
+th { padding: 14px 12px 10px; text-align: right; font: 8px var(--pix); color: var(--dim); background: #000; white-space: nowrap; }
+th:first-child { text-align: left; }
+th.sort { color: var(--gold); }
+th.sort::after { content: " ▼"; }
+td { padding: 4px 12px; text-align: right; font: 24px/1 var(--term); white-space: nowrap; }
+td.sort { color: var(--gold); background: rgba(252, 216, 0, .06); }
+tbody tr:nth-child(even) td { background: rgba(255,255,255,.03); }
+tbody tr:hover td { background: var(--panel-2); }
+.tm { display: flex; align-items: center; gap: 10px; }
+.tm .pos { width: 26px; font: 9px var(--pix); color: var(--dim); text-align: right; }
+.tm .chip { width: 8px; height: 28px; background: var(--c); }
+.tm .ab { font: 12px var(--pix); width: 46px; }
+.tm .nm { font: 20px var(--term); color: var(--dim); }
+.legend { display: flex; gap: 22px; margin-top: 14px; font: 8px var(--pix); color: var(--dim); }
+.legend .t::before { content: "■ "; color: var(--gold); }
+.legend .b::before { content: "■ "; color: var(--red); }
+.start { margin: 40px 0 0; text-align: center; font: 10px var(--pix); color: var(--dim); animation: blink 1.2s steps(1) infinite; }
+
+@media (max-width: 960px) { .vs-body { grid-template-columns: 1fr; } .vs-body > div + div { border-left: 0; border-top: var(--px) solid #000; } }
+@media (max-width: 640px) {
+  .brand { font-size: 13px; }
+  .brand small { display: none; }
+  .mast { gap: 10px; padding: 12px; }
+  .search { display: none; }
+  .leagues button { font-size: 9px; padding: 6px 6px 6px 18px; }
+  .team { padding: 12px 10px; gap: 8px; }
+  .vs-top .team .ab { font-size: 16px; }
+  .vs-top .team .sc { font-size: 26px; }
+  .clockbox { padding: 0 8px; } .clockbox .t { font-size: 13px; }
+  .vs-top .team .rec { display: none; }
+  .vs-top .team canvas { display: none; }
+  .example { font-size: 7px; line-height: 1.6; }
+  .field { height: 80px; } .grass .drive, .ball { top: 32px; } .grass .num { bottom: 24px; } .grass .hash { inset: 14px 0 auto; } .grass .hash.b { inset: auto 0 14px; }
+  .cards { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="mast">
+  <div class="brand">SPORTS TRACKER<small>EST. 2026 · 1 PLAYER</small></div>
+  <nav class="leagues">
+    <button>NBA</button><button>NCAAB</button><button>CFB</button><button aria-current="true">NFL</button><button>MLB</button><button>★ FAVS</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="search">SEARCH</button>
+</div>
+
+<div class="ticker"><div class="tk-tag">WK 15</div><div class="track" id="track"></div></div>
+
+<div class="wrap">
+  <nav class="views">
+    <button>SCORES</button><button>TEAMS</button><button aria-current="true">MATCHUPS</button><button>PLAYERS</button><button>LEADERS</button><button>STANDINGS</button><button>PAYROLL</button>
+  </nav>
+
+  <div class="bar">
+    <div class="ctx"><b>NFL 2026</b> · WEEK 15 · DEC 16-22</div>
+    <div class="seg"><button>◀</button><button aria-pressed="true">WK 15</button><button>▶</button></div>
+    <div class="seg"><button aria-pressed="true">SEASON</button><button>L3</button><button>L5</button></div>
+    <div class="seg"><button>RAW</button><button aria-pressed="true">OPP-ADJ</button></div>
+    <div class="grow"></div>
+    <button class="info" title="Lines are ESPN's before kickoff. EPA and rates are adjusted for each opponent's strength. Ranks are among all 32 teams.">?</button>
+  </div>
+
+  <h2 class="sec">Monday night <small>Patriots at Chiefs · ESPN / ABC</small></h2>
+  <section class="vs-box px" id="feat"></section>
+
+  <h2 class="sec">Final <small>Week 15 · season stats going in</small></h2>
+  <div class="cards" id="cards"></div>
+
+  <h2 class="sec">Team stats <small>Points &amp; yards · season</small></h2>
+  <div class="tbl-box px"><table id="teams"></table></div>
+  <div class="legend"><span class="t">TOP 5</span><span class="b">BOTTOM 5</span></div>
+
+  <p class="start">— PRESS START —</p>
+</div>
+
+<script>
+/* Snap every team color to a small NES-style palette, so nothing looks "modern" */
+const PAL = ['#0000a8','#0058f8','#0078f8','#3cbcfc','#004058','#008888','#00a800','#005800','#58d854',
+  '#a80020','#e40058','#f83800','#881400','#e45c10','#fca044','#f8b800','#ac7c00','#6844fc','#4428bc','#940084',
+  '#7c7c7c','#bcbcbc','#503000','#000088','#1c2c6c'];
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+const snap = hex => { const [r, g, b] = rgb(hex); let best, bd = 1e9;
+  for (const p of PAL) { const [R, G, B] = rgb(p), d = (r-R)**2 * 2 + (g-G)**2 * 4 + (b-B)**2 * 3; if (d < bd) { bd = d; best = p; } } return best; };
+/* bars sit on dark panels: very dark colors get the brighter neighbor */
+const bright = hex => Math.max(...rgb(hex)) < 140 ? ({'#0000a8':'#0078f8','#000088':'#0058f8','#004058':'#008888','#005800':'#00a800','#881400':'#f83800','#503000':'#ac7c00','#4428bc':'#6844fc','#1c2c6c':'#0078f8'})[hex] || '#bcbcbc' : hex;
+
+const T = {
+  SF:['49ers','#aa0000'], BUF:['Bills','#00338d'], DAL:['Cowboys','#0b2a5b'], CAR:['Panthers','#0085ca'],
+  DET:['Lions','#0076b6'], CHI:['Bears','#1c2b4a'], CIN:['Bengals','#fb4f14'], JAX:['Jaguars','#006778'],
+  KC:['Chiefs','#e31837'], LV:['Raiders','#a5acaf',1], SEA:['Seahawks','#1a3d66'], DEN:['Broncos','#fb4f14'],
+  LAR:['Rams','#0a4fc0'], LAC:['Chargers','#0080c6'], PHI:['Eagles','#004c54'], NE:['Patriots','#0b2d5b'],
+  ATL:['Falcons','#a71930'], WSH:['Commanders','#5a1414'], BAL:['Ravens','#241773'], PIT:['Steelers','#ffb612',1],
+  GB:['Packers','#203731'], MIA:['Dolphins','#008e97'], NYJ:['Jets','#125740'], ARI:['Cardinals','#97233f'],
+  NO:['Saints','#d3bc8d',1], TB:['Buccaneers','#d50a0a'], MIN:['Vikings','#4f2683'], TEN:['Titans','#4b92db'], IND:['Colts','#002c5f'],
+  HOU:['Texans','#03202f'], CLE:['Browns','#ff3c00'], NYG:['Giants','#0b2265'],
+};
+
+for (const k in T) T[k][1] = snap(T[k][1]);
+const LOGO = a => `https://a.espncdn.com/i/teamlogos/nfl/500-dark/${a.toLowerCase()}.png`;
+/* A logo as a 16x16 sprite, shown at the given size */
+const sprite = (a, size) => `<canvas class="logo" width="16" height="16" data-src="${LOGO(a)}" style="width:${size}px;height:${size}px"></canvas>`;
+const drawSprites = () => document.querySelectorAll('canvas[data-src]').forEach(c => {
+  const img = new Image(); img.onload = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(img, 0, 0, 16, 16); }; img.src = c.dataset.src; });
+const rk = n => `<span class="rk ${n <= 5 ? 'top' : n >= 28 ? 'bot' : ''}">${n}</span>`;
+
+/* Marquee: real Week 15 finals (doubled so the loop is seamless) */
+const fin = [['DAL',23,'LAR',30],['SF',31,'LAC',21],['SEA',25,'PHI',17],['CHI',28,'BUF',34],['ATL',22,'WSH',21],['BAL',13,'PIT',13,'F/OT'],
+  ['CIN',20,'CAR',45],['CLE',13,'NYG',21],['IND',14,'TEN',20],['JAX',16,'HOU',10],['MIA',7,'GB',28],['NO',32,'TB',20],['NYJ',35,'ARI',14],['DEN',31,'LV',30],['DET',27,'MIN',24]];
+const tk = `<span><b>NE</b> AT <b>KC</b><span class="st">MON 8:15 PM ET</span></span>` + fin.map(([a,as,h,hs,c]) =>
+  `<span><b class="${as < hs ? 'l' : ''}">${a} ${as}</b> &nbsp; <b class="${hs < as ? 'l' : ''}">${h} ${hs}</b><span class="st">${c || 'FINAL'}</span></span>`).join('');
+document.getElementById('track').innerHTML = tk + tk;
+
+/* ---------- Featured game. Unit stats are real; the in-game state is an example ---------- */
+(() => {
+  const a = 'NE', h = 'KC', ac = T[a][1], hc = T[h][1];
+  const live = { q: '3RD QTR', clock: '6:42', as: 10, hs: 17, poss: 'KC', ball: 66, start: 25, togo: 7, down: '2ND & 7', spot: 'NE 34' };
+  const nums = [10,20,30,40,50,60,70,80,90].map(y => `<span class="num" style="left:${y}%">${y <= 50 ? y : 100 - y}</span>`).join('');
+  const meter = (rank, c, right) => `<div class="meter ${right ? "rev" : ""}" style="--c:${bright(c)}">${Array.from({length: 10}, (_, i) => `<i class="${i < Math.round((33 - rank) / 32 * 10) ? 'on' : ''}"></i>`).join('')}</div>`;
+  const units = [
+    ['KC PASS O', h, '+0.17', 5, 'NE PASS D', a, '+0.08', 20],
+    ['KC RUN O', h, '+0.05', 4, 'NE RUN D', a, '−0.09', 4],
+    ['NE PASS O', a, '+0.10', 12, 'KC PASS D', h, '−0.03', 8],
+    ['KC PASS RUSH', h, '13.3%', 28, 'NE PROTECTION', a, '15.0%', 13],
+  ];
+  const to = n => '<i></i>'.repeat(n) + '<i class="used"></i>'.repeat(3 - n);
+  document.getElementById('feat').innerHTML = `
+    <div class="vs-top">
+      <div class="team away ${live.poss === a ? 'poss' : ''}" style="--c:${ac}">${sprite(a, 56)}<div><div class="ab">${a}</div><div class="rec">7-6</div></div><span class="sc">${live.as}</span></div>
+      <div class="clockbox"><span class="q">${live.q}</span><span class="t">${live.clock}</span></div>
+      <div class="team home ${live.poss === h ? 'poss' : ''}" style="--c:${hc}">${sprite(h, 56)}<div><div class="ab">${h}</div><div class="rec">9-4</div></div><span class="sc">${live.hs}</span></div>
+    </div>
+    <div class="dd"><span class="down">${live.down}</span><span>BALL ON ${live.spot}</span><span class="to">NE${to(2)}</span><span class="to">KC${to(3)}</span></div>
+    <div class="example">EXAMPLE LIVE STATE. GAME HASN'T STARTED</div>
+    <div class="vs-body">
+      <div>
+        <div class="field">
+          <div class="ez l" style="background:${hc}">KC</div>
+          <div class="grass"><div class="hash"></div><div class="hash b"></div>${nums}
+            <div class="drive" style="--c:${bright(hc)};left:${live.start}%;width:${live.ball - live.start}%"></div>
+            <div class="los" style="left:${live.ball}%"></div><div class="fd" style="left:${live.ball + live.togo}%"></div>
+            <div class="ball" style="left:${live.ball}%"></div></div>
+          <div class="ez" style="background:${ac}">NE</div>
+        </div>
+        <div class="drive-sum"><span>DRIVE <b>7 PLAYS, 41 YDS</b></span><span>TIME <b>3:58</b></span><span>FROM <b>KC 25</b></span></div>
+        <div class="lastplay">MAHOMES PASS SHORT RIGHT TO KELCE FOR 9 YDS</div>
+      </div>
+      <div>
+        <div class="um-h">UNIT VS UNIT · ADJ. EPA</div>
+        ${units.map(([ol, o, ov, or, dl, d, dv, dr]) => `<div class="um">
+          <div class="lab"><span>${ol}</span><span>${dl}</span></div>
+          <div class="meters">${meter(or, T[o][1])}<span class="vs">VS</span>${meter(dr, T[d][1], 1)}</div>
+          <div class="vals"><span>${ov} <span class="n">#${or}</span></span><span><span class="n">#${dr}</span> ${dv}</span></div></div>`).join('')}
+      </div>
+    </div>
+    <div class="odds"><div><span>SPREAD</span>KC −10.5</div><div><span>O/U</span>37.5</div><div style="text-align:right"><span>MONEYLINE</span>NE +445 · KC −598</div></div>`;
+})();
+
+/* ---------- Final cards ---------- */
+const games = [
+  {a:'DAL', ar:'5-9', as:23, h:'LAR', hr:'8-6', hs:30, fav:'LAR', sp:4.5, ou:51.5, groups:[
+    ['Points & yards', [['PTS/G','29.6',3,'22.8',16],['OPP/G','29.8',31,'18.8',6],['YDS/G','373.5',6,'368.3',8],['OPP YDS','383.8',31,'296.2',4]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.11',5,'+0.07',9],['OFF / DB','+0.16',6,'+0.07',16],['DEF / PLAY','+0.16',32,'−0.06',4],['DEF / DB','+0.22',30,'−0.05',6]]],
+    ['Success rate', [['OFF','47.9%',5,'48.0%',4],['DEF','46.9%',30,'40.0%',9]]]]},
+  {a:'SF', ar:'13-1', as:31, h:'LAC', hr:'2-12', hs:21, fav:'SF', sp:10, ou:50.5, groups:[
+    ['Points & yards', [['PTS/G','30.5',1,'17.8',31],['OPP/G','19.8',7,'26.1',23],['YDS/G','389.0',2,'292.8',29],['OPP YDS','304.9',6,'345.4',25]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.23',1,'−0.13',32],['OFF / DB','+0.35',1,'−0.14',30],['DEF / PLAY','−0.02',12,'+0.07',27],['DEF / DB','0.00',11,'+0.11',26]]],
+    ['Success rate', [['OFF','53.0%',1,'36.6%',30],['DEF','41.2%',12,'43.3%',21]]]]},
+  {a:'CHI', ar:'11-3', as:28, h:'BUF', hr:'12-2', hs:34, fav:'BUF', sp:3, ou:56.5, groups:[
+    ['Points & yards', [['PTS/G','27.5',7,'30.0',2],['OPP/G','20.3',9,'21.6',13],['YDS/G','373.8',5,'374.1',4],['OPP YDS','331.1',15,'325.1',11]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.06',10,'+0.12',4],['OFF / DB','+0.11',9,'+0.17',3],['DEF / PLAY','−0.05',7,'+0.01',13],['DEF / DB','−0.10',3,'0.00',13]]],
+    ['Success rate', [['OFF','43.3%',11,'46.1%',7],['DEF','38.7%',3,'44.1%',24]]]]},
+  {a:'SEA', ar:'9-5', as:25, h:'PHI', hr:'4-10', hs:17, fav:'SEA', sp:11.5, ou:39.5, groups:[
+    ['Points & yards', [['PTS/G','24.2',10,'18.8',29],['OPP/G','16.5',2,'26.2',24],['YDS/G','329.4',15,'258.5',32],['OPP YDS','244.2',1,'361.2',27]]],
+    ['Adj. EPA', [['OFF / PLAY','+0.01',15,'−0.10',31],['OFF / DB','+0.11',11,'−0.10',29],['DEF / PLAY','−0.12',1,'+0.06',25],['DEF / DB','−0.13',2,'+0.12',27]]],
+    ['Success rate', [['OFF','42.7%',12,'34.1%',31],['DEF','35.1%',1,'40.5%',10]]]]},
+];
+
+document.getElementById('cards').innerHTML = games.map(g => {
+  const ac = T[g.a][1], hc = T[g.h][1];
+  let aw = 0, hw = 0;
+  const body = g.groups.map(([gname, rows]) => `<div class="grp-h">${gname.toUpperCase()}</div>` + rows.map(([lb, av, ar, hv, hr]) => {
+    const aWin = ar < hr, hWin = hr < ar; aw += aWin; hw += hWin;
+    const n = Math.round(Math.min(Math.abs(ar - hr), 31) / 31 * 10);
+    const segs = Array.from({length: 20}, (_, i) => (aWin && i >= 10 - n && i < 10) || (hWin && i >= 10 && i < 10 + n) ? `<i class="on" style="--c:${bright(aWin ? ac : hc)}"></i>` : '<i></i>').join('');
+    return `<div class="r"><span class="v ${aWin ? 'win' : ''}">${av} ${rk(ar)}</span><span class="lbl">${lb}</span><span class="v h ${hWin ? 'win' : ''}">${rk(hr)} ${hv}</span><div class="tug">${segs}</div></div>`;
+  }).join('')).join('');
+  const favMargin = g.fav === g.a ? g.as - g.hs : g.hs - g.as, dog = g.fav === g.a ? g.h : g.a;
+  const ats = favMargin > g.sp ? g.fav + ' COVERS' : favMargin < g.sp ? dog + ' COVERS' : 'PUSH';
+  const tot = g.as + g.hs, ou = tot > g.ou ? 'OVER' : tot < g.ou ? 'UNDER' : 'PUSH';
+  const lead = aw > hw ? g.a : g.h, lc = bright(aw > hw ? ac : hc), m = Math.max(aw, hw);
+  const hp = Array.from({length: 10}, (_, i) => `<i style="${i < m ? `background:${lc}` : ''}"></i>`).join('');
+  return `<article class="card px">
+    <div class="mh">
+      <div class="fin-tag"><span>FINAL</span><span class="ok">${g.as > g.hs ? g.a : g.h} WINS</span></div>
+      <div class="team away ${g.as < g.hs ? 'lost' : ''}" style="--c:${ac}">${sprite(g.a, 36)}<div><div class="ab">${g.a}</div><div class="rec">${g.ar}</div></div><span class="sc">${g.as}</span></div>
+      <div class="team home ${g.hs < g.as ? 'lost' : ''}" style="--c:${hc}">${sprite(g.h, 36)}<div><div class="ab">${g.h}</div><div class="rec">${g.hr}</div></div><span class="sc">${g.hs}</span></div>
+    </div>
+    <div class="res"><div>${g.fav} −${g.sp}<em class="${ats === 'PUSH' ? 'no' : 'yes'}">${ats}</em></div><div>O/U ${g.ou}<em class="${ou === 'PUSH' ? 'no' : 'yes'}">${ou} ${tot}</em></div></div>
+    ${body}
+    <div class="edge"><span>STAT EDGE</span><span class="hp">${hp}</span><b>${lead} ${m}-${Math.min(aw, hw)}</b></div>
+  </article>`;
+}).join('');
+
+/* ---------- Teams table ---------- */
+const cols = [['GP',''],['PTS/G','sort'],['OPP/G',''],['YDS/G',''],['OPP YDS',''],['AY %',''],['OPP AY %','']];
+const rows = [
+ ['SF',14,'30.5',1,'19.9',7,'392.2',1,'305.9',6,'57.7',1,'43.4',9],
+ ['BUF',14,'30.3',2,'22.1',13,'379.1',6,'335.1',17,'55.7',4,'46.8',23],
+ ['DAL',14,'29.1',3,'29.8',31,'366.5',8,'382.8',32,'56.6',2,'57.2',32],
+ ['CAR',14,'29.0',4,'26.7',27,'381.3',3,'361.9',29,'51.3',7,'48.4',24],
+ ['DET',14,'28.6',5,'22.8',16,'391.7',2,'329.0',14,'55.2',5,'45.1',17],
+ ['CHI',14,'27.5',6,'21.3',10,'380.3',4,'339.1',19,'49.9',9,'42.7',7],
+ ['CIN',14,'26.9',7,'22.6',15,'363.1',9,'356.3',26,'55.9',3,'50.1',26],
+ ['JAX',14,'26.9',8,'16.6',4,'336.4',13,'307.8',7,'47.8',12,'39.8',3],
+ ['KC',13,'24.5',9,'16.6',3,'379.1',5,'295.1',4,'51.2',8,'43.0',8],
+ ['LV',14,'24.2',10,'29.4',30,'322.6',20,'378.1',30,'46.7',13,'52.2',29],
+ ['SEA',14,'24.2',10,'16.6',2,'329.6',15,'252.6',1,'48.1',11,'36.9',2],
+ ['DEN',14,'24.1',12,'21.4',11,'300.1',27,'333.6',16,'42.1',21,'42.6',6],
+];
+
+document.getElementById('teams').innerHTML =
+  `<thead><tr><th>TEAM</th>${cols.map(([c,k]) => `<th class="${k}">${c}</th>`).join('')}</tr></thead><tbody>` +
+  rows.map((r, i) => {
+    const [a, gp, ...v] = r;
+    let cells = `<td>${gp}</td>`;
+    for (let j = 0; j < v.length; j += 2) { const ci = j / 2 + 1; cells += `<td class="${cols[ci][1]}">${v[j]}${ci >= 5 ? '%' : ''} ${rk(v[j+1])}</td>`; }
+    return `<tr><td><div class="tm" style="--c:${T[a][1]}"><span class="pos">${i+1}</span><span class="chip"></span>${sprite(a, 28)}<span class="ab">${a}</span><span class="nm">${T[a][0]}</span></div></td>${cells}</tr>`;
+  }).join('') + '</tbody>';
+
+drawSprites();
+</script>
+</body>
+</html>

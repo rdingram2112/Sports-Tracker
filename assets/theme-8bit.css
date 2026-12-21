@@ -1,0 +1,258 @@
+/* ==========================================================================
+   8-bit theme
+   Loaded after the page's own styles, so it only has to override them.
+   One fixed palette (dark only), two pixel fonts, square corners, hard
+   pixel frames instead of soft shadows. Remove the <link> to this file in
+   index.html to get the previous look back.
+   ========================================================================== */
+
+/* ---------- Fonts (self-hosted, SIL Open Font License) ----------
+   VT323 stands in for both of the site's fonts. Its glyphs are small for their
+   size, so size-adjust scales them up: every "15px" in the page still reads as 15px. */
+@font-face { font-family: "Pixel Body"; src: url(fonts/vt323-latin.woff2) format("woff2"); size-adjust: 128%; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pixel Body"; src: url(fonts/vt323-latin-ext.woff2) format("woff2"); size-adjust: 128%; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Pixel Body"; src: url(fonts/vt323-vietnamese.woff2) format("woff2"); size-adjust: 128%; font-display: swap;
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Pixel Display"; src: url(fonts/vt323-latin.woff2) format("woff2"); size-adjust: 120%; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pixel Display"; src: url(fonts/vt323-latin-ext.woff2) format("woff2"); size-adjust: 120%; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+/* The blocky title font, only for the logo, page titles, tabs and small labels */
+@font-face { font-family: "Pixel Title"; src: url(fonts/press-start-2p-latin.woff2) format("woff2"); font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pixel Title"; src: url(fonts/press-start-2p-latin-ext.woff2) format("woff2"); font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* ---------- Palette ----------
+   html:root[lang] outranks the page's light, dark and data-theme rules, so this one palette always applies. */
+html:root[lang] {
+  --bg: #0d0d26;
+  --surface: #17173a;
+  --surface-2: #24245a;
+  --fg: #fcfcfc;
+  --muted: #9a9ad0;
+  --line: #2c2c66;
+  --row-hover: #20204e;
+  --seg-on: #fcd800;
+  --head-bg: #0a0a1e;
+  --accent: #fcd800;
+  --accent-ink: #000000;
+  --good-bg: #0e3a18;
+  --good-fg: #58d854;
+  --bad-bg: #3e0f22;
+  --bad-fg: #ff6a85;
+  --edge-bg: #2a2a10;
+  --live: #f83858;
+  --bar-faded: #34346e;
+  --grid: #22224e;
+  --court-line: #6a6aa8;
+  --z-cold2: #0058f8; --z-cold1: #24308a; --z-even: #24245a; --z-hot1: #7a2a1a; --z-hot2: #e45c10; --z-low: #141432;
+  --glow-a: transparent; --glow-b: transparent;
+  /* pixel frame: a 3px border with notched corners, drawn with shadows */
+  --px: 3px;
+  --frame: #4a4a96;
+  --shadow-sm: none;
+  --shadow: 0 calc(-1 * var(--px)) 0 0 var(--frame), 0 var(--px) 0 0 var(--frame), calc(-1 * var(--px)) 0 0 0 var(--frame), var(--px) 0 0 0 var(--frame);
+  --font-display: "Pixel Display", "Courier New", monospace;
+  --font-body: "Pixel Body", "Courier New", monospace;
+  --font-title: "Pixel Title", "Courier New", monospace;
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+body {
+  background: var(--bg) !important;
+  font-synthesis: none;              /* no smeared fake-bold on pixel glyphs */
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: auto;
+}
+/* faint CRT scanlines over everything (but under dialogs, which sit in the top layer) */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483000;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px);
+}
+*, *::before, *::after { border-radius: 0 !important; }
+::selection { background: var(--accent); color: #000; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px dashed var(--accent) !important; outline-offset: 3px; }
+@keyframes px-blink { 50% { opacity: 0; } }
+
+/* chunky scrollbars */
+* { scrollbar-color: var(--surface-2) var(--head-bg); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--head-bg); }
+::-webkit-scrollbar-thumb { background: var(--surface-2); border: 3px solid var(--head-bg); }
+
+/* index.html sets data-theme="dark", so the page's own dark-mode rules (logos, payroll and cut colors) apply.
+   Status tags that only have light colors get dark ones here. */
+.pay-st { filter: none !important; border: 1px solid currentColor; }
+.pay-st.cs { background: #0e3a18; color: #58d854; }
+.pay-st.oc { background: #24245a; color: #b8b8e8; }
+.pay-st.tx { background: #3a2c00; color: #fcd800; }
+.pay-st.a2 { background: #3e0f22; color: #ff6a85; }
+.pay-st.uf { background: #0a2a6a; color: #3cbcfc; }
+.pay-st.a1 { background: #3a1a08; color: #fca044; }
+
+/* ---------- App bar ---------- */
+.appbar { padding-bottom: 10px; border-bottom: 3px solid var(--fg); }
+.brand img { display: none; }
+.brand span {
+  font: 17px/1.2 var(--font-title); letter-spacing: 0; text-transform: uppercase;
+  color: var(--accent); text-shadow: 3px 3px 0 var(--live), 5px 5px 0 #000;
+}
+.sport-tabs { background: transparent; padding: 0; gap: 2px; }
+.sport-tabs button {
+  position: relative; font: 10px/1 var(--font-title); letter-spacing: 0; color: var(--muted);
+  padding: 9px 9px 9px 20px; box-shadow: none !important; background: transparent !important;
+}
+.sport-tabs button:hover { color: var(--fg); }
+.sport-tabs button[aria-pressed="true"] { color: var(--fg); }
+.sport-tabs button[aria-pressed="true"]::before {
+  content: "▶"; position: absolute; left: 5px; top: 50%; transform: translateY(-50%);
+  font-size: 9px; color: var(--accent); animation: px-blink 1s steps(1) infinite;
+}
+.sport-tabs .fav-tab { color: var(--accent); font: 20px/0.5 var(--font-body); }
+.search-btn { background: var(--surface) !important; color: var(--accent) !important; box-shadow: var(--shadow) !important; }
+@media (min-width: 761px) {
+  .sport-tabs button { font-size: 11px; padding: 10px 12px 10px 24px; }
+  .sport-tabs button[aria-pressed="true"]::before { left: 7px; }
+}
+
+/* Page tabs as blocks; the selected one is inverted */
+.view-tabs { gap: 4px; border-bottom: 0; margin-top: 0; padding-bottom: 2px; }
+.view-tabs button {
+  font: 10px/1 var(--font-title); text-transform: uppercase; letter-spacing: 0;
+  background: var(--surface); color: var(--muted); border-bottom: 0; margin-bottom: 0; padding: 11px 12px;
+}
+.view-tabs button:hover { color: var(--fg); background: var(--surface-2); }
+.view-tabs button[aria-current="page"] { background: var(--fg); color: #000; }
+.view-tabs .t-live::before { width: 8px; height: 8px; box-shadow: none; animation: px-blink 1s steps(1) infinite; vertical-align: 0; }
+@media (max-width: 480px) {
+  .brand span { display: inline; font-size: 0; }
+  .brand::before { content: "ST"; font: 14px/1 var(--font-title); color: var(--accent); text-shadow: 2px 2px 0 var(--live); }
+  .sport-tabs button { font-size: 8px; padding: 9px 3px 9px 13px; }
+  .sport-tabs button[aria-pressed="true"]::before { left: 2px; font-size: 7px; }
+  .sport-tabs .fav-tab { font-size: 18px; }
+  .view-tabs button { font-size: 9px; padding: 10px 9px; }
+}
+
+/* ---------- Page header: a "stage title" ---------- */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start;
+  font: 9px/1.4 var(--font-title) !important; letter-spacing: 0 !important; text-transform: uppercase;
+  color: var(--accent) !important; background: none !important; padding: 0 !important; border: 0 !important;
+}
+.eyebrow::before { content: ""; width: 9px; height: 9px; background: var(--live); flex: none; }
+h1 {
+  font: clamp(16px, 2.6vw, 24px)/1.45 var(--font-title) !important; letter-spacing: 0 !important;
+  text-transform: uppercase; text-shadow: 3px 3px 0 #000;
+}
+.sub { font-size: 17px; }
+
+/* ---------- Controls ---------- */
+.controls .label, .label {
+  font: 9px/1.4 var(--font-title) !important; letter-spacing: 0 !important; color: var(--muted);
+}
+.seg { border: 0 !important; background: transparent !important; gap: 4px; overflow: visible; box-shadow: none !important; padding: 0 !important; }
+.seg button {
+  background: var(--surface) !important; border: 0 !important; color: var(--muted);
+  box-shadow: inset 0 -3px 0 0 rgba(0, 0, 0, 0.35) !important;
+}
+.seg button:hover:not([aria-pressed="true"]) { background: var(--surface-2) !important; color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--accent) !important; color: #000 !important; }
+.seg.team-tabs { box-shadow: var(--shadow) !important; background: var(--bg) !important; }
+.days button {
+  background: var(--surface); border: 0; color: var(--muted);
+  box-shadow: inset 0 -3px 0 0 rgba(0, 0, 0, 0.35);
+}
+.days button[aria-pressed="true"] { background: var(--fg); color: #000; }
+.days button[aria-pressed="true"] small { color: #000; }
+input, select, textarea {
+  background-color: var(--surface) !important; color: var(--fg) !important;
+  border: 2px solid var(--frame) !important; box-shadow: none !important;
+}
+select { background-image: none; }
+.view-select::after, .cfb-filter::after { border-color: var(--accent) !important; }
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* ---------- Tables ---------- */
+.table-box, .box-wrap, .qblog-wrap { border: 0 !important; box-shadow: var(--shadow); margin: var(--px); background: var(--surface); }
+th { background: var(--head-bg) !important; text-transform: uppercase; }
+th small { font-size: 13px; text-transform: lowercase; }
+th .arrow { color: var(--accent); }
+td { background: var(--surface); }
+tbody tr:nth-child(even) > td { background: color-mix(in srgb, var(--surface) 88%, #fff 3%); }
+tbody tr:hover > td { background: var(--row-hover); }
+th.grp, td.grp { border-left: 3px solid var(--line); }
+.table-box:not(.fits) td:first-child { box-shadow: inset -3px 0 0 var(--line); }
+
+/* Ranks: plain colored numbers instead of tinted chips */
+.rank { background: transparent !important; color: #6a6aa8; min-width: 2em; }
+.rank.good { color: var(--good-fg) !important; }
+.rank.bad { color: var(--bad-fg) !important; }
+
+/* ---------- Cards and boxes: pixel frames instead of soft shadows ---------- */
+.card, .dc, .t25-card, .bk-g, .cb-box, .bt-q, .live-card {
+  border: 0 !important; box-shadow: var(--shadow) !important; margin: var(--px);
+}
+.card-time { font-size: 15px; }
+.live-card:hover { --frame: var(--fg); }
+.live-card.is-live { --frame: var(--live); }
+.live-card.is-live .card-time .live, .card-time .live { animation: px-blink 1.2s steps(1) infinite; }
+.dot { animation: px-blink 1s steps(1) infinite; }
+
+/* Game popup */
+#game-dialog, #mlb-dialog, #search-dialog { border: 0 !important; --frame: var(--fg); box-shadow: var(--shadow), 8px 8px 0 3px #000 !important; background: var(--bg); }
+#game-dialog::backdrop, #mlb-dialog::backdrop, #search-dialog::backdrop {
+  background: repeating-conic-gradient(rgba(0, 0, 0, 0.7) 0 25%, rgba(0, 0, 0, 0.55) 0 50%) 0 0 / 4px 4px;
+}
+
+/* Progress-style bars get blocky segments */
+.dc-bar { background: var(--surface-2); }
+.dc-bar i { background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.45) 6px 8px) !important; }
+
+/* ---------- Team sprites and colors (assets/theme-8bit.js) ---------- */
+.logo { position: relative; }
+.logo .px-sprite { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.logo.px-on img { opacity: 0; }
+/* the team color as a small "platform" under each logo */
+.logo.px-tc::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 3px; background: var(--tc); }
+/* and down the left edge of a team's row */
+tr.px-row > td:first-child { box-shadow: inset 5px 0 0 var(--tc) !important; }
+.table-box:not(.fits) tr.px-row > td:first-child { box-shadow: inset 5px 0 0 var(--tc), inset -3px 0 0 var(--line) !important; }
+
+/* ---------- Live drive tracker and game-popup field ---------- */
+.cfb-live-card .dt { height: 54px; background: #00a800; box-shadow: 0 0 0 3px #fcfcfc; margin: 3px 17px 12px; }
+.dt-ez { font: 8px var(--font-title); letter-spacing: 0; }
+.dt-grass { background:
+  repeating-linear-gradient(90deg, #fcfcfc 0 3px, transparent 3px 10%),
+  repeating-linear-gradient(90deg, #00a800 0 5%, #009400 5% 10%); }
+.dt-grass::before, .dt-grass::after { content: ""; position: absolute; left: 0; right: 0; height: 3px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.6) 0 3px, transparent 3px 2%); }
+.dt-grass::before { top: 8px; } .dt-grass::after { bottom: 15px; }
+.dt-num { font: 7px var(--font-title); bottom: 3px; color: rgba(255, 255, 255, 0.85); }
+.dt-los { background: #3cbcfc; width: 3px; } .dt-fd { background: #fcd800; width: 3px; }
+/* the ball as an 8x5 pixel sprite, 2px per pixel */
+.dt-ball { top: 17px; width: 2px; height: 2px; margin-left: -8px; border: 0; background: transparent; color: #8a4a14;
+  box-shadow: 4px 0, 6px 0, 8px 0, 10px 0,
+    2px 2px, 4px 2px #fff, 6px 2px, 8px 2px #fff, 10px 2px, 12px 2px,
+    0 4px, 2px 4px, 4px 4px #fff, 6px 4px #fff, 8px 4px #fff, 10px 4px #fff, 12px 4px, 14px 4px,
+    2px 6px, 4px 6px #fff, 6px 6px, 8px 6px #fff, 10px 6px, 12px 6px,
+    4px 8px, 6px 8px, 8px 8px, 10px 8px;
+  animation: px-bob 0.8s steps(2) infinite; }
+.dt-ball::after { display: none; }
+.dt-ball.to-right::before, .dt-ball.to-left::before { content: ""; position: absolute; top: -2px; width: 0; height: 0; border: 7px solid transparent; }
+.dt-ball.to-right::before { left: 18px; border-left-color: var(--accent); }
+.dt-ball.to-left::before { left: -16px; border-right-color: var(--accent); }
+@keyframes px-bob { 50% { transform: translateY(-2px); } }
+.cfb-live-card .cl-sit { background: #000; font-size: 15px; }
+.cfb-live-card .cl-sit::before { content: "▶ "; color: var(--accent); }
+
+.fl-svg { shape-rendering: crispEdges; box-shadow: 0 0 0 3px #fcfcfc; }
+.fl-svg > rect:first-of-type { fill: #00a800; }
+.fl-svg rect[fill="#2a7330"] { fill: #009400; }
+.fl-svg ellipse { fill: #8a4a14; }
+.fl-num { font: 26px var(--font-title); }
+.fl-ez { font: 34px var(--font-title); letter-spacing: 0; }
+.fl-key .k-los { background: #3cbcfc; } .fl-key .k-fd { background: #fcd800; }
