@@ -2001,9 +2001,8 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .mo-n { font-size: 14px; color: var(--muted); } .mo-n span { display: inline-flex; align-items: center; gap: 6px; } .mo-n b { color: var(--fg); }
 .mo-r { min-height: 1.4em; margin: 0; font-weight: 600; font-size: 15px; }
 .hm { display: block; width: 100%; height: auto; } .hm-bg { fill: #10102a; } .hm-l { fill: none; stroke: rgba(255,255,255,.5); stroke-width: .35; } .hm-l .goal { stroke: #fff; stroke-width: .7; }
-.hm rect[class^="h"]:not(.hm-bg) { shape-rendering: crispEdges; }
-.h1 { fill: #3b2210; background: #3b2210; } .h2 { fill: #74390c; background: #74390c; } .h3 { fill: #b3560c; background: #b3560c; } .h4 { fill: #ee8420; background: #ee8420; } .h5 { fill: #ffc98a; background: #ffc98a; }
-.hm-key { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; } .hm-key i { width: 14px; height: 11px; } .hm-key i:first-of-type { margin-left: 4px; } .hm-key i:last-of-type { margin-right: 4px; }
+.hm-i { image-rendering: auto; }
+.hm-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; } .hm-key i { width: 90px; height: 11px; background: linear-gradient(90deg, #10102a, #5c2e0e 16%, #b3560c 40%, #ee8420 70%, #ffd6a0); }
 .hm-cap { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); } .hm-cap span { display: inline-flex; align-items: center; gap: 5px; }
 #sm-body > .hm-cap + .hm { margin-top: 5px; }
 .hm-th { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 13px; color: var(--muted); } .hm-th b { display: block; font-size: 19px; color: var(--fg); }
@@ -12035,21 +12034,32 @@ function smMomentum() {
 const smTouches = list => list.filter(p => !SM_NOTOUCH.test(p.type));
 // a pitch drawn in meters (105 x 68), goals at the left and right
 const smPitchSvg = (inner, label) => `<svg class="hm" viewBox="-1 -1 107 70" role="img" aria-label="${esc(label)}"><rect class="hm-bg" x="0" y="0" width="105" height="68"/>${inner}<g class="hm-l"><rect x="0" y="0" width="105" height="68"/><path d="M52.5 0V68M0 13.84H16.5V54.16H0M105 13.84H88.5V54.16H105M0 24.84H5.5V43.16H0M105 24.84H99.5V43.16H105"/><circle cx="52.5" cy="34" r="9.15"/></g></svg>`;
-/* Heat: count touches in squares of about 4 meters, spread each over its neighbors, then five steps up to the
-   busiest square. pts are [x, y] in meters. */
-const SM_STEPS = [0.1, 0.27, 0.45, 0.65, 0.85];
+/* Heat: count touches on a half-meter grid, blur it (about 4.5 meters each way), and color it smoothly up to
+   the busiest spot. pts are [x, y] in meters. */
+const SM_RAMP = [[0.04, 59, 34, 16, 0], [0.16, 92, 46, 14, 200], [0.4, 179, 86, 12, 255], [0.7, 238, 132, 32, 255], [1, 255, 214, 160, 255]];
 function smHeat(pts) {
-  const W = 26, H = 17, g = new Float64Array(W * H), out = [], R = 3, S = 2 * 1.25 ** 2;
-  for (const [x, y] of pts) {
-    const cx = x / 105 * W - 0.5, cy = y / 68 * H - 0.5;
-    for (let j = Math.max(0, Math.round(cy) - R); j <= Math.min(H - 1, Math.round(cy) + R); j++)
-      for (let i = Math.max(0, Math.round(cx) - R); i <= Math.min(W - 1, Math.round(cx) + R); i++) g[j * W + i] += Math.exp(-((i - cx) ** 2 + (j - cy) ** 2) / S);
+  if (!pts.length) return "";
+  const W = 210, H = 136, S = 9, R = 27, k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * S * S)));
+  let g = new Float32Array(W * H);
+  for (const [x, y] of pts) g[Math.min(H - 1, Math.max(0, Math.floor(y * 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(x * 2)))]++;
+  for (const [n, step, lines, jump] of [[W, 1, H, W], [H, W, W, 1]]) {  // across, then down
+    const out = new Float32Array(W * H);
+    for (let l = 0; l < lines; l++) for (let i = 0; i < n; i++) { const v = g[l * jump + i * step]; if (v) for (let d = Math.max(-R, -i); d <= Math.min(R, n - 1 - i); d++) out[l * jump + (i + d) * step] += v * k[d + R]; }
+    g = out;
   }
-  const top = Math.max(...g, 1);
-  g.forEach((v, k) => { const n = SM_STEPS.filter(s => v / top >= s).length; if (n) out.push(`<rect class="h${n}" x="${(k % W * 105 / W).toFixed(2)}" y="${(Math.floor(k / W) * 68 / H).toFixed(2)}" width="4.06" height="4.02"/>`); });
-  return out.join("");
+  let top = 1; for (const v of g) if (v > top) top = v;  // a lone touch stays faint next to a busy spot
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const cx = cv.getContext("2d"), im = cx.createImageData(W, H);
+  g.forEach((v, p) => {
+    const t = v / top, b = SM_RAMP.findIndex(r => r[0] >= t);
+    if (b === 0) return;
+    const [lo, hi] = [SM_RAMP[b - 1], SM_RAMP[b]], f = (t - lo[0]) / (hi[0] - lo[0]);
+    for (let c = 0; c < 4; c++) im.data[p * 4 + c] = lo[c + 1] + (hi[c + 1] - lo[c + 1]) * f;
+  });
+  cx.putImageData(im, 0, 0);
+  return `<image class="hm-i" href="${cv.toDataURL()}" x="0" y="0" width="105" height="68" preserveAspectRatio="none"/>`;
 }
-const smHeatKey = `<span class="hm-key">Less <i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i> More</span>`;
+const smHeatKey = `<span class="hm-key">Less <i></i> More</span>`;
 const smThirds = pts => { const n = [0, 0, 0]; for (const [x] of pts) n[x < 35 ? 0 : x < 70 ? 1 : 2]++; return n.map(v => pts.length ? Math.round(v / pts.length * 100) : 0); };
 function smMomentumHtml(m, ev) {
   const M = smMomentum(), L = smPlays(), name = id => esc(socTeam(id).short);
