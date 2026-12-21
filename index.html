@@ -8988,15 +8988,22 @@ const MLB_WINDOWS = [["season", "Season"], ["l30", "Last 30 days"], ["l14", "Las
 const mlbPhoto = (id, w = 96) => `https://img.mlbstatic.com/mlb-photos/image/upload/w_${w},q_auto:best/v1/people/${encodeURIComponent(id)}/headshot/silo/current`;
 const mlbShot = (id, name, size = 34) => `<span class="shot" data-init="${esc(initials(name || ""))}"><img class="mlbhs" crossorigin="anonymous" src="${mlbPhoto(id)}" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
 // a player with no photo gets MLB's generic graphic (a white home plate on navy) rather than an error: spot it
-// (navy corner, white middle) and show ESPN's photo instead, or his initials if ESPN has none either. During a
+// (navy top, white middle) and show ESPN's photo instead, or his initials if ESPN has none either. During a
 // lockout MLB sends the graphic for everyone on a 40-man roster. Photos stay hidden until checked, so it never flashes.
 function mlbGenericShot(im) {
   try {
-    const c = document.createElement("canvas"); c.width = c.height = 16;
-    const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16);
-    const d = x.getImageData(0, 0, 16, 16).data, px = (i, j) => d.slice((j * 16 + i) * 4, (j * 16 + i) * 4 + 4);
-    const [r, g, b, a] = px(0, 0), [r2, g2, b2] = px(8, 7);
-    return a > 200 && b > 70 && b > r + 40 && b > g + 30 && r2 > 215 && g2 > 215 && b2 > 200;
+    const n = 32, c = document.createElement("canvas"); c.width = c.height = n;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    // look at many points, not one: browsers shrink images differently (Safari picks single pixels out of a big one,
+    // so any one point can land on a stripe or on the darker navy between them)
+    const share = (x0, x1, y0, y1, ok) => {
+      let hit = 0, all = 0;
+      for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++, all++) { const k = (j * n + i) * 4; if (d[k + 3] > 200 && ok(d[k], d[k + 1], d[k + 2])) hit++; }
+      return hit / all;
+    };
+    return share(0, n, 0, 5, (r, g, b) => b > r + 25 && b > g + 15) > 0.85  // navy across the top
+      && share(12, 20, 13, 15, (r, g, b) => r > 215 && g > 215 && b > 200) > 0.9;  // white plate (higher up in the tall farm-system version)
   } catch { return false; }
 }
 document.addEventListener("load", e => {
