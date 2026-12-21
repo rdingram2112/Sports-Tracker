@@ -2002,7 +2002,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .mo-r { min-height: 1.4em; margin: 0; font-weight: 600; font-size: 15px; }
 .hm { display: block; width: 100%; height: auto; } .hm-bg { fill: #10102a; } .hm-l { fill: none; stroke: rgba(255,255,255,.5); stroke-width: .35; } .hm-l .goal { stroke: #fff; stroke-width: .7; }
 .hm-i { image-rendering: auto; }
-.hm-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; } .hm-key i { width: 90px; height: 11px; background: linear-gradient(90deg, #10102a, #5c2e0e 16%, #b3560c 40%, #ee8420 70%, #ffd6a0); }
+.hm-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; } .hm-key i { width: 90px; height: 11px; background: linear-gradient(90deg, #10102a, #008c3c 16%, #5ac832 38%, #fadc28 60%, #fa8219 80%, #e11419); }
 .hm-cap { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); } .hm-cap span { display: inline-flex; align-items: center; gap: 5px; }
 #sm-body > .hm-cap + .hm { margin-top: 5px; }
 .hm-th { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 13px; color: var(--muted); } .hm-th b { display: block; font-size: 19px; color: var(--fg); }
@@ -12036,7 +12036,7 @@ const smTouches = list => list.filter(p => !SM_NOTOUCH.test(p.type));
 const smPitchSvg = (inner, label) => `<svg class="hm" viewBox="-1 -1 107 70" role="img" aria-label="${esc(label)}"><rect class="hm-bg" x="0" y="0" width="105" height="68"/>${inner}<g class="hm-l"><rect x="0" y="0" width="105" height="68"/><path d="M52.5 0V68M0 13.84H16.5V54.16H0M105 13.84H88.5V54.16H105M0 24.84H5.5V43.16H0M105 24.84H99.5V43.16H105"/><circle cx="52.5" cy="34" r="9.15"/></g></svg>`;
 /* Heat: count touches on a half-meter grid, blur it (about 4.5 meters each way), and color it smoothly up to
    the busiest spot. pts are [x, y] in meters. */
-const SM_RAMP = [[0.04, 59, 34, 16, 0], [0.16, 92, 46, 14, 200], [0.4, 179, 86, 12, 255], [0.7, 238, 132, 32, 255], [1, 255, 214, 160, 255]];
+const SM_RAMP = [[0.04, 0, 110, 50, 0], [0.16, 0, 140, 60, 200], [0.38, 90, 200, 50, 255], [0.6, 250, 220, 40, 255], [0.8, 250, 130, 25, 255], [1, 225, 20, 25, 255]];  // green, yellow, red
 function smHeat(pts) {
   if (!pts.length) return "";
   const W = 210, H = 136, S = 9, R = 27, k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * S * S)));
