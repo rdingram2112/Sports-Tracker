@@ -11912,7 +11912,7 @@ const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return 
 // a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
 // says who has an ESPN photo and who has an openly licensed one from Wikipedia
 const smWiki = id => socD().photos?.wiki?.[id];
-const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/upload\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
+const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(smWiki(id)?.src || "") ? smWiki(id).src : "";
 const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
 const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
   e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
