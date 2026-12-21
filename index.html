@@ -1136,6 +1136,17 @@ img.mlbhs { opacity: 0; transition: opacity .15s; } img.mlbhs.ok { opacity: 1; }
 .score-team .poss { margin-left: 5px; color: var(--live); font-size: 11px; vertical-align: 2px; }
 .cfb-live-card .cl-sit { margin: 0 14px 8px; padding: 6px 10px; border-radius: 6px; background: var(--head-bg); font-weight: 600; font-size: 13px; }
 .cfb-live-card .cl-sit.rz { background: var(--bad-bg); color: var(--bad-fg); }
+.cfb-live-card .dt { display: grid; grid-template-columns: 7% 1fr 7%; height: 46px; margin: 0 14px 8px; border-radius: 6px; overflow: hidden; background: #2e7d32; }
+.dt-ez { display: grid; place-items: center; font: 700 10px var(--font-display); color: #fff; writing-mode: vertical-rl; letter-spacing: 0.06em; }
+.dt-ez:first-child { transform: rotate(180deg); }
+.dt-grass { position: relative; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 1px, transparent 1px 10%), repeating-linear-gradient(90deg, #2e7d32 0 10%, #2a7330 10% 20%); }
+.dt-num { position: absolute; bottom: 2px; transform: translateX(-50%); font: 600 9px var(--font-display); color: rgba(255, 255, 255, 0.7); }
+.dt-los, .dt-fd { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; }
+.dt-los { background: #2f7bff; } .dt-fd { background: #ffd60a; }
+.dt-ball { position: absolute; top: 12px; width: 16px; height: 11px; margin-left: -8px; border-radius: 50%; background: #8a4b20; border: 2px solid #fff; }
+.dt-ball::after { content: ""; position: absolute; top: 1px; border: 4px solid transparent; }
+.dt-ball.to-right::after { left: 16px; border-left-color: var(--tc, #fff); }
+.dt-ball.to-left::after { right: 16px; border-right-color: var(--tc, #fff); }
 .cfb-live-card .cl-sit small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: var(--muted); }
 .cfb-live-card .cl-leaders { display: grid; gap: 2px; padding: 0 14px 8px; font-size: 13px; }
 .cfb-live-card .cl-leaders .lt { display: inline-block; width: 38px; font: 600 11px var(--font-display); letter-spacing: 0.06em; color: var(--muted); }
@@ -1935,6 +1946,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 @media (max-width: 560px) { .mt-head .mt-logo { width: 96px; } .mt-head .mt-logo .logo { width: 72px; height: 72px; } }
 </style>
 <link rel="stylesheet" href="assets/theme-8bit.css">
+<script src="assets/theme-8bit.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -5977,6 +5989,7 @@ function parseCfbLive(json) {
     const st = ev.status || comp.status;
     const side = c => ({
       id: String(c.team?.id || ""), abbr: c.team?.abbreviation || "", name: c.team?.location || c.team?.displayName || "",
+      color: c.team?.color || "", alt: c.team?.alternateColor || "",
       logo: cfb.data?.teams[String(c.team?.id)]?.logo || c.team?.logo || "", conf: String(cfb.data?.teams[String(c.team?.id)]?.conf || c.team?.conferenceId || ""),
       score: c.score, periods: (c.linescores || []).map(l => l.value ?? l.displayValue),
       rank: c.curatedRank?.current && c.curatedRank.current <= 25 ? c.curatedRank.current : null,
@@ -5992,7 +6005,8 @@ function parseCfbLive(json) {
       leaders: (comp.leaders || []).map(L => ({ name: L.name, value: L.leaders?.[0]?.displayValue || "",
         who: L.leaders?.[0]?.athlete?.shortName || "", team: String(L.leaders?.[0]?.team?.id || "") })).filter(L => L.value),
       situation: sit && st.type.state === "in" ? { text: sit.downDistanceText || sit.shortDownDistanceText || "", poss: String(sit.possession || ""),
-        redZone: !!sit.isRedZone, last: sit.lastPlay?.text || "" } : null,
+        redZone: !!sit.isRedZone, last: sit.lastPlay?.text || "",
+        spot: sit.possessionText || "", dist: Number(sit.distance) || 0, drive: sit.lastPlay?.drive?.description || "" } : null,
       line: odds ? { spread: odds.details, total: odds.overUnder } : null,
     };
   });
@@ -6058,7 +6072,7 @@ function renderCfbLive() {
         ${started ? Array.from({ length: nper }, (_, i) => `<td>${t.periods[i] ?? ""}</td>`).join("") + `<td class="total">${esc(t.score)}</td>` : ""}
       </tr>`;
     const sit = g.situation && g.situation.text
-      ? `<div class="cl-sit${g.situation.redZone ? " rz" : ""}">${esc(g.situation.text)}${g.situation.redZone ? " · Red zone" : ""}${g.situation.last ? `<small>${esc(g.situation.last)}</small>` : ""}</div>` : "";
+      ? `<div class="cl-sit${g.situation.redZone ? " rz" : ""}">${esc(g.situation.text)}${g.situation.redZone ? " · Red zone" : ""}${g.situation.drive ? ` · ${esc(g.situation.drive)}` : ""}${g.situation.last ? `<small>${esc(g.situation.last)}</small>` : ""}</div>` : "";
     const lead = { passingYards: "PASS", rushingYards: "RUSH", receivingYards: "REC" };
     const leaders = started && g.leaders.length ? `<div class="cl-leaders">${g.leaders.filter(L => lead[L.name]).map(L => `<div class="ln"><span class="lt">${lead[L.name]}</span> <b>${esc(L.who)}</b> ${esc(L.value)}</div>`).join("")}</div>` : "";
     return `<article class="card live-card cfb-live-card${g.state === "in" ? " is-live" : ""}" data-gid="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.away.abbr)} at ${esc(g.home.abbr)}: open game details">
@@ -6067,7 +6081,7 @@ function renderCfbLive() {
         ${started ? `<thead><tr><th></th>${Array.from({ length: nper }, (_, i) => `<th>${perLabel(i)}</th>`).join("")}<th>T</th></tr></thead>` : ""}
         <tbody>${row(g.away, a < h)}${row(g.home, h < a)}</tbody>
       </table>
-      ${sit}${leaders}
+      ${driveTracker(g)}${sit}${leaders}
       <div class="open-hint">${g.state === "in" ? "Live field, plays & box score ›" : g.state === "post" ? "Box score & plays ›" : "Preview ›"}</div>
     </article>`;
   };
@@ -6222,6 +6236,33 @@ function loadCfbBox(gameId, quiet) {
       document.getElementById("gd-body").innerHTML = `<div class="gd-msg">Couldn't load the box score from ESPN. Close this and try again in a moment.</div>`;
     });
 }
+// ---- Live drive tracker (football live score cards) ----
+// A strip of field: away end zone on the left, home on the right (as in the game popup), the ball,
+// the line of scrimmage and the first-down line. Team colors go through the theme's palette when it's loaded.
+const teamHex = (t, fallback) => { const h = "#" + String(t?.color || fallback).replace("#", ""); return window.pxColor?.(h) || h; };
+function driveTracker(g) {
+  const s = g.situation;
+  if (!s || !s.spot || !s.poss) return "";
+  const homeBall = s.poss === g.home.id;
+  const off = homeBall ? g.home : g.away;
+  if (!homeBall && s.poss !== g.away.id) return "";
+  const ytg = spotYtg(s.spot, off.abbr);
+  if (ytg == null) return "";
+  const pos = homeBall ? ytg : 100 - ytg;               // yards from the away goal line
+  const dir = homeBall ? -1 : 1;
+  const fd = s.dist && s.dist < ytg ? pos + dir * s.dist : null;
+  const pct = y => `${Math.max(0, Math.min(100, y))}%`;
+  const nums = [10, 20, 30, 40, 50, 60, 70, 80, 90].map(y => `<span class="dt-num" style="left:${y}%">${y <= 50 ? y : 100 - y}</span>`).join("");
+  return `<div class="dt" role="img" aria-label="${esc(off.abbr)} ball on ${esc(s.spot)}${s.text ? `, ${esc(s.text)}` : ""}">
+    <span class="dt-ez" style="background:${teamHex(g.away, "556")}">${esc(g.away.abbr)}</span>
+    <div class="dt-grass">${nums}
+      <i class="dt-los" style="left:${pct(pos)}"></i>${fd != null ? `<i class="dt-fd" style="left:${pct(fd)}"></i>` : ""}
+      <i class="dt-ball ${homeBall ? "to-left" : "to-right"}" style="left:${pct(pos)};--tc:${teamHex(off, "777")}"></i>
+    </div>
+    <span class="dt-ez" style="background:${teamHex(g.home, "556")}">${esc(g.home.abbr)}</span>
+  </div>`;
+}
+
 // ---- Live field and play-by-play (football game popup) ----
 const spotYtg = (text, offenseAbbr) => {
   // "CHI 6" -> yards to the end zone for the offense; "50" is midfield
@@ -6260,7 +6301,7 @@ function parseDrives(json, sides) {
 function fieldSvg(data, s) {
   const { away, home } = data.sides;
   const W = 1200, H = 300, X = yd => (10 + yd) * 10;
-  const col = (t, alt) => "#" + String((alt ? t.altColor : t.color) || "555").replace("#", "");
+  const col = (t, alt) => { const h = "#" + String((alt ? t.altColor : t.color) || "555").replace("#", ""); return window.pxColor?.(h) || h; };
   const lines = [];
   for (let y = 5; y < 100; y += 5) lines.push(`<line x1="${X(y)}" y1="0" x2="${X(y)}" y2="${H}" stroke="#fff" stroke-opacity="${y % 10 ? 0.25 : 0.55}" stroke-width="${y === 50 ? 4 : 2}"/>`);
   const nums = [];
@@ -6324,7 +6365,7 @@ function renderGameTab(data) {
   const wp = data.winprob;
   const wpBar = wp != null && data.state === "in" ? `<div class="fl-wp" aria-label="Win probability">
       <span>${esc(away.abbr)} ${Math.round((1 - wp) * 100)}%</span>
-      <div class="fl-wpbar"><i style="width:${(1 - wp) * 100}%;background:#${String(away.color || "777").replace("#", "")}"></i><i style="width:${wp * 100}%;background:#${String(home.color || "999").replace("#", "")}"></i></div>
+      <div class="fl-wpbar"><i style="width:${(1 - wp) * 100}%;background:${teamHex(away, "777")}"></i><i style="width:${wp * 100}%;background:${teamHex(home, "999")}"></i></div>
       <span>${Math.round(wp * 100)}% ${esc(home.abbr)}</span></div>` : "";
   const situation = s ? `<div class="fl-sit"><b>${mini(s.team === home.id ? home : away)}${esc(s.label)}</b>${lastDrive && s.team === lastDrive.teamId && lastDrive.desc ? `<span>This drive: ${esc(lastDrive.desc)}</span>` : ""}</div>`
     : between ? `<div class="fl-sit"><b>${esc(between)}</b><span>Waiting for the next snap.</span></div>` : "";

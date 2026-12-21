@@ -7,6 +7,16 @@ Pick the sport with the menu at the top right: **NBA**, **College Basketball**, 
 
 
 
+## 8-bit theme
+
+The whole site uses an 8-bit look from `assets/theme-8bit.css` (loaded after the page's own styles) and `assets/theme-8bit.js`:
+- **Pixel fonts**: VT323 for text and numbers, Press Start 2P for the logo, titles, tabs and labels, served from `assets/fonts/`.
+- **Team sprites**: every team logo is redrawn on a 16–32 pixel grid and scaled up without smoothing.
+- **Team colors**: each team's ESPN color, snapped to the NES console palette, shows as a bar under its logo and down the left edge of its row. The colors come from `data/team_colors.json`, built by `scripts/fetch_team_colors.py` (run it by hand when teams change colors; it isn't part of the daily update).
+- **Live drive tracker**: NFL and college football live score cards show a strip of field with the ball, the line of scrimmage, the first-down line and which way the offense is going, from ESPN's live scoreboard. The game popup's field uses the same palette.
+
+To go back to the previous look, remove the two `theme-8bit` lines from `index.html` and put back the Google Fonts link for Barlow (the commit "Switch the site to an 8-bit theme" shows both).
+
 ## Bracketology (college basketball)
 
 Standings > **Bracketology** projects the 68-team NCAA tournament field from the NCAA's NET and this season's results, updated with the daily data:

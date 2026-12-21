@@ -211,3 +211,48 @@ th.grp, td.grp { border-left: 3px solid var(--line); }
 /* Progress-style bars get blocky segments */
 .dc-bar { background: var(--surface-2); }
 .dc-bar i { background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.45) 6px 8px) !important; }
+
+/* ---------- Team sprites and colors (assets/theme-8bit.js) ---------- */
+.logo { position: relative; }
+.logo .px-sprite { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.logo.px-on img { opacity: 0; }
+/* the team color as a small "platform" under each logo */
+.logo.px-tc::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 3px; background: var(--tc); }
+/* and down the left edge of a team's row */
+tr.px-row > td:first-child { box-shadow: inset 5px 0 0 var(--tc) !important; }
+.table-box:not(.fits) tr.px-row > td:first-child { box-shadow: inset 5px 0 0 var(--tc), inset -3px 0 0 var(--line) !important; }
+
+/* ---------- Live drive tracker and game-popup field ---------- */
+.cfb-live-card .dt { height: 54px; background: #00a800; box-shadow: 0 0 0 3px #fcfcfc; margin: 3px 17px 12px; }
+.dt-ez { font: 8px var(--font-title); letter-spacing: 0; }
+.dt-grass { background:
+  repeating-linear-gradient(90deg, #fcfcfc 0 3px, transparent 3px 10%),
+  repeating-linear-gradient(90deg, #00a800 0 5%, #009400 5% 10%); }
+.dt-grass::before, .dt-grass::after { content: ""; position: absolute; left: 0; right: 0; height: 3px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.6) 0 3px, transparent 3px 2%); }
+.dt-grass::before { top: 8px; } .dt-grass::after { bottom: 15px; }
+.dt-num { font: 7px var(--font-title); bottom: 3px; color: rgba(255, 255, 255, 0.85); }
+.dt-los { background: #3cbcfc; width: 3px; } .dt-fd { background: #fcd800; width: 3px; }
+/* the ball as an 8x5 pixel sprite, 2px per pixel */
+.dt-ball { top: 17px; width: 2px; height: 2px; margin-left: -8px; border: 0; background: transparent; color: #8a4a14;
+  box-shadow: 4px 0, 6px 0, 8px 0, 10px 0,
+    2px 2px, 4px 2px #fff, 6px 2px, 8px 2px #fff, 10px 2px, 12px 2px,
+    0 4px, 2px 4px, 4px 4px #fff, 6px 4px #fff, 8px 4px #fff, 10px 4px #fff, 12px 4px, 14px 4px,
+    2px 6px, 4px 6px #fff, 6px 6px, 8px 6px #fff, 10px 6px, 12px 6px,
+    4px 8px, 6px 8px, 8px 8px, 10px 8px;
+  animation: px-bob 0.8s steps(2) infinite; }
+.dt-ball::after { display: none; }
+.dt-ball.to-right::before, .dt-ball.to-left::before { content: ""; position: absolute; top: -2px; width: 0; height: 0; border: 7px solid transparent; }
+.dt-ball.to-right::before { left: 18px; border-left-color: var(--accent); }
+.dt-ball.to-left::before { left: -16px; border-right-color: var(--accent); }
+@keyframes px-bob { 50% { transform: translateY(-2px); } }
+.cfb-live-card .cl-sit { background: #000; font-size: 15px; }
+.cfb-live-card .cl-sit::before { content: "▶ "; color: var(--accent); }
+
+.fl-svg { shape-rendering: crispEdges; box-shadow: 0 0 0 3px #fcfcfc; }
+.fl-svg > rect:first-of-type { fill: #00a800; }
+.fl-svg rect[fill="#2a7330"] { fill: #009400; }
+.fl-svg ellipse { fill: #8a4a14; }
+.fl-num { font: 26px var(--font-title); }
+.fl-ez { font: 34px var(--font-title); letter-spacing: 0; }
+.fl-key .k-los { background: #3cbcfc; } .fl-key .k-fd { background: #fcd800; }
