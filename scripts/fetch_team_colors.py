@@ -1,6 +1,6 @@
 """Team colors for the 8-bit theme, from ESPN's team lists.
 
-Writes data/team_colors.json: {"nba": {"bos": ["007a33", "ffffff"], ...}, "nfl": {...}, "mlb": {...}, "ncaa": {"2010": [...], ...}}
+Writes data/team_colors.json: {"nba": {"bos": ["007a33", "ffffff"], ...}, "nfl": {...}, "mlb": {...}, "ncaa": {"2010": [...], ...}, "soccer": {"359": [...], ...}}
 Each team is keyed by the name of its ESPN logo file (".../teamlogos/nfl/500/dal.png" -> nfl/dal), which is
 how the page tells which team a logo belongs to. College basketball and football share ESPN's ids, so they
 share one "ncaa" table. Colors are [primary, alternate] without the "#".
@@ -21,6 +21,7 @@ LISTS = [
     ("mlb", "baseball/mlb"),
     ("ncaa", "basketball/mens-college-basketball"),
     ("ncaa", "football/college-football"),
+    ("soccer", "soccer/eng.1"),
 ]
 LOGO = re.compile(r"/teamlogos/(?:[a-z]+)/500(?:-dark)?/([A-Za-z0-9_-]+)\.png", re.I)
 HEX = re.compile(r"^[0-9a-fA-F]{6}$")
@@ -48,12 +49,12 @@ def main():
             c, a = str(t.get("color") or ""), str(t.get("alternateColor") or "")
             if not HEX.match(c):
                 continue
-            keys = {str(t.get("id", ""))} if league == "ncaa" else set()
+            keys = {str(t.get("id", ""))} if league in ("ncaa", "soccer") else set()
             for logo in t.get("logos", []):
                 m = LOGO.search(logo.get("href", ""))
                 if m:
                     keys.add(m.group(1).lower())
-            if league != "ncaa" and t.get("abbreviation"):
+            if league not in ("ncaa", "soccer") and t.get("abbreviation"):
                 keys.add(t["abbreviation"].lower())
             for k in keys - {""}:
                 table.setdefault(k, [c.lower(), a.lower() if HEX.match(a) else ""])

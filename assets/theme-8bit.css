@@ -137,6 +137,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .view-tabs button { font-size: 9px; padding: 10px 9px; }
 }
 
+@media (max-width: 420px) {   /* seven tabs have to fit a small phone */
+  .appbar { gap: 5px; }
+  .sport-tabs { min-width: 0; gap: 0; }
+  .sport-tabs button { font-size: 7px; padding: 10px 1px 10px 10px; }
+  .sport-tabs button[aria-pressed="true"]::before { left: 1px; font-size: 6px; }
+  .sport-tabs .fav-tab { flex: none; font-size: 16px; padding: 10px 2px; }
+  .sport-tabs .fav-tab[aria-pressed="true"]::before { content: none; }
+}
+/* Leagues within a sport (soccer): outlined, between the sport and page tabs */
+.league-tabs button { font: 10px/1 var(--font-title); padding: 9px 12px; border: 2px solid var(--frame); }
+.league-tabs button[aria-pressed="true"] { border-color: var(--accent); }
+@media (max-width: 480px) { .league-tabs button { font-size: 9px; padding: 8px 10px; } }
+
 /* ---------- Page header: a "stage title" ---------- */
 .eyebrow {
   display: inline-flex; align-items: center; gap: 8px; justify-self: start;

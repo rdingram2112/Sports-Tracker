@@ -39,7 +39,7 @@
   const keyOf = src => {
     let m = /assets\/logos\/nba\/([A-Za-z]+?)(?:-dark)?\.png/.exec(src);
     if (m) return ["nba", m[1].toLowerCase()];
-    m = /teamlogos\/(nba|nfl|mlb|ncaa)\/500(?:-dark)?\/([\w-]+)\.png/i.exec(src);
+    m = /teamlogos\/(nba|nfl|mlb|ncaa|soccer)\/500(?:-dark)?\/([\w-]+)\.png/i.exec(src);
     return m ? [m[1].toLowerCase(), m[2].toLowerCase()] : null;
   };
   const colorOf = src => { const k = colors && keyOf(src); return k && colors[k[0]]?.[k[1]]?.[0]; };
