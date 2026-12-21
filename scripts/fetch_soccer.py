@@ -1,0 +1,238 @@
+"""Soccer data from ESPN: fixtures, results and match stats (with expected goals) for the Premier League.
+
+Writes, per league:
+  data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...],
+                          matches: [{id, date, h, a, st, hs, as, tv, venue, tbd, t: [[home stats], [away stats]]}]}
+                          st: pre | in | post | off (postponed, abandoned or canceled)
+  data/epl/players.json  {year, players: {id: {name, pos}}, cols: [match, player, team, ...stats], rows: [...]}
+                          one row per player who appeared in a finished match
+
+Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
+few days are read again, because ESPN corrects stats after full time.
+
+Run: python3 scripts/fetch_soccer.py
+"""
+import json
+import sys
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from tv import tv_of
+
+ROOT = Path(__file__).resolve().parent.parent / "data"
+LEAGUES = {"epl": "eng.1"}   # our folder -> ESPN's league code
+RECHECK_DAYS = 3
+WORKERS = 8
+
+# our column -> ESPN's stat name
+TEAM_STATS = {
+    "g": "totalGoals", "xg": "expectedGoals", "npxg": "expectedGoalsNonPenalty", "xgsp": "expectedGoalsSetPlay",
+    "xgot": "expectedGoalsOnTarget", "sh": "totalShots", "sot": "shotsOnTarget", "bc": "bigChanceCreated",
+    "bcm": "bigChanceMissed", "box": "touchesInOppBox", "cor": "wonCorners", "poss": "possessionPct",
+    "pas": "totalPasses", "cmp": "accuratePasses", "f3": "finalThirdEntries", "tkl": "totalTackles",
+    "int": "interceptions", "clr": "totalClearance", "rec": "ballRecovery", "hiw": "possWonAtt3rd",
+    "sv": "saves", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards",
+}
+PLAYER_STATS = {
+    "min": "minutes", "gs": "starts", "g": "totalGoals", "a": "goalAssists", "pkg": "penaltyKickGoals",
+    "xg": "expectedGoals", "npxg": "expectedGoalsNonPenalty", "xa": "expectedAssists", "sh": "totalShots",
+    "sot": "shotsOnTarget", "kp": "shotAssists", "bc": "bigChanceCreated", "bcm": "bigChanceMissed",
+    "box": "touchesInOppBox", "pas": "totalPasses", "cmp": "accuratePasses", "f3": "successfulFinalThirdPasses",
+    "prg": "progressiveCarries", "drb": "wonContest", "tkl": "totalTackles", "int": "interceptions",
+    "clr": "totalClearance", "blk": "outfielderBlock", "rec": "ballRecovery", "du": "duels", "duw": "duelsWon",
+    "aw": "aerialsWon", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "sv": "saves",
+    "gc": "goalsConceded", "cs": "cleanSheet", "xgotc": "expectedGoalsOnTargetConceded",
+}
+
+
+def get_json(url, retries=4):
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "sports-tracker/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.load(resp)
+        except Exception as exc:  # network hiccup: back off and retry
+            if attempt == retries - 1:
+                raise
+            print(f"  retry {url}: {exc}", file=sys.stderr)
+            time.sleep(2 * (attempt + 1))
+
+
+def read(path):
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
+
+
+def num(v):
+    """Whole numbers as ints, the rest to 3 decimals: keeps the files small."""
+    v = round(float(v or 0), 3)
+    return int(v) if v == int(v) else v
+
+
+def stat_row(data, wanted, needs):
+    """The wanted stats in order, or None if ESPN doesn't have the `needs` stat here yet. ESPN leaves some zeros
+    out (all of them, in the first weeks of 2026-27), so any other missing stat counts as 0."""
+    have = {s["name"]: s.get("value") for c in data.get("splits", {}).get("categories", []) for s in c.get("stats", [])}
+    return [num(have.get(name)) for name in wanted.values()] if needs in have else None
+
+
+def match_state(status):
+    t = status["type"]
+    if t["state"] == "post":
+        return "post" if t.get("completed") else "off"
+    return "off" if t["name"] in ("STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_ABANDONED") else t["state"]
+
+
+def fetch_match(core, site, match):
+    """({home, away} team rows, player rows, {player id: name}) for a finished match."""
+    base = f"{core}/events/{match['id']}/competitions/{match['id']}/competitors"
+    teams = [stat_row(get_json(f"{base}/{match[side]}/statistics"), TEAM_STATS, "expectedGoals") for side in ("h", "a")]
+    if None in teams:
+        raise ValueError("no team stats yet")
+    rows, names = [], {}
+    for side in get_json(f"{site}/summary?event={match['id']}").get("rosters", []):
+        tid = str(side["team"]["id"])
+        for p in side.get("roster", []):
+            if not (p.get("starter") or p.get("subbedIn")):
+                continue
+            pid = str(p["athlete"]["id"])
+            row = stat_row(get_json(f"{base}/{tid}/roster/{pid}/statistics/0"), PLAYER_STATS, "minutes")
+            if row is None:
+                raise ValueError(f"no stats yet for player {pid}")
+            rows.append([match["id"], pid, tid, *row])
+            names[pid] = p["athlete"]["displayName"]
+    if len(rows) < 22:
+        raise ValueError(f"only {len(rows)} players listed")
+    # If the players' xG falls short of the team's, some player stats aren't in yet. (It can run a little over:
+    # a shot and its rebound count once for the team but in full for each player.)
+    pxg, txg = 3 + list(PLAYER_STATS).index("xg"), list(TEAM_STATS).index("xg")
+    for tid, team in zip((match["h"], match["a"]), teams):
+        total = sum(r[pxg] for r in rows if r[2] == tid)
+        if total < team[txg] - 0.1:
+            raise ValueError(f"players' xG ({total:.2f}) is short of team {tid}'s ({team[txg]:.2f})")
+    return teams, rows, names
+
+
+def update(folder, code):
+    site = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{code}"
+    core = f"https://sports.core.api.espn.com/v2/sports/soccer/leagues/{code}"
+    season_file, players_file = ROOT / folder / "season.json", ROOT / folder / "players.json"
+    now = datetime.now(timezone.utc)
+
+    year = get_json(f"{site}/scoreboard")["leagues"][0]["season"]["year"]
+    # ESPN takes one month at a time (not a range); a season runs August to May, sometimes into June or July
+    months = [f"{year}{m:02d}" for m in range(8, 13)] + [f"{year + 1}{m:02d}" for m in range(1, 8)]
+    with ThreadPoolExecutor(4) as pool:
+        boards = list(pool.map(lambda m: get_json(f"{site}/scoreboard?limit=300&dates={m}"), months))
+    events = {e["id"]: e for b in boards for e in b.get("events", []) if e["season"]["year"] == year}
+    if not events:
+        print(f"{folder}: no {year} fixtures yet; keeping the old files")
+        return
+
+    old = read(season_file)
+    old_players = read(players_file)
+    same = old.get("year") == year and old.get("tcols") == list(TEAM_STATS)
+    cols = ["match", "player", "team", *PLAYER_STATS]
+    same = same and old_players.get("year") == year and old_players.get("cols") == cols
+    old_stats = {m["id"]: m["t"] for m in old.get("matches", []) if m.get("t")} if same else {}
+    old_rows = {}
+    for r in old_players.get("rows", []) if same else []:
+        old_rows.setdefault(r[0], []).append(r)
+    players = dict(old_players.get("players", {})) if same else {}
+
+    teams, matches = {}, []
+    for e in sorted(events.values(), key=lambda e: (e["date"], e["id"])):
+        c = e["competitions"][0]
+        side = {x["homeAway"]: x for x in c["competitors"]}
+        for x in side.values():
+            t = x["team"]
+            teams[t["id"]] = {"name": t["displayName"], "short": t.get("shortDisplayName") or t["displayName"],
+                              "abbr": t["abbreviation"], "logo": t.get("logo", ""), "color": t.get("color", "")}
+        m = {"id": e["id"], "date": e["date"], "h": side["home"]["team"]["id"], "a": side["away"]["team"]["id"],
+             "st": match_state(c.get("status") or e["status"])}
+        if m["st"] == "post":
+            m["hs"], m["as"] = int(side["home"]["score"]), int(side["away"]["score"])
+        elif tv_of(c):
+            m["tv"] = tv_of(c)
+        if m["st"] == "pre" and c.get("timeValid") is False:
+            m["tbd"] = 1
+        if c.get("venue", {}).get("fullName"):
+            m["venue"] = c["venue"]["fullName"]
+        matches.append(m)
+
+    recent = (now - timedelta(days=RECHECK_DAYS)).strftime("%Y-%m-%dT%H:%MZ")
+    todo = [m for m in matches if m["st"] == "post" and (m["id"] not in old_stats or m["id"] not in old_rows or m["date"] > recent)]
+    print(f"{folder}: {len(matches)} matches, {sum(m['st'] == 'post' for m in matches)} finished, reading {len(todo)}")
+
+    def safe(m):
+        try:
+            return m["id"], fetch_match(core, site, m)
+        except Exception as exc:  # keep what we had; the next run tries again
+            print(f"  match {m['id']}: {exc}", file=sys.stderr)
+            return m["id"], None
+
+    failed = 0
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for mid, got in pool.map(safe, todo):
+            if not got:
+                failed += 1
+                continue
+            old_stats[mid], old_rows[mid] = got[0], got[1]
+            for pid, name in got[2].items():
+                players.setdefault(pid, {"pos": ""})["name"] = name
+
+    # Positions (G, D, M, F) come from the clubs' squads
+    def squad(tid):
+        try:
+            return get_json(f"{site}/teams/{tid}/roster").get("athletes", [])
+        except Exception as exc:
+            print(f"  squad {tid}: {exc}", file=sys.stderr)
+            return []
+
+    with ThreadPoolExecutor(4) as pool:
+        for athletes in pool.map(squad, teams):
+            for a in athletes:
+                pos = (a.get("position") or {}).get("abbreviation", "")
+                if str(a["id"]) in players and pos in ("G", "D", "M", "F"):
+                    players[str(a["id"])]["pos"] = pos
+
+    # Players who have left the league aren't in a squad any more: ask for them one by one, once
+    def lookup(pid):
+        try:
+            pos = (get_json(f"{core}/athletes/{pid}").get("position") or {}).get("abbreviation", "")
+            return pid, pos if pos in ("G", "D", "M", "F") else ""
+        except Exception as exc:
+            print(f"  player {pid}: {exc}", file=sys.stderr)
+            return pid, ""
+
+    with ThreadPoolExecutor(4) as pool:
+        for pid, pos in pool.map(lookup, [p for p, v in players.items() if not v["pos"]]):
+            players[pid]["pos"] = pos
+
+    finished = {m["id"] for m in matches if m["st"] == "post"}
+    for m in matches:
+        if m["id"] in finished and m["id"] in old_stats:
+            m["t"] = old_stats[m["id"]]
+    rows = [r for m in matches if m["id"] in finished for r in old_rows.get(m["id"], [])]
+    used = {r[1] for r in rows}
+    write(season_file, {"season": f"{year}-{(year + 1) % 100:02d}", "year": year, "updated": now.strftime("%Y-%m-%dT%H:%MZ"),
+                        "teams": dict(sorted(teams.items(), key=lambda t: t[1]["name"])),
+                        "tcols": list(TEAM_STATS), "matches": matches})
+    write(players_file, {"year": year, "players": {p: v for p, v in sorted(players.items()) if p in used}, "cols": cols, "rows": rows})
+    print(f"{folder}: {len(rows)} player lines, {len(used)} players, {failed} matches to retry next time")
+
+
+def main():
+    for folder, code in LEAGUES.items():
+        update(folder, code)
+
+
+if __name__ == "__main__":
+    main()

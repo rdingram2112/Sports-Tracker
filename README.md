@@ -1,11 +1,21 @@
 # Sports Tracker
 
-Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football**, **NFL** or **MLB**.
+Pick the sport with the menu at the top right: **NBA**, **College Basketball**, **College Football**, **NFL**, **MLB** or **Soccer**.
 
 
 
 
 
+
+## Soccer
+
+Soccer has a second row of tabs, one per league: only the **Premier League** so far. Everything comes from ESPN.
+- **Table** (`#epltable`): ESPN's live table with European and relegation places marked, the last five results and expected goal difference. If ESPN can't be reached, it's worked out from the saved results. Tap a club for its matches.
+- **Fixtures** (`#eplfixtures`): upcoming matches (kickoff in your time zone, US TV, live scores refreshing every 30 seconds) and results with each side's expected goals (xG), for the league or one club.
+- **Team stats** (`#eplteams`): per match with league ranks, for the season or each club's last 10 or 5: overview, attack, defense, possession, discipline.
+- **Player stats** (`#eplplayers`): attacking, creating, defending, goalkeeping and discipline, as totals or per 90 minutes, over the same windows, filtered by position and club. Bars are percentiles among regulars at the position (30+ minutes per club match).
+
+`scripts/fetch_soccer.py` (part of the daily update) writes `data/epl/season.json` (fixtures, results, team stats per match) and `data/epl/players.json` (one line per player per match). It keeps finished matches and only reads new ones and the last three days'. To add a league, add it to `LEAGUES` there, `SOC_LEAGUES` in `index.html` and `LISTS` in `scripts/fetch_team_colors.py`.
 
 ## 8-bit theme
 
