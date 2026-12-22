@@ -78,6 +78,10 @@ jobs:
         continue-on-error: true  # a bad soccer download shouldn't block the other sports
         run: python3 scripts/fetch_soccer.py
 
+      - name: Update soccer players' past seasons and percentiles
+        continue-on-error: true
+        run: python3 scripts/fetch_soccer_careers.py
+
       - name: Find soccer player photos  # after the stats, which say which players to cover
         continue-on-error: true
         run: python3 scripts/fetch_soccer_photos.py
