@@ -12521,8 +12521,9 @@ function runSearch() {
     else if (qt.every(t => r.words.some(w => w.startsWith(t)))) score = 3;       // partial words: "shai gil"
     else if (r.kind === "team" && qt.every(t => r.alt.some(w => w.startsWith(t)) || r.words.some(w => w.startsWith(t)))) score = 4;  // nickname
     else continue;
-    // then teams (the league you're on first), then players: pros before college, then by games played
-    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur || (cur === "soccer" && SOC_LEAGUES[r.league]) ? 0 : 1) : ["ncaab", "cfb"].includes(r.league) ? 3 : 2), r]);
+    // then teams, then players, the sport you're on first in each: pros before college, then by games played
+    const here = r.league === cur || (cur === "soccer" && !!SOC_LEAGUES[r.league]);
+    hits.push([score * 8 + (r.kind === "team" ? (here ? 0 : 1) : here ? 2 : ["ncaab", "cfb"].includes(r.league) ? 4 : 3), r]);
   }
   hits.sort((a, b) => a[0] - b[0] || b[1].gp - a[1].gp || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
   srch.hits = hits.slice(0, 40).map(h => h[1]);
