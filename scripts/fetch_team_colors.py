@@ -13,6 +13,8 @@ import re
 import sys
 import urllib.request
 
+from fetch_soccer import LEAGUES
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "team_colors.json"
 LISTS = [
@@ -21,7 +23,7 @@ LISTS = [
     ("mlb", "baseball/mlb"),
     ("ncaa", "basketball/mens-college-basketball"),
     ("ncaa", "football/college-football"),
-    ("soccer", "soccer/eng.1"),
+    *(("soccer", f"soccer/{code}") for code in LEAGUES.values()),
 ]
 LOGO = re.compile(r"/teamlogos/(?:[a-z]+)/500(?:-dark)?/([A-Za-z0-9_-]+)\.png", re.I)
 HEX = re.compile(r"^[0-9a-fA-F]{6}$")

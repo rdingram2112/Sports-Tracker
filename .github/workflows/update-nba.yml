@@ -74,7 +74,7 @@ jobs:
         continue-on-error: true  # OverTheCap being down shouldn't block the other sports
         run: python3 scripts/fetch_nfl_payroll.py
 
-      - name: Fetch Premier League fixtures and stats
+      - name: Fetch soccer fixtures and stats
         continue-on-error: true  # a bad soccer download shouldn't block the other sports
         run: python3 scripts/fetch_soccer.py
 
