@@ -5,13 +5,14 @@ Writes
                                          season. Finished seasons don't change, so each is downloaded once.
   data/soccer/people.json                {player id: [position, name]} for everyone in those files, looked up once
   data/soccer/clubs.json                 {club id: [name, abbreviation]}
-  data/soccer/careers/<n>.json           {cols, pcts, clubs, players: {id: [[year, league, team(s), ...cols, regular, [percentiles]], ...]}}
+  data/soccer/careers/<n>.json           {cols, pcts, clubs, players: {id: [[year, league, team(s), ...cols, regular, [percentiles per 90], [percentiles of totals]], ...]}}
                                          for players in this season's files, n = id % 64, newest first, this season included
 
 ESPN has expected goals only from 2026-27. Its passing and defending counts are missing or partial in some seasons
 (2020-21 to 2024-25 especially), and some saves double; `complete` drops those columns rather than show wrong numbers. Seasons it has no totals
 for (like the 2020-21 Premier League), or whose totals miss some matches, are added up from the matches.
-Percentiles are per 90 minutes among regulars (30 minutes per club match) at the same position, as on the page.
+Percentiles are among regulars (30 minutes per club match) at the same position, as on the page: once per 90 minutes and
+once on season totals (rates, like pass completion, are the same in both).
 
 Run: python3 scripts/fetch_soccer_careers.py   (after fetch_soccer.py)
 """
@@ -48,6 +49,10 @@ PCTS = {"g": (per90("g"), 1), "npg": (lambda o: (o["g"] - o["pkg"]) / o["min"] *
         "svp": (lambda o: o["sv"] / (o["sv"] + o["gc"]) * 100 if o.get("sv") is not None and o["sv"] + o["gc"] else None, 1),
         "gc": (per90("gc"), -1), "cs": (rate("cs", "apps"), 1),
         "xg": (per90("xg"), 1), "npxg": (per90("npxg"), 1), "xa": (per90("xa"), 1), "bc": (per90("bc"), 1), "box": (per90("box"), 1)}
+
+RATES = {"gsh", "cmpp", "svp"}
+total = lambda k: (lambda o: o.get(k))
+TOTALS = {k: (f if k in RATES else (lambda o: o["g"] - o["pkg"]) if k == "npg" else total(k), sign) for k, (f, sign) in PCTS.items()}
 
 
 def api(code):
@@ -181,21 +186,22 @@ def current(folder):
 
 
 def percentiles(rows, pos):
-    """Adds o["q"] (a regular?) and o["pct"], one percentile per PCTS entry, among regulars at the same position."""
+    """Adds o["q"] (a regular?), o["pct"] and o["pctt"]: a percentile per PCTS and TOTALS entry, among regulars at the same position."""
     groups = defaultdict(list)
     for pid, o in rows.items():
         o["q"] = int(o["min"] >= o["need"])
-        o["pct"] = [None] * len(PCTS)
+        o["pct"], o["pctt"] = [None] * len(PCTS), [None] * len(PCTS)
         if o["q"] and pos.get(pid):
             groups[pos[pid]].append(o)
     for g in groups.values():
-        for i, (f, sign) in enumerate(PCTS.values()):
-            vals = [(f(o), o) for o in g]
-            only = [v for v, _ in vals if v is not None]
-            for v, o in vals:
-                if v is not None and len(only) > 1:
-                    below, equal = sum(sign * x < sign * v for x in only), sum(x == v for x in only) - 1
-                    o["pct"][i] = round((below + equal / 2) / (len(only) - 1) * 100)
+        for key, table in (("pct", PCTS), ("pctt", TOTALS)):
+            for i, (f, sign) in enumerate(table.values()):
+                vals = [(f(o), o) for o in g]
+                only = [v for v, _ in vals if v is not None]
+                for v, o in vals:
+                    if v is not None and len(only) > 1:
+                        below, equal = sum(sign * x < sign * v for x in only), sum(x == v for x in only) - 1
+                        o[key][i] = round((below + equal / 2) / (len(only) - 1) * 100)
 
 
 def archive(folder, year):
@@ -317,7 +323,7 @@ def main():
     shards = defaultdict(dict)
     for pid, ls in lines.items():
         ls.sort(key=lambda x: (-x[0], order.index(x[1])))
-        shards[int(pid) % SHARDS][pid] = [[y, f, o["team"], *(None if o.get(k) is None else whole(o[k]) for k in cols), o["q"], o["pct"] if any(p is not None for p in o["pct"]) else 0] for y, f, o in ls]
+        shards[int(pid) % SHARDS][pid] = [[y, f, o["team"], *(None if o.get(k) is None else whole(o[k]) for k in cols), o["q"], *(o[k] if any(p is not None for p in o[k]) else 0 for k in ("pct", "pctt"))] for y, f, o in ls]
     for n in range(SHARDS):
         ps = shards[n]
         used = {t for ls in ps.values() for x in ls for t in x[2].split(",") if t}

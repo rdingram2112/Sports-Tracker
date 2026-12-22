@@ -1967,6 +1967,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .soc-form i { font: 700 12px/20px var(--font-body); width: 20px; text-align: center; background: var(--surface-2); color: var(--fg); }
 .soc-form .W { background: var(--good-bg); color: var(--good-fg); } .soc-form .L { background: var(--bad-bg); color: var(--bad-fg); }
 .fx-t small { display: block; font-size: 12px; }
+.soc-nat { display: inline-flex; align-items: center; gap: 8px; } .soc-nat img { width: 24px; height: 24px; object-fit: contain; }
 .soc-pl { all: unset; cursor: pointer; } .soc-pl:hover { color: var(--accent); text-decoration: underline; } .soc-pl:focus-visible { outline: 2px solid var(--accent); }
 #socplayer-body .soc-face { --fs: 120px !important; } #socplayer-body .qblog-wrap { background: var(--surface); } #socplayer-body .qblog { min-width: 100%; } #socplayer-body tr[data-socmatch] { cursor: pointer; }
 #socplayer-body .qblog td, #socplayer-body .qblog th { white-space: nowrap; }
@@ -11893,8 +11894,8 @@ document.getElementById("view-socteam").addEventListener("error", e => { if (e.t
 
 /* ---------- one player: percentiles, this season's matches, past seasons (data/soccer/careers, from scripts/fetch_soccer_careers.py) ---------- */
 // pick: null for this season here, or "year|league" for a past one
-const scp = { id: null, lg: null, pick: null, win: "season", all: false, from: "", bio: {} };
-const scpP90 = k => o => o[k] == null ? null : o[k] / o.min * 90;
+const scp = { id: null, lg: null, pick: null, win: "season", mode: load("st.socPlayerMode", "tot"), all: false, from: "", bio: {} };
+const scpP90 = k => Object.assign(o => o[k] == null ? null : o[k] / o.min * 90, { key: k });
 const scpRate = (a, b) => o => o[a] == null || !o[b] ? null : o[a] / o[b] * 100;
 // [key, label, value, format, more is better]. The keys match PCTS in the script.
 const SCP_CARD = {
@@ -11906,16 +11907,19 @@ const SCP_CARD = {
   G: [["Goalkeeping", [["psx", "Goals prevented", o => o.xgotc == null ? null : (o.xgotc - o.gc) / o.min * 90, "s", 1], ["svp", "Shots saved", o => o.sv == null || !(o.sv + o.gc) ? null : o.sv / (o.sv + o.gc) * 100, "%", 1], ["gc", "Goals conceded", scpP90("gc"), 2, 0], ["cs", "Clean sheets", scpRate("cs", "apps"), "%", 1]]],
     ["Passing", [["pas", "Passes", scpP90("pas"), 1, 1], ["cmpp", "Passes completed", scpRate("cmp", "pas"), "%", 1]]]],
 };
-const scpFmt = (v, f) => f === "%" ? `${v.toFixed(0)}%` : f === "s" ? signed(v, 2) : v.toFixed(f);
+// a stat's value and format in the mode chosen: as is (per 90, or a rate), or the total where there is one
+const SCP_TOTAL = { npg: [o => o.g - o.pkg, 0], psx: [o => o.xgotc == null ? null : o.xgotc - o.gc, "s1"], cs: [o => o.cs, 0] };
+const scpStat = ([k, label, f, fm, up]) => { const t = scp.mode === "p90" ? null : SCP_TOTAL[k] || (f.key ? [o => o[f.key], /^(x|npx)/.test(k) ? 1 : 0] : null); return [k, label, ...(t || [f, fm]), up]; };
+const scpFmt = (v, f) => f === "s1" ? signed(v, 1) : f === 0 ? Math.round(v).toLocaleString() : f === "%" ? `${v.toFixed(0)}%` : f === "s" ? signed(v, 2) : v.toFixed(f);
 const scpSeason = y => `${y}–${String((y + 1) % 100).padStart(2, "0")}`;
 const socPlayerHref = (lg, id) => `#${lg}player-${id}`;
 function scpCareer(id) {
   const n = Number(id) % 64, C = socGet("career" + n, `data/soccer/careers/${n}.json`);
   if (!C) return null;
   return { clubs: C.clubs, lines: (C.players[id] || []).map(l => {
-    const o = { year: l[0], lg: l[1], teams: l[2] ? l[2].split(",") : [], q: !!l[3 + C.cols.length], pct: {} };
+    const o = { year: l[0], lg: l[1], teams: l[2] ? l[2].split(",") : [], q: !!l[3 + C.cols.length], pct: {} }, pcts = l[(scp.mode === "p90" ? 4 : 5) + C.cols.length];
     C.cols.forEach((k, i) => { o[k] = l[3 + i]; });
-    (l[4 + C.cols.length] || []).forEach((p, i) => { o.pct[C.pcts[i]] = p; });
+    (pcts || []).forEach((p, i) => { o.pct[C.pcts[i]] = p; });
     return o;
   }) };
 }
@@ -11923,7 +11927,7 @@ function scpBio(id) {
   if (!scp.bio[id]) {
     scp.bio[id] = {};
     fetch(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/athletes/${id}`).then(r => { if (!r.ok) throw 0; return r.json(); })
-      .then(a => { scp.bio[id] = { name: a.displayName, age: a.age, ht: a.displayHeight, nat: a.citizenship, no: a.jersey, pos: a.position?.abbreviation }; if (state.view === "socplayer" && scp.id === id) render(); }).catch(() => {});
+      .then(a => { scp.bio[id] = { name: a.displayName, age: a.age, ht: a.displayHeight, nat: a.citizenship, flag: a.flag?.href, no: a.jersey, pos: a.position?.abbreviation }; if (state.view === "socplayer" && scp.id === id) render(); }).catch(() => {});
   }
   return scp.bio[id];
 }
@@ -11944,11 +11948,11 @@ function renderSocPlayer() {
   const fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : "";
   const head = `<div class="pp-head" style="--tc:${smColor(team || pick?.teams.at(-1))}">${smFace({ athlete: { id, displayName: name }, jersey: bio.no }, 120).replace('class="sf"', 'class="sf soc-face"')}<div class="pp-id">
     <div class="pp-team">${team ? `${socLogo(team, 26)} <button type="button" class="soc-pl" data-socteam="${esc(team)}">${esc(socTeam(team).name)}</button>` : ""}<span>${pos ? ` · ${{ G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[pos]}` : ""}${bio.no ? ` · #${esc(bio.no)}` : ""}</span></div>
-    <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", esc(bio.nat || ""))}</dl></div></div>`;
+    <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", bio.nat ? `<span class="soc-nat">${/^https:\/\/a\.espncdn\.com\//.test(bio.flag || "") ? `<img src="https://a.espncdn.com/combiner/i?img=${encodeURIComponent(bio.flag.slice(21))}&w=64&h=64" alt="" width="24" height="24" onerror="this.remove()">` : ""}${esc(bio.nat)}</span>` : "")}</dl></div></div>`;
 
   // percentiles
   const opts = [...(here ? [["", `${scpSeason(D.season.year)} ${SOC_LEAGUES[SOC].name}`]] : []), ...past.map(l => [key(l), `${scpSeason(l.year)} ${SOC_LEAGUES[l.lg].name}`])];
-  const groups = SCP_CARD[gk ? "G" : "F"], all = groups.flatMap(g => g[1]);
+  const groups = SCP_CARD[gk ? "G" : "F"], all = groups.flatMap(g => g[1]).map(scpStat);
   let me = pick, pct = pick?.pct || {}, pool = 0;
   if (!pick) {
     const list = socPlayerRows(scp.win), reg = list.filter(o => o.q && o.pos === pos); me = list.find(o => o.id === id); pct = {}; pool = reg.length;
@@ -11956,13 +11960,13 @@ function renderSocPlayer() {
   }
   const row = ([k, label, f, fm]) => { const v = f(me); if (v == null || !Number.isFinite(v)) return ""; const p = pct[k];
     return `<div class="sv-row"><div class="sv-lbl">${label}</div><div class="sv-track">${p == null ? "" : `<span class="sv-fill" style="width:${p}%;background:${savantColor(p)}"></span><span class="sv-dot" style="left:${p}%;background:${savantColor(p)}">${p}</span>`}</div><div class="sv-val">${scpFmt(v, fm)}</div></div>`; };
-  const body = me ? groups.map(([h, rows]) => { const r = rows.map(row).join(""); return r ? `<h3 class="dc-h">${h}</h3>${r}` : ""; }).join("") : "";
+  const body = me ? groups.map(([h, rows]) => { const r = rows.map(scpStat).map(row).join(""); return r ? `<h3 class="dc-h">${h}</h3>${r}` : ""; }).join("") : "";
   const lacks = pick ? [!gk && pick.xg == null ? "expected goals, big chances and box touches (they start in 2026–27)" : "", pick.pas == null || (!gk && (pick.tkl == null || pick.int == null)) ? "all of its passing and defending counts" : "", gk && pick.sv == null ? "all of the saves" : ""].filter(Boolean) : [];
   const who = { G: "goalkeepers", D: "defenders", M: "midfielders", F: "forwards" }[pos] || "players at the position";
-  const card = `<div class="pp-section"><div class="pp-section-head"><h2>Percentiles</h2>${pick ? "" : mlbSeg("scpwin", SOC_WINDOWS, scp.win, "Matches counted")}</div>
+  const card = `<div class="pp-section"><div class="pp-section-head"><h2>Percentiles</h2>${mlbSeg("scpmode", [["tot", "Totals"], ["p90", "Per 90"]], scp.mode, "Totals or per 90 minutes")}${pick ? "" : mlbSeg("scpwin", SOC_WINDOWS, scp.win, "Matches counted")}</div>
     ${opts.length > 1 ? `<div class="cfb-controls mlb-controls">${mlbSel("scp-pick", "Season", opts, pick ? key(pick) : "")}</div>` : ""}
     ${body ? `<div class="sv-card">${body}</div>` : `<div class="gd-msg">No minutes in ${scp.win === "season" ? "this season" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}.</div>`}
-    ${me ? `<p class="pp-note">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}. Numbers on the right are per 90 minutes, or a rate. ${me.q ? `Percentiles are among ${pool ? `the ${pool} ` : ""}${who} with at least ${SOC_QUAL} minutes per club match in this competition: red is better, blue worse; for fouls, cards and goals conceded, fewer is better.` : `Too few minutes to be ranked (it takes ${SOC_QUAL} per club match).`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
+    ${me ? `<p class="pp-note">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}. ${scp.mode === "p90" ? "Numbers on the right are per 90 minutes, or a rate." : "Numbers on the right are totals (or a rate), and players are ranked on them, so more minutes help; Per 90 evens that out."} ${me.q ? `Percentiles are among ${pool ? `the ${pool} ` : ""}${who} with at least ${SOC_QUAL} minutes per club match in this competition: red is better, blue worse; for fouls, cards and goals conceded, fewer is better.` : `Too few minutes to be ranked (it takes ${SOC_QUAL} per club match).`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
 
   // this season's matches
   let log = "";
@@ -11983,7 +11987,7 @@ function renderSocPlayer() {
       const cur = pick ? l === pick : l.year === D.season.year && l.lg === SOC;
       return `<tr class="${cur ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-scppick="${key(l)}">${scpSeason(l.year)}</button>${l.q ? "" : '<small class="dim" title="Too few minutes to be ranked">†</small>'}</td><td>${esc(SOC_LEAGUES[l.lg].name)}</td><td>${l.teams.map(t => `${clogo(t, 16)} ${esc(club(t))}`).join(", ") || "—"}</td><td>${l.apps}</td><td>${Math.round(l.min).toLocaleString()}</td>${spec.map(x => { const v = cell(l, x), p = l.pct[x[0]]; return `<td${v == null || p == null ? "" : savantCell(p, l.q)}>${v ?? "—"}</td>`; }).join("")}</tr>`; }).join("")}
       <tr class="totals"><td>Total</td><td></td><td></td><td>${sum("apps")}</td><td>${Math.round(sum("min")).toLocaleString()}</td>${spec.map(([k, , f]) => `<td>${f || /^x/.test(k) || lines.some(l => l[k] == null) ? "" : Math.round(sum(k)).toLocaleString()}</td>`).join("")}</tr></tbody></table></div>
-      <p class="pp-note">Tap a season for its percentiles. Covers the eight competitions on this site since 2015–16 (friendlies, domestic cups and other leagues aren't included). Shading shows where the per-90 rate ranked that season: red is better, blue worse. † too few minutes to be ranked. — means ESPN doesn't have the number: expected goals start in 2026–27, and passing, defending and saves counts are missing or unreliable for most of 2020–21 to 2024–25.</p></div>`
+      <p class="pp-note">Tap a season for its percentiles. Covers the eight competitions on this site since 2015–16 (friendlies, domestic cups and other leagues aren't included). Shading shows where ${scp.mode === "p90" ? "the per-90 rate" : "the total"} ranked that season: red is better, blue worse. † too few minutes to be ranked. — means ESPN doesn't have the number: expected goals start in 2026–27, and passing, defending and saves counts are missing or unreliable for most of 2020–21 to 2024–25.</p></div>`
     : `<div class="pp-section"><h2>Seasons</h2><div class="gd-msg">${cErr ? "Couldn't load past seasons." : "No other seasons."}</div></div>`;
   const keep = [...box.querySelectorAll(".qblog-wrap")].map(e => e.scrollLeft);
   box.innerHTML = head + card + log + career;
@@ -12001,7 +12005,9 @@ document.getElementById("view-socplayer").addEventListener("error", e => { if (e
 document.getElementById("view-socplayer").addEventListener("change", e => { if (e.target.id === "scp-pick") { scp.pick = e.target.value || null; render(); } });
 document.getElementById("view-socplayer").addEventListener("click", e => {
   const w = e.target.closest("button[data-scpwin]"), p = e.target.closest("button[data-scppick]"), t = e.target.closest("button[data-socteam]");
+  const md = e.target.closest("button[data-scpmode]");
   if (w) { scp.win = w.dataset.scpwin; render(); }
+  else if (md) { scp.mode = md.dataset.scpmode; save("st.socPlayerMode", scp.mode); render(); }
   else if (t) openSocTeam(t.dataset.socteam);
   else if (e.target.id === "scp-all") { scp.all = !scp.all; render(); }
   else if (p) {
