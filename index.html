@@ -1967,7 +1967,12 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .soc-form i { font: 700 12px/20px var(--font-body); width: 20px; text-align: center; background: var(--surface-2); color: var(--fg); }
 .soc-form .W { background: var(--good-bg); color: var(--good-fg); } .soc-form .L { background: var(--bad-bg); color: var(--bad-fg); }
 .fx-t small { display: block; font-size: 12px; }
-#socteam-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.soc-pl { all: unset; cursor: pointer; } .soc-pl:hover { color: var(--accent); text-decoration: underline; } .soc-pl:focus-visible { outline: 2px solid var(--accent); }
+#socplayer-body .soc-face { --fs: 120px !important; } #socplayer-body .qblog-wrap { background: var(--surface); } #socplayer-body .qblog { min-width: 100%; } #socplayer-body tr[data-socmatch] { cursor: pointer; }
+#socplayer-body .qblog td, #socplayer-body .qblog th { white-space: nowrap; }
+#socplayer-body .qblog .w { color: var(--good-fg); } #socplayer-body .qblog .l { color: var(--bad-fg); }
+#socplayer-body tr.mp-cur td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+#socplayer-body, #socteam-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 #socteam-body .mt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } #socteam-body .mt-tile { align-content: start; }
 @media (max-width: 700px) { #socteam-body .mt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sct-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -2435,6 +2440,12 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
       <div id="socteam-body"></div>
     </div>
   </section>
+  <section id="view-socplayer" hidden>
+    <div class="pp">
+      <div><button type="button" class="pp-back" id="scp-back">‹ Back</button></div>
+      <div id="socplayer-body"></div>
+    </div>
+  </section>
   <section id="view-socplayers" hidden><div class="cfb mlb-board" id="socplayers-body"></div></section>
   <section id="view-mlbplayer" hidden>
     <div class="pp">
@@ -2651,7 +2662,7 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers", "socteam"];
+const VIEWS = ["socplayer", "team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers", "socteam"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
@@ -8567,7 +8578,7 @@ function render() {
   }
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
-  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
+  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
   if (tabs.dataset.sport !== sport) {
     const short = { "Live scores": "Live", "Team stats": "Teams", "Player stats": "Players" };
@@ -11783,7 +11794,7 @@ function renderSocPlayers() {
   const k0 = "_" + S.sort, dir = stats.find(x => x[0] === S.sort)[5] * (S.dir === "best" ? 1 : -1);
   rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || a.min - b.min);
   const total = rows.length, limit = 100, shown = S.more ? rows : rows.slice(0, limit);
-  const body = shown.map((o, i) => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam"><span class="pos">${i + 1}</span>${socLogo(o.team, 26)}<div class="tn"><b>${esc(o.name)}</b><span>${esc(socTeam(o.team).abbr)}${o.clubs.size > 1 ? "*" : ""} · ${SOC_POSN[o.pos] || "—"}</span></div></div></td><td class="dim">${o.apps}</td><td class="dim">${Math.round(o.min).toLocaleString()}</td>${
+  const body = shown.map((o, i) => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam"><span class="pos">${i + 1}</span>${socLogo(o.team, 26)}<div class="tn"><b><button type="button" class="soc-pl" data-socplayer="${esc(o.id)}">${esc(o.name)}</button></b><span>${esc(socTeam(o.team).abbr)}${o.clubs.size > 1 ? "*" : ""} · ${SOC_POSN[o.pos] || "—"}</span></div></div></td><td class="dim">${o.apps}</td><td class="dim">${Math.round(o.min).toLocaleString()}</td>${
     stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 3}" class="ploading">No players match.</td></tr>`;
   const clubs = Object.entries(socD().season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
   const head = socHead(stats, S, "socpsort", "Player").replace("</th>", `</th><th><span class="th-plain">GP</span></th><th><span class="th-plain">MIN</span></th>`);
@@ -11792,7 +11803,7 @@ function renderSocPlayers() {
       ${p90 || gk ? `<label class="cfb-check" for="socp-all"><input type="checkbox" id="socp-all"${S.all ? " checked" : ""}> <span>Include players under the minimum</span></label>` : ""}</div>
     <div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     ${total > limit ? `<div class="pmore"><button type="button" id="socp-more">${S.more ? `Show top ${limit}` : `Show all ${total} players`}</button></div>` : ""}
-    <p class="pp-note">${esc(SOC_PNOTES[S.group])} Stats cover ${socWinText(S.win, { l10: 10, l5: 5 }[S.win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
+    <p class="pp-note">Tap a player for percentiles, matches and past seasons. ${esc(SOC_PNOTES[S.group])} Stats cover ${socWinText(S.win, { l10: 10, l5: 5 }[S.win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
   updateFit();
 }
 
@@ -11857,9 +11868,9 @@ function renderSocTeam() {
     for (const o of rows) { o._apps = o.apps; o._min = o.min; }
     const k0 = "_" + S.sort, dir = stats.find(x => x[0] === S.sort)[5] * (S.dir === "best" ? 1 : -1);
     rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || b.min - a.min);
-    players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b>${esc(o.name)}</b><span>${SOC_POSN[o.pos] || "—"}</span></div></div></td>${
+    players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b><button type="button" class="soc-pl" data-socplayer="${esc(o.id)}">${esc(o.name)}</button></b><span>${SOC_POSN[o.pos] || "—"}</span></div></div></td>${
       stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${kind === "t" ? "" : mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 1}" class="ploading">No players yet.</td></tr>`}</tbody></table></div>
-      <p class="pp-note">Tap a column to sort by it, and again to flip the order. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.</p>`;
+      <p class="pp-note">Tap a player for percentiles, matches and past seasons, or a column to sort by it. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.</p>`;
   }
   const left = box.querySelector(".table-box")?.scrollLeft || 0;
   box.innerHTML = `${head}
@@ -11879,6 +11890,127 @@ document.getElementById("view-socteam").addEventListener("click", e => {
 });
 document.getElementById("view-socteam").addEventListener("change", e => { if (e.target.id === "sct-group") { sct.group = e.target.value; socSaveT(); render(); } });
 document.getElementById("view-socteam").addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
+
+/* ---------- one player: percentiles, this season's matches, past seasons (data/soccer/careers, from scripts/fetch_soccer_careers.py) ---------- */
+// pick: null for this season here, or "year|league" for a past one
+const scp = { id: null, lg: null, pick: null, win: "season", all: false, from: "", bio: {} };
+const scpP90 = k => o => o[k] == null ? null : o[k] / o.min * 90;
+const scpRate = (a, b) => o => o[a] == null || !o[b] ? null : o[a] / o[b] * 100;
+// [key, label, value, format, more is better]. The keys match PCTS in the script.
+const SCP_CARD = {
+  F: [["Scoring", [["g", "Goals", scpP90("g"), 2, 1], ["npg", "Goals, no penalties", o => (o.g - o.pkg) / o.min * 90, 2, 1], ["xg", "Expected goals (xG)", scpP90("xg"), 2, 1], ["npxg", "xG, no penalties", scpP90("npxg"), 2, 1], ["sh", "Shots", scpP90("sh"), 2, 1], ["sot", "Shots on target", scpP90("sot"), 2, 1], ["gsh", "Shots that score", scpRate("g", "sh"), "%", 1], ["box", "Touches in opp. box", scpP90("box"), 2, 1]]],
+    ["Creating", [["a", "Assists", scpP90("a"), 2, 1], ["xa", "Expected assists (xA)", scpP90("xa"), 2, 1], ["kp", "Chances created", scpP90("kp"), 2, 1], ["bc", "Big chances created", scpP90("bc"), 2, 1], ["prg", "Progressive carries", scpP90("prg"), 2, 1], ["drb", "Dribbles completed", scpP90("drb"), 2, 1]]],
+    ["Passing", [["pas", "Passes", scpP90("pas"), 1, 1], ["cmpp", "Passes completed", scpRate("cmp", "pas"), "%", 1], ["f3", "Final-third passes", scpP90("f3"), 2, 1]]],
+    ["Defending", [["tkl", "Tackles", scpP90("tkl"), 2, 1], ["int", "Interceptions", scpP90("int"), 2, 1], ["blk", "Blocks", scpP90("blk"), 2, 1], ["clr", "Clearances", scpP90("clr"), 2, 1], ["rec", "Recoveries", scpP90("rec"), 2, 1], ["dup", "Duels won", scpRate("duw", "du"), "%", 1], ["aw", "Aerials won", scpP90("aw"), 2, 1]]],
+    ["Discipline", [["fc", "Fouls", scpP90("fc"), 2, 0], ["yc", "Yellow cards", scpP90("yc"), 2, 0]]]],
+  G: [["Goalkeeping", [["psx", "Goals prevented", o => o.xgotc == null ? null : (o.xgotc - o.gc) / o.min * 90, "s", 1], ["svp", "Shots saved", o => o.sv == null || !(o.sv + o.gc) ? null : o.sv / (o.sv + o.gc) * 100, "%", 1], ["gc", "Goals conceded", scpP90("gc"), 2, 0], ["cs", "Clean sheets", scpRate("cs", "apps"), "%", 1]]],
+    ["Passing", [["pas", "Passes", scpP90("pas"), 1, 1], ["cmpp", "Passes completed", scpRate("cmp", "pas"), "%", 1]]]],
+};
+const scpFmt = (v, f) => f === "%" ? `${v.toFixed(0)}%` : f === "s" ? signed(v, 2) : v.toFixed(f);
+const scpSeason = y => `${y}–${String((y + 1) % 100).padStart(2, "0")}`;
+const socPlayerHref = (lg, id) => `#${lg}player-${id}`;
+function scpCareer(id) {
+  const n = Number(id) % 64, C = socGet("career" + n, `data/soccer/careers/${n}.json`);
+  if (!C) return null;
+  return { clubs: C.clubs, lines: (C.players[id] || []).map(l => {
+    const o = { year: l[0], lg: l[1], teams: l[2] ? l[2].split(",") : [], q: !!l[3 + C.cols.length], pct: {} };
+    C.cols.forEach((k, i) => { o[k] = l[3 + i]; });
+    (l[4 + C.cols.length] || []).forEach((p, i) => { o.pct[C.pcts[i]] = p; });
+    return o;
+  }) };
+}
+function scpBio(id) {
+  if (!scp.bio[id]) {
+    scp.bio[id] = {};
+    fetch(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/athletes/${id}`).then(r => { if (!r.ok) throw 0; return r.json(); })
+      .then(a => { scp.bio[id] = { name: a.displayName, age: a.age, ht: a.displayHeight, nat: a.citizenship, no: a.jersey, pos: a.position?.abbreviation }; if (state.view === "socplayer" && scp.id === id) render(); }).catch(() => {});
+  }
+  return scp.bio[id];
+}
+function renderSocPlayer() {
+  const box = document.getElementById("socplayer-body"), D = socD(), id = scp.id, P = socPlayers(), C = scpCareer(id), cErr = D.err["career" + Number(id) % 64];
+  socGet("photos", `data/${SOC}/photos.json`);
+  document.getElementById("updated").textContent = "";
+  if ((!P && !D.err.players) || (!C && !cErr)) { document.getElementById("headline").textContent = "Player"; box.innerHTML = `<div class="gd-msg">Loading…</div>`; return; }
+  const bio = scpBio(id), here = P?.players[id], name = here?.name || bio.name || "Player", pos = here?.pos || (/^[GDMF]$/.test(bio.pos) ? bio.pos : ""), gk = pos === "G", lines = C?.lines || [];
+  document.getElementById("headline").textContent = name;
+  document.getElementById("updated").textContent = here ? `${socStatsThrough()}, updated daily from ESPN.` : "";
+  const past = lines.filter(l => !here || l.year !== D.season.year || l.lg !== SOC), key = l => `${l.year}|${l.lg}`;
+  const pick = past.find(l => key(l) === scp.pick) || (here ? null : past[0]) || null;
+  if (!here && !pick) { box.innerHTML = `<div class="gd-msg">No stats for this player in the ${esc(SOC_LEAGUES[SOC].name)} this season.</div>`; return; }
+  scp.win = socPick(scp.win, SOC_WINDOWS, "season");
+  const full = here ? socPlayerRows("season").find(o => o.id === id) : null, team = full?.team || "";
+  const club = t => C?.clubs[t]?.[0] || socTeam(t).short, clogo = (t, n) => stLogo(`https://a.espncdn.com/i/teamlogos/soccer/500/${t}.png`, t).replace(/width="20" height="20"/g, `width="${n}" height="${n}"`).replace('<span class="logo">', `<span class="logo" style="width:${n}px;height:${n}px;flex:none;display:inline-block;vertical-align:middle">`);
+  const fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : "";
+  const head = `<div class="pp-head" style="--tc:${smColor(team || pick?.teams.at(-1))}">${smFace({ athlete: { id, displayName: name }, jersey: bio.no }, 120).replace('class="sf"', 'class="sf soc-face"')}<div class="pp-id">
+    <div class="pp-team">${team ? `${socLogo(team, 26)} <button type="button" class="soc-pl" data-socteam="${esc(team)}">${esc(socTeam(team).name)}</button>` : ""}<span>${pos ? ` · ${{ G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[pos]}` : ""}${bio.no ? ` · #${esc(bio.no)}` : ""}</span></div>
+    <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", esc(bio.nat || ""))}</dl></div></div>`;
+
+  // percentiles
+  const opts = [...(here ? [["", `${scpSeason(D.season.year)} ${SOC_LEAGUES[SOC].name}`]] : []), ...past.map(l => [key(l), `${scpSeason(l.year)} ${SOC_LEAGUES[l.lg].name}`])];
+  const groups = SCP_CARD[gk ? "G" : "F"], all = groups.flatMap(g => g[1]);
+  let me = pick, pct = pick?.pct || {}, pool = 0;
+  if (!pick) {
+    const list = socPlayerRows(scp.win), reg = list.filter(o => o.q && o.pos === pos); me = list.find(o => o.id === id); pct = {}; pool = reg.length;
+    if (me && pos) for (const [k, , f, , up] of all) { const v = f(me); if (v != null) { const vals = reg.map(f).filter(x => x != null); if (me.q) pct[k] = pctOf2(vals, v, !!up); } }
+  }
+  const row = ([k, label, f, fm]) => { const v = f(me); if (v == null || !Number.isFinite(v)) return ""; const p = pct[k];
+    return `<div class="sv-row"><div class="sv-lbl">${label}</div><div class="sv-track">${p == null ? "" : `<span class="sv-fill" style="width:${p}%;background:${savantColor(p)}"></span><span class="sv-dot" style="left:${p}%;background:${savantColor(p)}">${p}</span>`}</div><div class="sv-val">${scpFmt(v, fm)}</div></div>`; };
+  const body = me ? groups.map(([h, rows]) => { const r = rows.map(row).join(""); return r ? `<h3 class="dc-h">${h}</h3>${r}` : ""; }).join("") : "";
+  const lacks = pick ? [!gk && pick.xg == null ? "expected goals, big chances and box touches (they start in 2026–27)" : "", pick.pas == null || (!gk && (pick.tkl == null || pick.int == null)) ? "all of its passing and defending counts" : "", gk && pick.sv == null ? "all of the saves" : ""].filter(Boolean) : [];
+  const who = { G: "goalkeepers", D: "defenders", M: "midfielders", F: "forwards" }[pos] || "players at the position";
+  const card = `<div class="pp-section"><div class="pp-section-head"><h2>Percentiles</h2>${pick ? "" : mlbSeg("scpwin", SOC_WINDOWS, scp.win, "Matches counted")}</div>
+    ${opts.length > 1 ? `<div class="cfb-controls mlb-controls">${mlbSel("scp-pick", "Season", opts, pick ? key(pick) : "")}</div>` : ""}
+    ${body ? `<div class="sv-card">${body}</div>` : `<div class="gd-msg">No minutes in ${scp.win === "season" ? "this season" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}.</div>`}
+    ${me ? `<p class="pp-note">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}. Numbers on the right are per 90 minutes, or a rate. ${me.q ? `Percentiles are among ${pool ? `the ${pool} ` : ""}${who} with at least ${SOC_QUAL} minutes per club match in this competition: red is better, blue worse; for fouls, cards and goals conceded, fewer is better.` : `Too few minutes to be ranked (it takes ${SOC_QUAL} per club match).`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
+
+  // this season's matches
+  let log = "";
+  if (here && !pick) {
+    const ix = Object.fromEntries(P.cols.map((k, i) => [k, i])), M = Object.fromEntries(D.season.matches.map(m => [m.id, m])), mine = P.rows.filter(r => r[1] === id && r[ix.min] > 0).reverse(), shown = scp.all ? mine : mine.slice(0, 10);
+    const cols = gk ? [["sv", "SV"], ["gc", "GA"], ["xgotc", "xGOT", 2], ["cmp", "CMP"], ["pas", "PASS"]] : pos === "D" ? [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["kp", "CC"], ["tkl", "TKL"], ["int", "INT"], ["clr", "CLR"], ["rec", "REC"], ["cmp", "CMP"]] : [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["sot", "SOT"], ["kp", "CC"], ["box", "BOX"], ["drb", "DRB"], ["tkl", "TKL"]];
+    log = `<div class="pp-section"><h2>Matches</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${shown.map(r => { const m = M[r[0]], s = socSide(m, r[2]);
+      return `<tr data-socmatch="${esc(m.id)}" tabindex="0" role="button" aria-label="${esc(`${socFd(m.date)} ${s.home ? "vs" : "at"} ${socTeam(s.opp).name}`)}: match details"><td>${socFd(m.date)}</td><td>${s.home ? "vs" : "at"} ${socLogo(s.opp, 16)} ${esc(socTeam(s.opp).abbr)}</td><td><b class="${s.r === "W" ? "w" : s.r === "L" ? "l" : ""}">${s.r}</b> ${s.gf}–${s.ga}</td><td>${Math.round(r[ix.min])}${r[ix.gs] ? "" : '<small class="dim" title="Came on as a substitute">*</small>'}</td>${cols.map(([k, , d]) => `<td>${r[ix[k]] ? d ? r[ix[k]].toFixed(d) : `<b>${r[ix[k]]}</b>` : `<span class="dim">0</span>`}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+      ${mine.length > 10 ? `<div class="pmore"><button type="button" id="scp-all">${scp.all ? "Show the last 10" : `Show all ${mine.length} matches`}</button></div>` : ""}<p class="pp-note">Tap a match for the line-ups, shots and heat maps. * came on as a substitute.</p></div>`;
+  }
+
+  // every season
+  const spec = gk ? [["sv", "SV", null], ["svp", "SV%", o => SCP_CARD.G[0][1][1][2](o)], ["gc", "GA"], ["cs", "CS"], ["cmpp", "CMP%", scpRate("cmp", "pas")]]
+    : [["g", "G"], ["a", "A"], ["xg", "xG"], ["xa", "xA"], ["sh", "SH"], ["sot", "SOT"], ["kp", "CC"], ["cmpp", "CMP%", scpRate("cmp", "pas")], ["tkl", "TKL"], ["int", "INT"], ["yc", "YC"]];
+  const cell = (o, [k, , f]) => { const v = f ? f(o) : o[k]; return v == null ? null : f ? Math.round(v) + "%" : /^x/.test(k) ? v.toFixed(1) : String(Math.round(v)); };
+  const sum = k => lines.reduce((a, l) => a + (l[k] || 0), 0);
+  const career = lines.length ? `<div class="pp-section"><h2>Seasons</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Season</th><th>Competition</th><th>Club</th><th>GP</th><th>MIN</th>${spec.map(x => `<th>${x[1]}</th>`).join("")}</tr></thead><tbody>${lines.map(l => {
+      const cur = pick ? l === pick : l.year === D.season.year && l.lg === SOC;
+      return `<tr class="${cur ? "mp-cur" : ""}"><td><button type="button" class="linkish" data-scppick="${key(l)}">${scpSeason(l.year)}</button>${l.q ? "" : '<small class="dim" title="Too few minutes to be ranked">†</small>'}</td><td>${esc(SOC_LEAGUES[l.lg].name)}</td><td>${l.teams.map(t => `${clogo(t, 16)} ${esc(club(t))}`).join(", ") || "—"}</td><td>${l.apps}</td><td>${Math.round(l.min).toLocaleString()}</td>${spec.map(x => { const v = cell(l, x), p = l.pct[x[0]]; return `<td${v == null || p == null ? "" : savantCell(p, l.q)}>${v ?? "—"}</td>`; }).join("")}</tr>`; }).join("")}
+      <tr class="totals"><td>Total</td><td></td><td></td><td>${sum("apps")}</td><td>${Math.round(sum("min")).toLocaleString()}</td>${spec.map(([k, , f]) => `<td>${f || /^x/.test(k) || lines.some(l => l[k] == null) ? "" : Math.round(sum(k)).toLocaleString()}</td>`).join("")}</tr></tbody></table></div>
+      <p class="pp-note">Tap a season for its percentiles. Covers the eight competitions on this site since 2015–16 (friendlies, domestic cups and other leagues aren't included). Shading shows where the per-90 rate ranked that season: red is better, blue worse. † too few minutes to be ranked. — means ESPN doesn't have the number: expected goals start in 2026–27, and passing, defending and saves counts are missing or unreliable for most of 2020–21 to 2024–25.</p></div>`
+    : `<div class="pp-section"><h2>Seasons</h2><div class="gd-msg">${cErr ? "Couldn't load past seasons." : "No other seasons."}</div></div>`;
+  const keep = [...box.querySelectorAll(".qblog-wrap")].map(e => e.scrollLeft);
+  box.innerHTML = head + card + log + career;
+  box.querySelectorAll(".qblog-wrap").forEach((e, i, a) => { if (keep.length === a.length) e.scrollLeft = keep[i]; });
+}
+document.getElementById("scp-back").addEventListener("click", () => { if (scp.from) location.hash = scp.from; else setView("socplayers"); });
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-socplayer]");
+  if (!b) return;
+  if (smCard.open) smCard.close(); if (smDlg.open) smDlg.close();
+  if (state.view !== "socplayer") scp.from = location.hash;
+  location.hash = socPlayerHref(SOC, b.dataset.socplayer);
+});
+document.getElementById("view-socplayer").addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
+document.getElementById("view-socplayer").addEventListener("change", e => { if (e.target.id === "scp-pick") { scp.pick = e.target.value || null; render(); } });
+document.getElementById("view-socplayer").addEventListener("click", e => {
+  const w = e.target.closest("button[data-scpwin]"), p = e.target.closest("button[data-scppick]"), t = e.target.closest("button[data-socteam]");
+  if (w) { scp.win = w.dataset.scpwin; render(); }
+  else if (t) openSocTeam(t.dataset.socteam);
+  else if (e.target.id === "scp-all") { scp.all = !scp.all; render(); }
+  else if (p) {
+    const [y, lg] = p.dataset.scppick.split("|"), now = socD().season.year;
+    if (Number(y) === now && lg !== SOC) { location.hash = socPlayerHref(lg, scp.id); return; }  // this season in another competition has its own page
+    scp.pick = Number(y) === now ? null : p.dataset.scppick; render();
+    document.querySelector("#socplayer-body .pp-section").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
@@ -12168,7 +12300,7 @@ function renderSocCard() {
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
-      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "");
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
 smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
@@ -12189,7 +12321,7 @@ for (const t of ["pointermove", "pointerdown"]) smDlg.addEventListener(t, smRead
 smCard.addEventListener("click", e => { if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
 smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
 for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
-for (const v of ["soctable", "socfixtures", "socteam"]) {
+for (const v of ["soctable", "socfixtures", "socteam", "socplayer"]) {
   document.getElementById("view-" + v).addEventListener("click", e => { const f = e.target.closest("[data-socmatch]"); if (f) openSocMatch(f.dataset.socmatch); });
   document.getElementById("view-" + v).addEventListener("keydown", e => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches("div[data-socmatch]")) { e.preventDefault(); openSocMatch(e.target.dataset.socmatch); }
@@ -12205,12 +12337,12 @@ function renderSoccer() {
     document.getElementById(state.view + "-body").innerHTML = `<div class="gd-msg">${D.err.season ? `Couldn't load the ${SOC_LEAGUES[SOC].name} data.` : "Loading…"}</div>`;
     return;
   }
-  ({ soctable: renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam })[state.view]();
+  ({ soctable: renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam, socplayer: renderSocPlayer })[state.view]();
 }
 document.getElementById("league-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-league]");
   if (!b || b.dataset.league === SOC) return;
-  SOC = b.dataset.league; save("st.socLeague", SOC); setView(state.view === "socteam" ? "soctable" : state.view);
+  SOC = b.dataset.league; save("st.socLeague", SOC); setView(state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view);
 });
 for (const v of ["soctable", "socteams"]) document.getElementById("view-" + v).addEventListener("click", e => {
   const t = e.target.closest("button[data-socteam]");
@@ -12257,7 +12389,8 @@ const viewFromHash = () => {
     return VIEWS.includes(h) ? h : "mlblive";
   }
   const sl = Object.keys(SOC_LEAGUES).find(k => h.startsWith(k));
-  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable"; return VIEWS.includes(h) ? h : "soctable"; }
+  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable";
+    const sp = /^socplayer-(\d+)$/.exec(h); if (sp) { if (scp.id !== sp[1] || scp.lg !== sl) Object.assign(scp, { id: sp[1], lg: sl, pick: null, all: false }); return "socplayer"; } if (h === "socplayer") h = "socplayers"; return VIEWS.includes(h) ? h : "soctable"; }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
   else if (h.startsWith("cfb")) switchLeague("cfb");
   else if (h.startsWith("cbb")) { switchBb("ncaab"); h = h.slice(3); }
@@ -12307,6 +12440,7 @@ function setView(v) {
   if (state.view === "mlbplayer" && !state.mlbId) state.view = "mlbhitters";
   if (state.view === "mlbteam" && !state.mlbTeamAbbr) state.view = "mlbteams";
   if (state.view === "socteam" && !sct.id) state.view = "soctable";
+  if (state.view === "socplayer" && !scp.id) state.view = "socplayers";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
   if (state.view === "cfbpayroll" && FB !== "nfl") state.view = "cfbplayers";  // salary caps: NFL only
@@ -12321,13 +12455,13 @@ function setView(v) {
     : state.view === "mlbdepth" && mdep.team ? "#mlbdepth-" + mdep.team : state.view === "mlbfarm" && mfarm.team ? "#mlbfarm-" + mfarm.team : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
   if (!isFbView(state.view) && !isMlbView(state.view) && !isSocView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
-  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3) + (state.view === "socteam" ? "-" + sct.id : "");
+  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3) + (state.view === "socteam" ? "-" + sct.id : state.view === "socplayer" ? "-" + scp.id : "");
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }
   if (state.view === "cfbteam") { state.ctFromApp = prev != null ? true : state.ctFromApp; window.scrollTo(0, 0); }
   if (state.view === "team") { state.btFromApp = prev != null ? true : state.btFromApp; window.scrollTo(0, 0); }
-  if (["mlbplayer", "mlbteam", "socteam"].includes(state.view) && prev !== state.view) window.scrollTo(0, 0);
+  if (["mlbplayer", "mlbteam", "socteam", "socplayer"].includes(state.view) && prev !== state.view) window.scrollTo(0, 0);
   if (state.view !== "mlblive") clearTimeout(mlbLive.timer);
   if (!isSocView(state.view)) clearTimeout(soc.timer);
   render();
@@ -12348,7 +12482,7 @@ document.getElementById("sport-tabs").addEventListener("click", e => {
 document.getElementById("bb-filter").addEventListener("change", e => { state.bbFilter = e.target.value; save("st.cbbFilter", state.bbFilter); render(); });
 /* ---------- search: every team and player with a page, all leagues (data/search.json, loaded on first open) ---------- */
 const srch = { rows: null, loading: false, error: false, sel: 0, hits: [] };
-const SEARCH_LG = { nba: "NBA", ncaab: "NCAAB", nfl: "NFL", cfb: "CFB", mlb: "MLB" };
+const SEARCH_LG = { nba: "NBA", ncaab: "NCAAB", nfl: "NFL", cfb: "CFB", mlb: "MLB", ...Object.fromEntries(Object.entries(SOC_LEAGUES).map(([k, l]) => [k, l.name])) };
 const normName = x => (x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function loadSearch() {
   if (srch.rows || srch.loading) return;
@@ -12363,7 +12497,7 @@ function loadSearch() {
 }
 function searchHref(r) {
   const bb = r.league === "nba" || r.league === "ncaab";
-  const pre = { nba: "", ncaab: "cbb", nfl: "nfl", cfb: "cfb", mlb: "mlb" }[r.league];
+  const pre = { nba: "", ncaab: "cbb", nfl: "nfl", cfb: "cfb", mlb: "mlb" }[r.league] ?? r.league;
   if (r.kind === "team") return `#${pre}team-${encodeURIComponent(r.id)}`;
   return bb ? `#${pre}player-${r.id}` : `#${pre}${r.kind}-${r.id}`;
 }
@@ -12374,7 +12508,7 @@ function runSearch() {
   const raw = document.getElementById("search-input").value;
   const q = normName(raw);
   srch.hits = [];
-  if (!q) { box.innerHTML = `<div class="sd-msg">Find any NBA, college basketball, NFL, college football or MLB player or team (every major-leaguer since 1871).</div>`; return; }
+  if (!q) { box.innerHTML = `<div class="sd-msg">Find any NBA, college basketball, NFL, college football, MLB or soccer player or team (every major-leaguer since 1871).</div>`; return; }
   if (!srch.rows) { box.innerHTML = `<div class="sd-msg">${srch.error ? "Couldn't load the search list. Check your connection and try again." : "Loading…"}</div>`; return; }
   const qt = q.split(" ");
   const cur = document.querySelector("#sport-tabs button[aria-pressed='true']")?.dataset.sport;  // the league you're on ranks first among equals
@@ -12388,7 +12522,7 @@ function runSearch() {
     else if (r.kind === "team" && qt.every(t => r.alt.some(w => w.startsWith(t)) || r.words.some(w => w.startsWith(t)))) score = 4;  // nickname
     else continue;
     // then teams (the league you're on first), then players: pros before college, then by games played
-    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur ? 0 : 1) : ["nba", "nfl", "mlb"].includes(r.league) ? 2 : 3), r]);
+    hits.push([score * 8 + (r.kind === "team" ? (r.league === cur || (cur === "soccer" && SOC_LEAGUES[r.league]) ? 0 : 1) : ["ncaab", "cfb"].includes(r.league) ? 3 : 2), r]);
   }
   hits.sort((a, b) => a[0] - b[0] || b[1].gp - a[1].gp || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
   srch.hits = hits.slice(0, 40).map(h => h[1]);
@@ -12398,7 +12532,7 @@ function runSearch() {
     const ic = r.kind === "team" && r.logo
       ? `<span class="sd-ic team"><img src="${esc(searchLogo(r.logo))}" alt="" loading="lazy" onerror="this.remove()"></span>`
       : `<span class="sd-ic">${esc(r.kind === "team" ? (r.team || "").slice(0, 4) : initials(r.name))}</span>`;
-    const sub = r.kind === "team" ? "Team" : [r.team, posName[r.extra] || r.extra].filter(Boolean).join(" · ");
+    const sub = r.kind === "team" ? "Team" : [r.team, (SOC_LEAGUES[r.league] ? { G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" } : posName)[r.extra] || r.extra].filter(Boolean).join(" · ");
     return `<a class="sd-item" role="option" href="${searchHref(r)}" aria-selected="${i === 0}">${ic}<span class="sd-t"><span class="sd-n">${esc(r.name)}</span><span class="sd-s"><span class="sd-lg">${SEARCH_LG[r.league]}</span>${esc(sub)}</span></span></a>`;
   }).join("") : `<div class="sd-msg">No players or teams match “${esc(raw.trim())}”.</div>`;
 }

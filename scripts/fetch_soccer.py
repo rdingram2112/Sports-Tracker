@@ -149,6 +149,9 @@ def update(folder, code):
         return
 
     old = read(season_file)
+    if old.get("year") and old["year"] < year:
+        from fetch_soccer_careers import archive   # that file builds on this one, so it's only loaded here
+        archive(folder, old["year"])
     old_players = read(players_file)
     same = old.get("year") == year and old.get("tcols") == list(TEAM_STATS)
     cols = ["match", "player", "team", *PLAYER_STATS]
