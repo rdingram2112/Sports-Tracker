@@ -1995,6 +1995,15 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .fx .won { font-weight: 700; }
 .fx-s { text-align: center; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; } .fx-s span { padding: 0 4px; color: var(--muted); }
 .fx-s.dim { color: var(--muted); font-size: 16px; font-weight: 500; }
+.cup-r { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 4px; }
+.cup-r button { flex: none; display: grid; gap: 2px; text-align: left; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.cup-r button small { font-size: 12px; color: var(--muted); } .cup-r button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); } .cup-r button:disabled { opacity: 0.55; cursor: default; }
+.cupt { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 8px; }
+.cupt-c { flex: 0 0 200px; display: flex; flex-direction: column; } .cupt-c h3 { margin: 0 0 8px; font-size: 14px; } .cupt-c > div { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+.cupt-m { position: relative; display: grid; gap: 3px; width: 100%; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cupt-m:hover { background: var(--row-hover); } .cupt-m.is-live { border-color: var(--accent); }
+.cupt-m > span { display: flex; align-items: center; gap: 6px; min-width: 0; } .cupt-m em { flex: 1; min-width: 0; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cupt-m .won { font-weight: 700; } .cupt-m .out { color: var(--muted); } .cupt-m small { color: var(--muted); font-size: 12px; }
+.cupt-c.j .cupt-m::before { content: ""; position: absolute; right: 100%; top: 50%; width: 22px; border-top: 1px solid var(--muted); opacity: 0.6; }
 .fx { cursor: pointer; } .fx:hover { background: var(--row-hover); } .fx:focus-visible { outline: 2px dashed var(--accent); outline-offset: -3px; }
 /* match popup: momentum, heat maps, shots */
 .mo { position: relative; display: flex; height: 190px; margin: 0 0 22px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, #10102a; touch-action: pan-y; cursor: crosshair; }
@@ -8586,6 +8595,7 @@ function render() {
     tabs.innerHTML = SPORT_VIEWS[sport].map(([v, l]) => `<button type="button" data-view="${v}"${/live$/.test(v) ? ' class="t-live"' : ""}>${short[l] || l}</button>`).join("");
     tabs.dataset.sport = sport;
   }
+  if (sport === "soccer") for (const b of tabs.children) { const cup = !!SOC_LEAGUES[SOC].cup; b.hidden = cup && ["socteams", "socplayers"].includes(b.dataset.view); if (b.dataset.view === "soctable") b.textContent = cup ? "Rounds" : "Table"; }
   // Soccer has a second row: one tab per league
   const lgTabs = document.getElementById("league-tabs");
   lgTabs.hidden = sport !== "soccer";
@@ -11485,11 +11495,14 @@ for (const id of ["mdep-body", "mfarm-body"]) document.getElementById(id).addEve
    ==================================================================================================== */
 const SOC_LEAGUES = {  // key: our data folder and address prefix (scripts/fetch_soccer.py has the same list)
   epl: { name: "Premier League", espn: "eng.1" }, efl: { name: "Championship", espn: "eng.2" }, laliga: { name: "La Liga", espn: "esp.1" }, ligue1: { name: "Ligue 1", espn: "fra.1" },
-  bundes: { name: "Bundesliga", espn: "ger.1" }, seriea: { name: "Serie A", espn: "ita.1" }, ucl: { name: "Champions League", espn: "uefa.champions" }, uel: { name: "Europa League", espn: "uefa.europa" } };
+  bundes: { name: "Bundesliga", espn: "ger.1" }, seriea: { name: "Serie A", espn: "ita.1" }, ucl: { name: "Champions League", espn: "uefa.champions" }, uel: { name: "Europa League", espn: "uefa.europa" },
+  facup: { name: "FA Cup", espn: "eng.fa", cup: true, like: "epl" } };  // cup: rounds in place of a table, and no season stats; `like` lends its players and photos
 const socBand = n => Math.round(n / 4);  // ranks this near the top show green, this near the bottom red (5 of 20)
 let SOC = SOC_LEAGUES[load("st.socLeague", "epl")] ? load("st.socLeague", "epl") : "epl";
 const isSocView = v => !!v && v.startsWith("soc");
 const soc = { data: {}, timer: null };  // data[league] = { season, players, table, live: {match id: {...}} }
+// clubs and matches from outside this league's files (a club's cup ties, say), read from ESPN's club schedules
+const socX = { teams: {}, matches: {} };
 const socD = () => (soc.data[SOC] ||= { live: {}, loading: {}, err: {}, at: {} });
 const socPick = (v, opts, dflt) => opts.some(o => o[0] === v) ? v : dflt;
 const SOC_WINDOWS = [["season", "Season"], ["l10", "Last 10"], ["l5", "Last 5"]];
@@ -11511,8 +11524,10 @@ function socGet(key, url, parse, maxAge) {
   return D[key] || null;
 }
 const socSeason = () => socGet("season", `data/${SOC}/season.json`);
-const socPlayers = () => socGet("players", `data/${SOC}/players.json`);
-const socTeam = id => socD().season?.teams?.[id] || { name: "", short: "", abbr: "", logo: "" };
+const socLike = () => SOC_LEAGUES[SOC].like || SOC;
+const socPlayers = () => socGet("players", `data/${socLike()}/players.json`);
+const socPhotos = () => socGet("photos", `data/${socLike()}/photos.json`);
+const socTeam = id => socD().season?.teams?.[id] || socX.teams[id] || { name: "", short: "", abbr: "", logo: "" };
 const socLogo = (id, size = 20) => stLogo(socTeam(id).logo, id).replace(/width="20" height="20"/g, `width="${size}" height="${size}"`)
   .replace('<span class="logo">', `<span class="logo" style="width:${size}px;height:${size}px;flex:none;display:inline-block;vertical-align:middle">`);
 
@@ -11535,17 +11550,47 @@ function socLive() {
     return true;
   };
   const today = easternToday(), day = d => d.replace(/-/g, "");
-  const inPlay = Object.values(D.live).some(m => m.st === "in");
+  const inPlay = Object.values(D.live).some(m => m.st === "in"), extra = Object.values(socX.matches).filter(m => m.st !== "post" && Math.abs(new Date(m.date) - Date.now()) < 12 * 3600e3);
+  for (const lg of new Set(extra.map(m => m.lg))) for (const d of new Set(extra.filter(m => m.lg === lg).map(m => new Date(m.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" }))))
+    socGet("day" + lg + d, `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard?dates=${day(d)}`, parse, inPlay ? 25000 : 60000);
   socGet("day" + today, base + day(today), parse, inPlay ? 25000 : 60000);
   const yday = mlbDayAdd(today, -1);  // finished since the last daily update
   socGet("day" + yday, base + day(yday), parse);
   clearTimeout(soc.timer);
-  const next = (D.season?.matches || []).some(m => m.st !== "post" && Math.abs(new Date(m.date) - Date.now()) < 3 * 3600e3);
+  const next = [...(D.season?.matches || []), ...extra].some(m => m.st !== "post" && Math.abs(new Date(m.date) - Date.now()) < 3 * 3600e3);
   if (inPlay || next) soc.timer = setTimeout(() => { if (["soctable", "socfixtures", "socteam"].includes(state.view) && !document.hidden) render(); else if (isSocView(state.view)) socLive(); }, 30000);
 }
 function socMatches() {
   const D = socD();
   return (D.season?.matches || []).map(m => D.live[m.id] ? { ...m, ...D.live[m.id] } : m).sort((a, b) => a.date.localeCompare(b.date));
+}
+/* A club's matches in every competition. This league's come from our files; the rest from ESPN's schedule for the
+   club (two addresses: played, and to come). Friendlies are left out. */
+const SOC_COMP = { "eng.league_cup": "Carabao Cup", "ger.dfb_pokal": "DFB-Pokal", "esp.super_cup": "Supercopa", "fra.super_cup": "Trophée des Champions", "fifa.intercontinental_cup": "Intercontinental Cup" };
+const socCompName = l => Object.values(SOC_LEAGUES).find(x => x.espn === l.slug)?.name || SOC_COMP[l.slug] || (l.name || "").replace(/^(English|Spanish|Italian|German|French|Portuguese|Dutch|UEFA) /, "").replace("Qualifying", "qualifying");
+function parseSocSchedule(j) {
+  const out = [];
+  for (const e of j.events || []) {
+    const c = e.competitions?.[0], l = e.league || {}, side = k => c?.competitors?.find(x => x.homeAway === k), h = side("home"), a = side("away"), t = c?.status?.type;
+    if (!h?.team || !a?.team || !t || /friendly/.test(l.slug || "friendly")) continue;
+    for (const { team: x } of [h, a]) socX.teams[x.id] ||= { name: x.displayName, short: x.shortDisplayName || x.displayName, abbr: x.abbreviation || "", logo: x.logos?.[0]?.href || "" };
+    const rd = e.seasonType?.name || "", m = { id: e.id, lg: l.slug, cn: socCompName(l), date: e.date, h: h.team.id, a: a.team.id, st: /POSTPONED|CANCELED|ABANDONED/.test(t.name) || (t.state === "post" && !t.completed) ? "off" : t.state };
+    if (!/\d{4}|^(League Phase|Regular Season)$/.test(rd)) m.ko = rd.replace(/ Round$/, " round");
+    if (m.st === "post" || m.st === "in") { m.hs = Number(h.score?.value ?? 0); m.as = Number(a.score?.value ?? 0); if (h.score?.shootoutScore != null) m.pk = [h.score.shootoutScore, a.score?.shootoutScore ?? 0]; }
+    if (e.timeValid === false) m.tbd = 1;
+    if (c.venue?.fullName) m.venue = c.venue.fullName;
+    const tv = c.broadcasts?.[0]?.media?.shortName; if (tv && m.st === "pre") m.tv = tv;
+    socX.matches[m.id] = m; out.push(m.id);
+  }
+  return out;
+}
+function socClubMatches(id) {
+  const D = socD(), u = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${encodeURIComponent(id)}/schedule`;
+  const got = [socGet("played" + id, u, parseSocSchedule, 300000), socGet("tocome" + id, u + "?fixture=true", parseSocSchedule, 300000)];
+  const own = socOfTeam(socMatches(), id).map(m => ({ ...m, cn: SOC_LEAGUES[SOC].name })), have = new Set(own.map(m => m.id));
+  const list = own.concat([...new Set(got.flatMap(x => x || []))].filter(x => !have.has(x)).map(x => ({ ...socX.matches[x], ...D.live[x] }))).sort((a, b) => a.date.localeCompare(b.date));
+  list.note = got.every(Boolean) ? "" : D.err["played" + id] || D.err["tocome" + id] ? `Couldn't reach ESPN for all of this club's cup matches, so some may be missing.` : "Loading the club's other competitions…";
+  return list;
 }
 const socOfTeam = (list, id) => list.filter(m => m.h === id || m.a === id);
 // a match from one club's side: goals for and against, W/D/L
@@ -11625,6 +11670,44 @@ function renderSocTable() {
     <p class="pp-note">Tap a club for its stats, players and matches. xGD is expected goals for minus against: how the chances say the goal difference should look. Form is the last five finished matches, newest on the right.${rows.some(r => r.now) ? " Clubs playing now show their score next to the name (their own goals first); points, goals and places count it as if the match ended now, and ▲▼ show places gained or lost by it." : ""}${rows.some(r => r.ded) ? " A small − number after a club is a points deduction." : ""}</p>`;
 }
 
+/* ---------- a cup: rounds in place of a table ----------
+   Each round is drawn after the one before it, so there's no bracket until two rounds in a row are known. */
+const socc = { rd: null };
+function renderSocCup() {
+  const box = document.getElementById("soctable-body"), D = socD(), R = D.season.rounds;
+  document.getElementById("headline").textContent = SOC_LEAGUES[SOC].name;
+  document.getElementById("updated").textContent = "Rounds and draws are updated daily. Live scores refresh every 30 seconds.";
+  socLive();
+  const all = socMatches(), of = R.map((r, i) => all.filter(m => m.rd === i)), last = of.findLastIndex(l => l.length), from = R.findIndex(r => r.name === "Third round");
+  const tree = from >= 0 && last > from;
+  let cur = socc.rd === "tree" && !tree ? null : socc.rd;
+  if (cur == null || (cur !== "tree" && !of[cur]?.length)) { const open = of.findIndex(l => l.some(m => m.st === "pre" || m.st === "in")); cur = tree ? "tree" : open >= 0 ? open : last; }
+  const tabs = [...(tree ? [["tree", "Bracket", "Third round on"]] : []), ...R.map((r, i) => [i, r.name, of[i].length ? r.when : `Draw to come · ${r.when}`])];
+  const won = m => m.st !== "post" || m.hs == null ? null : (m.pk ? m.pk[0] > m.pk[1] : m.hs > m.as) ? m.h : (m.pk ? m.pk[1] > m.pk[0] : m.as > m.hs) ? m.a : null;
+  let body;
+  if (cur === "tree") {
+    // the newest round keeps its order; in each earlier one, ties sit next to the tie their winners went to
+    const cols = []; let order = null;
+    for (let i = last; i >= from; i--) {
+      const l = order ? [...of[i]].sort((a, b) => { const at = m => { const k = order.findIndex(id => id === m.h || id === m.a); return k < 0 ? 999 : k; }; return at(a) - at(b); }) : of[i];
+      cols.unshift([R[i], l]); order = l.flatMap(m => [m.h, m.a]);
+    }
+    const side = (m, id, g, p) => `<span class="${won(m) === id ? "won" : won(m) ? "out" : ""}">${socLogo(id, 18)}<em>${esc(socTeam(id).short)}</em><b>${g ?? ""}${p != null ? `<small>(${p})</small>` : ""}</b></span>`;
+    body = `<div class="cupt" tabindex="0" role="region" aria-label="Bracket">${cols.map(([r, l], i) => `<div class="cupt-c${i && l.length * 2 === cols[i - 1][1].length ? " j" : ""}"><h3>${esc(r.name)}</h3><div>${l.map(m => `<button type="button" class="cupt-m${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details">${side(m, m.h, m.hs, m.pk?.[0])}${side(m, m.a, m.as, m.pk?.[1])}<small>${m.st === "in" ? esc(m.clock || "Live") : m.st === "off" ? "Postponed" : esc(socFd(m.date))}</small></button>`).join("")}</div></div>`).join("")}</div>
+      <p class="pp-note">Slide sideways for later rounds. Numbers in brackets are penalty shootouts. ${last < R.length - 1 ? `The ${esc(R[last + 1].name.toLowerCase())} appears once it's drawn.` : ""}</p>`;
+  } else {
+    const w = all.find(m => m.rd === R.length - 1), champ = w && won(w);
+    body = `${champ ? `<p class="soc-key">Winners: ${socLogo(champ, 24)} ${esc(socTeam(champ).name)}</p>` : ""}<div class="qblog-wrap fx-list">${of[cur].map(m => socFxRow({ ...m, ko: "" }, true)).join("")}</div>
+      <p class="pp-note">${esc(R[cur].name)}, ${of[cur].length} tie${of[cur].length === 1 ? "" : "s"}. A drawn match goes to extra time and penalties. ${tree ? "" : "Each round is drawn after the one before it, so the bracket opens here once the fourth round is drawn."}</p>`;
+  }
+  const left = box.querySelector(".cupt")?.scrollLeft || 0, tl = box.querySelector(".cup-r")?.scrollLeft;
+  box.innerHTML = `<div class="cup-r" role="group" aria-label="Round">${tabs.map(([k, n, w]) => `<button type="button" data-cuprd="${k}" aria-pressed="${k === cur}"${k !== "tree" && !of[k].length ? " disabled" : ""}><b>${esc(n)}</b><small>${esc(w)}</small></button>`).join("")}</div>${body}`;
+  const t = box.querySelector(".cupt"), rr = box.querySelector(".cup-r"), on = rr.querySelector('[aria-pressed="true"]');
+  if (t) t.scrollLeft = left;
+  rr.scrollLeft = tl ?? (on ? on.offsetLeft - rr.offsetLeft - 20 : 0);
+}
+document.getElementById("view-soctable").addEventListener("click", e => { const b = e.target.closest("button[data-cuprd]"); if (b) { socc.rd = b.dataset.cuprd === "tree" ? "tree" : Number(b.dataset.cuprd); render(); } });
+
 /* ---------- fixtures and results ---------- */
 const socClub = (id, won, side) => `<span class="fx-${side}${won ? " won" : ""}"><span class="fx-n"><span class="full">${esc(socTeam(id).short)}</span><span class="abbr">${esc(socTeam(id).abbr)}</span></span>${socLogo(id, 24)}</span>`;
 const socLocalDay = d => new Date(d).toLocaleDateString("en-CA");
@@ -11634,7 +11717,7 @@ function socFxRow(m, withDay) {
   const time = m.tbd ? "TBD" : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const mid = played ? `${m.hs}<span>–</span>${m.as}` : m.st === "off" ? "P–P" : "v";
   const status = m.st === "in" ? `<span class="fx-live">${esc(m.clock || "Live")}</span>` : m.st === "post" ? "FT" : m.st === "off" ? "Off" : esc(time);
-  const meta = [m.ko ? esc(m.ko) : "", m.pk ? `Pens ${m.pk[0]}–${m.pk[1]}` : "", m.st === "post" ? (m.t ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "")].filter(Boolean).join(" · ");
+  const meta = [esc(m.cn || ""), m.ko ? esc(m.ko) : "", m.pk ? `Pens ${m.pk[0]}–${m.pk[1]}` : "", m.st === "post" ? (m.t ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "")].filter(Boolean).join(" · ");
   const [ph, pa] = m.pk || [m.hs, m.as];
   return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details"><span class="fx-t">${withDay && m.st !== "in" ? `${esc(socFd(m.date))}<small>${status}</small>` : status}</span>${socClub(m.h, m.st === "post" && ph > pa, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${socClub(m.a, m.st === "post" && pa > ph, "a")}<span class="fx-m">${meta}</span></div>`;
 }
@@ -11646,7 +11729,8 @@ function renderSocFixtures() {
   if (socf.team !== "all" && !D.season.teams[socf.team]) socf.team = "all";
   const today = socLocalDay(new Date());
   let list = socMatches();
-  if (socf.team !== "all") list = socOfTeam(list, socf.team);
+  if (socf.team !== "all") list = socClubMatches(socf.team);
+  const note = list.note;
   // Upcoming keeps the whole of today, finished matches included
   list = socf.tab === "res" ? list.filter(m => m.st === "post").reverse() : list.filter(m => m.st !== "post" || socLocalDay(m.date) === today);
   const total = list.length, limit = 40;
@@ -11657,7 +11741,7 @@ function renderSocFixtures() {
   const days = [];
   for (const m of list) { const d = socLocalDay(m.date); if (days.at(-1)?.d !== d) days.push({ d, ms: [] }); days.at(-1).ms.push(m); }
   const clubs = Object.entries(D.season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
-  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>${socf.team === "all" ? "" : `<p class="pp-note">${note || "Every competition except friendlies."}</p>`}
     ${days.map(g => { const l = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${l.sub || l.main}` : l.sub && l.main !== "Today" ? `${l.main} · ${l.sub}` : l.sub || l.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(m => socFxRow(m)).join("")}</div></section>`; }).join("") || `<div class="gd-msg">No ${socf.tab === "res" ? "results yet" : "matches left this season"}.</div>`}
     ${total > list.length || socf.more ? `<div class="pmore"><button type="button" id="socf-more">${socf.more ? "Show fewer" : `Show all ${total} matches`}</button></div>` : ""}`;
 }
@@ -11822,7 +11906,7 @@ function renderSocTeam() {
   document.getElementById("updated").textContent = t ? `${socStatsThrough()}, updated daily. The table and today's scores are live.` : "";
   if (!t) { box.innerHTML = `<div class="gd-msg">This club isn't in the ${esc(SOC_LEAGUES[SOC].name)} this season.</div>`; return; }
   S.win = socPick(S.win, SOC_WINDOWS, "season"); S.group = socPick(S.group, SOC_PGROUPS, "att");
-  socLive(); socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
+  socLive(); socPlayers(); socPhotos();
   const T = socTableRows(), all = socMatches(), n = Object.keys(D.season.teams).length;
   const rankCls = rk => rk <= socBand(n) ? "rk-good" : rk > n - socBand(n) ? "rk-bad" : "";
 
@@ -11856,7 +11940,7 @@ function renderSocTeam() {
       return `<div class="sct-row"><span>${SOC_TNAMES[k]}</span><b>${v == null ? "—" : fm(v)}</b><em class="${d && rk ? rankCls(rk) : ""}">${rk ? ordinal(rk) : ""}</em></div>`; }).join("")}</div>`; }).join("") : "";
 
   // matches
-  const own = socOfTeam(all, id), now = own.filter(m => m.st === "in" && D.live[m.id]), next = own.filter(m => m.st === "pre" && Date.parse(m.date) > Date.now() - 3 * 3600e3).slice(0, 3), last = own.filter(m => m.st === "post").slice(-5).reverse();
+  const own = socClubMatches(id), now = own.filter(m => m.st === "in" && D.live[m.id]), next = own.filter(m => m.st === "pre" && Date.parse(m.date) > Date.now() - 3 * 3600e3).slice(0, 5), last = own.filter(m => m.st === "post").slice(-5).reverse();
   const block = (h, l) => l.length ? `<h3 class="dc-h">${h}</h3><div class="qblog-wrap fx-list">${l.map(m => socFxRow(m, true)).join("")}</div>` : "";
 
   // players
@@ -11878,7 +11962,7 @@ function renderSocTeam() {
     <div class="pp-section"><h2>In the table</h2>${tiles}</div>
     <div class="pp-section"><h2>Team stats</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctwin", SOC_WINDOWS, S.win, "Matches counted for team and player stats")}</div>${cards ? `<div class="sct-cards" style="--tc:${smColor(id)}">${cards}</div><p class="pp-note">Totals over ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, ranked against the other clubs (green top ${socBand(n)}, red bottom ${socBand(n)}). Possession is the average per match. Possession, passes and tackles are a matter of style, so they carry no color.</p>` : `<div class="gd-msg">No matches yet.</div>`}</div>
     <div class="pp-section"><h2>Players</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}${mlbSel("sct-group", "Stats", SOC_PGROUPS, S.group)}</div>${players}</div>
-    <div class="pp-section"><h2>Matches</h2>${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
+    <div class="pp-section"><h2>Matches</h2><p class="pp-note">${own.note || "Every competition except friendlies."}</p>${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
   updateFit();
   const tb = box.querySelector(".table-box"); if (tb && left) tb.scrollLeft = left;
 }
@@ -11933,7 +12017,7 @@ function scpBio(id) {
 }
 function renderSocPlayer() {
   const box = document.getElementById("socplayer-body"), D = socD(), id = scp.id, P = socPlayers(), C = scpCareer(id), cErr = D.err["career" + Number(id) % 64];
-  socGet("photos", `data/${SOC}/photos.json`);
+  socPhotos();
   document.getElementById("updated").textContent = "";
   if ((!P && !D.err.players) || (!C && !cErr)) { document.getElementById("headline").textContent = "Player"; box.innerHTML = `<div class="gd-msg">Loading…</div>`; return; }
   const bio = scpBio(id), here = P?.players[id], name = here?.name || bio.name || "Player", pos = here?.pos || (/^[GDMF]$/.test(bio.pos) ? bio.pos : ""), gk = pos === "G", lines = C?.lines || [];
@@ -12023,20 +12107,21 @@ document.getElementById("view-socplayer").addEventListener("click", e => {
 const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all" };
 const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-const smMatch = () => socMatches().find(m => m.id === sm.id);
+const smMatch = () => socMatches().find(m => m.id === sm.id) || (socX.matches[sm.id] && { ...socX.matches[sm.id], ...socD().live[sm.id] });
+const smCode = () => (!socMatches().some(m => m.id === sm.id) && socX.matches[sm.id]?.lg) || SOC_LEAGUES[SOC].espn;
 function openSocMatch(id) {
   if (sm.id !== id) Object.assign(sm, { id, sum: null, err: false, core: {}, player: null, on: false, plays: { pages: [], list: null }, mom: {}, ball: "all" });
   sm.tab = "lineup";
   smDlg.showModal();
-  socPlayers(); socGet("photos", `data/${SOC}/photos.json`);
+  socPlayers(); socPhotos();
   loadSocMatch();
   renderSocMatch();
 }
 function loadSocMatch() {
   const id = sm.id;
   clearTimeout(sm.timer);
-  smJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${SOC_LEAGUES[SOC].espn}/summary?event=${id}`)
-    .then(j => { if (sm.id === id) { sm.sum = j; sm.err = false; } }).catch(() => { if (sm.id === id && !sm.sum) sm.err = true; })
+  smJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${smCode()}/summary?event=${id}`)
+    .then(j => { if (sm.id === id) { sm.sum = j; sm.err = false; for (const x of j.header?.competitions?.[0]?.competitors || []) if (socX.teams[x.id] && x.team?.color) socX.teams[x.id].color = x.team.color; } }).catch(() => { if (sm.id === id && !sm.sum) sm.err = true; })
     .finally(() => {
       if (sm.id !== id || !smDlg.open) return;
       const m = smMatch();
@@ -12054,7 +12139,7 @@ function smCore(key, path, cols, espn) {
   if (!espn.length) { c.err = true; return null; }  // saved data without ESPN's names for the stats: say so, don't show zeros
   if (!c.loading && (c.old || (!c.v && !c.err))) {
     c.loading = true; c.old = false;
-    smJson(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/events/${id}/competitions/${id}/competitors/${path}`)
+    smJson(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${smCode()}/events/${id}/competitions/${id}/competitors/${path}`)
       .then(j => { const have = Object.fromEntries((j.splits?.categories || []).flatMap(x => x.stats || []).map(s => [s.name, s.value])); c.v = Object.fromEntries(cols.map((k, i) => [k, Number(have[espn[i]]) || 0])); c.err = false; c.at = Date.now(); })
       .catch(() => { c.err = true; })
       .finally(() => { c.loading = false; if (sm.id === id && smDlg.open) { clearTimeout(sm.paint); sm.paint = setTimeout(renderSocMatch, 80); } });
@@ -12133,31 +12218,39 @@ const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penaltie
 const smNum = (v, f) => v == null ? "—" : f === "%" ? Math.round(v) + "%" : f ? v.toFixed(f) : String(Math.round(v));
 const SM_LESS = /against|missed|Fouls|cards/;  // the smaller number is the better one
 const smCompare = (m, rows) => `<div class="sm-cmp">${rows.map(([l, a, b, ta, tb]) => { const s = Math.abs(a) + Math.abs(b), w = s ? Math.abs(a) / s * 100 : 50, d = SM_LESS.test(l) ? -1 : 1; return `<div class="sm-row"><b class="${d * (a - b) > 0 ? "up" : ""}">${ta}</b><span>${l}</span><b class="${d * (b - a) > 0 ? "up" : ""}">${tb}</b><i><u style="width:${w}%;background:${smColor(m.h)}"></u><u style="flex:1;background:${smColor(m.a)}"></u></i></div>`; }).join("")}</div>`;
+// smaller grounds in the cups have no detailed count: ESPN gives no expected goals or touches, which would read as 0
+const smThin = T => T.every(t => !t.xg && !t.box) && T.some(t => t.sh > 0);
+// a player's stats, with null for what wasn't counted at such a match
+function smPlayerCounted(m, pid, tid) {
+  const s = smPlayerStats(m, pid, tid), T = s && smTeamStats(m);
+  return s && T && smThin(T) ? Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v || ["min", "g", "a", "yc", "rc"].includes(k) ? v : null])) : s;
+}
 function smTeamHtml(m) {
   const T = smTeamStats(m);
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
   for (const t of T) t.cmpp = t.pas ? t.cmp / t.pas * 100 : 0;
-  return smCompare(m, SM_TEAM.map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
+  const thin = smThin(T);
+  return (thin ? `<p class="pp-note">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
     (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
 const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["kp", "CC"], ["bc", "BCC"], ["box", "BOX"], ["pas", "PASS"], ["cmpp", "CMP%", "%"]];
 function smPlayersHtml(m, rosters, ev) {
   return rosters.map(r => `<h3 class="mg-h">${socLogo(r.team.id, 22)} ${esc(socTeam(r.team.id).name)}</h3><div class="qblog-wrap"><table class="box sm-ptab"><thead><tr><th>Player</th>${SM_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${
-    r.roster.filter(p => p.starter || p.subbedIn).map(p => { const s = smPlayerStats(m, p.athlete.id, r.team.id); if (s) s.cmpp = s.pas ? s.cmp / s.pas * 100 : null;
+    r.roster.filter(p => p.starter || p.subbedIn).map(p => { const s = smPlayerCounted(m, p.athlete.id, r.team.id); if (s) s.cmpp = s.pas ? s.cmp / s.pas * 100 : null;
       return `<tr data-smplayer="${esc(p.athlete.id)}"><td><button type="button" class="linkish" data-smplayer="${esc(p.athlete.id)}">${p.starter ? "" : `<small class="dim">▲</small> `}${esc(p.athlete.shortName || p.athlete.displayName)}</button> <span class="sp-b in">${smBadges(ev.by[p.athlete.id])}</span></td>${SM_COLS.map(([k, , f]) => `<td>${!s ? "…" : k === "min" && !s.min ? "—" : smNum(s[k], f)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>`).join("") +
     `<p class="pp-note">Tap a player for everything. CC is chances created (passes that led to a shot, assists included), BCC big chances created, BOX touches in the opposition box. ▲ came on as a substitute.</p>`;
 }
 function smPreviewHtml(m) {
-  const by = Object.fromEntries(socTeamRows("season").map(r => [r.id, r])), a = by[m.h], b = by[m.a], done = socMatches().filter(x => x.st === "post");
+  const by = Object.fromEntries((SOC_LEAGUES[SOC].cup || !socD().season.teams[m.h] || !socD().season.teams[m.a] ? [] : socTeamRows("season")).map(r => [r.id, r])), a = by[m.h], b = by[m.a], done = socMatches().filter(x => x.st === "post");
   const form = id => `<span class="soc-form">${socOfTeam(done, id).slice(-5).map(x => { const s = socSide(x, id); return `<i class="${s.r}" title="${s.gf}–${s.ga} ${s.home ? "vs" : "at"} ${esc(socTeam(s.opp).short)}">${s.r}</i>`; }).join("")}</span>`;
   const per = (l, f) => [l, f(a), f(b), f(a).toFixed(2), f(b).toFixed(2)];
-  return `<div class="gd-msg">Line-ups appear here about an hour before kickoff.</div><div class="pitch-cap">${form(m.h)}<span>Last five</span>${form(m.a)}</div>` + (a && b ? `<h3 class="mg-h">This season, per match</h3>` + smCompare(m, [per("Points", r => r.pts / r.n), per("Goals", r => r.gf / r.n), per("Goals against", r => r.ga / r.n), per("Expected goals (xG)", r => r.f.xg / r.n), per("xG against", r => r.x.xg / r.n),
+  return `<div class="gd-msg">Line-ups appear here about an hour before kickoff.</div>${a && b ? `<div class="pitch-cap">${form(m.h)}<span>Last five</span>${form(m.a)}</div>` : ""}` + (a && b ? `<h3 class="mg-h">This season, per match</h3>` + smCompare(m, [per("Points", r => r.pts / r.n), per("Goals", r => r.gf / r.n), per("Goals against", r => r.ga / r.n), per("Expected goals (xG)", r => r.f.xg / r.n), per("xG against", r => r.x.xg / r.n),
     per("Chances created", r => r.f.kp / r.n), per("Big chances created", r => r.f.bc / r.n), per("Touches in opposition box", r => r.f.box / r.n)]) : "");
 }
 /* ---------- where the ball was: every touch, from ESPN's play-by-play ----------
    Each touch carries a spot on a 100 x 100 pitch, always seen from the player's own side: x runs from his goal
    to the one he attacks, y from his right to his left. Up to 1,000 plays come per page, about two pages a match. */
-const smCoreUrl = path => `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${SOC_LEAGUES[SOC].espn}/events/${sm.id}/competitions/${sm.id}/${path}`;
+const smCoreUrl = path => `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${smCode()}/events/${sm.id}/competitions/${sm.id}/${path}`;
 const smRefId = (ref, kind) => new RegExp(`/${kind}/(\\d+)`).exec(ref || "")?.[1] || null;
 const SM_NOTOUCH = /^(Corner Awarded|Offside|Out|Foul|Handball|Attempted tackle|Drop of Ball)/, SM_SHOT = /^(Shot |Goal$|Goal - |Penalty)/;
 const smRepaint = () => { clearTimeout(sm.paint); sm.paint = setTimeout(renderSocMatch, 80); };
@@ -12276,7 +12369,7 @@ function renderSocMatch() {
   const hs = played ? score("home") ?? m.hs ?? "" : "", as = played ? score("away") ?? m.as ?? "" : "";
   const when = new Date(m.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   const status = m.st === "off" ? "Postponed" : st === "in" ? c?.status?.type?.shortDetail || m.clock || "Live" : st === "post" ? (m.pk ? `Full time, ${m.pk[0]}–${m.pk[1]} on penalties` : "Full time") : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  document.getElementById("sm-title").innerHTML = `<span class="mg-tt">${socLogo(m.h, 24)} ${esc(socTeam(m.h).abbr)} ${played ? `${esc(hs)}–${esc(as)}` : "v"} ${esc(socTeam(m.a).abbr)} ${socLogo(m.a, 24)}</span><small class="${st === "in" ? "fx-live" : "dim"}">${esc([status, m.ko, when, m.venue].filter(Boolean).join(" · "))}</small>`;
+  document.getElementById("sm-title").innerHTML = `<span class="mg-tt">${socLogo(m.h, 24)} ${esc(socTeam(m.h).abbr)} ${played ? `${esc(hs)}–${esc(as)}` : "v"} ${esc(socTeam(m.a).abbr)} ${socLogo(m.a, 24)}</span><small class="${st === "in" ? "fx-live" : "dim"}">${esc([status, m.cn, m.ko, when, m.venue].filter(Boolean).join(" · "))}</small>`;
   const rosters = ["home", "away"].map(k => sm.sum?.rosters?.find(r => r.homeAway === k)).filter(r => r?.roster?.some(p => p.starter));
   const ready = rosters.length === 2;
   document.getElementById("sm-tabs").hidden = !ready;
@@ -12286,7 +12379,7 @@ function renderSocMatch() {
   const ev = smEvents(), T = played ? smTeamStats(m) : null;
   const goal = g => `<li><button type="button" class="linkish" data-smplayer="${esc(g.id)}">⚽ ${esc(smLast(g.name))}</button> ${esc(g.min)}${g.own ? " (own goal)" : g.pen ? " (pen)" : ""}${g.as ? `<small>Assist: <button type="button" class="linkish" data-smplayer="${esc(g.as.id)}">${esc(smLast(g.as.displayName))}</button></small>` : ""}</li>`;
   const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
-  const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
+  const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T && !smThin(T) ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
   body.innerHTML = top + (sm.tab === "momentum" ? (played ? smMomentumHtml(m, ev) : `<div class="gd-msg">Momentum starts at kickoff.</div>`) : sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
     : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, shots and heat map.</p>` + smSubsHtml(rosters, ev));
   if (sm.player && smCard.open) renderSocCard();
@@ -12300,12 +12393,12 @@ const SM_CARD = [
 function renderSocCard() {
   const m = smMatch(), r = sm.sum?.rosters?.find(x => x.roster?.some(p => p.athlete.id === sm.player)), p = r?.roster.find(x => x.athlete.id === sm.player);
   if (!m || !p) return;
-  const s = smPlayerStats(m, sm.player, r.team.id), e = smEvents().by[sm.player], pos = socD().players?.players?.[sm.player]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
+  const s = smPlayerCounted(m, sm.player, r.team.id), e = smEvents().by[sm.player], pos = socD().players?.players?.[sm.player]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
   const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
-  if (s) s.prev = s.xgotc - s.gc;
+  if (s) s.prev = s.xgotc == null ? null : s.xgotc - s.gc;
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
-    (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
+    (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
       : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
 smDlg.addEventListener("click", e => {
@@ -12335,6 +12428,7 @@ for (const v of ["soctable", "socfixtures", "socteam", "socplayer"]) {
 }
 
 function renderSoccer() {
+  if (SOC_LEAGUES[SOC].cup && !["soctable", "socfixtures"].includes(state.view)) { setView("soctable"); return; }  // a cup has no season stats
   const D = socD(), S = socSeason();
   document.getElementById("season").textContent = `${SOC_LEAGUES[SOC].name}${S ? ` · ${S.season}` : ""}`;
   if (!S) {
@@ -12343,7 +12437,7 @@ function renderSoccer() {
     document.getElementById(state.view + "-body").innerHTML = `<div class="gd-msg">${D.err.season ? `Couldn't load the ${SOC_LEAGUES[SOC].name} data.` : "Loading…"}</div>`;
     return;
   }
-  ({ soctable: renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam, socplayer: renderSocPlayer })[state.view]();
+  ({ soctable: SOC_LEAGUES[SOC].cup ? renderSocCup : renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam, socplayer: renderSocPlayer })[state.view]();
 }
 document.getElementById("league-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-league]");

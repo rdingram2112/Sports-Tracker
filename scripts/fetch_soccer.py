@@ -9,6 +9,8 @@ Writes, per league (epl, laliga, ...):
                           one row per player who appeared in a finished match
   tespn and espn are ESPN's names for the same columns, for the page to read matches not saved yet.
 
+For each cup in CUPS, season.json alone, with rounds: [{name, when}] and rd (index of the round) on each match, no t.
+
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
 few days are read again, because ESPN corrects stats after full time.
 
@@ -30,6 +32,7 @@ LEAGUES = {  # our folder -> ESPN's league code; the page's list is SOC_LEAGUES 
     "epl": "eng.1", "efl": "eng.2", "laliga": "esp.1", "seriea": "ita.1", "bundes": "ger.1", "ligue1": "fra.1",
     "ucl": "uefa.champions", "uel": "uefa.europa",
 }
+CUPS = {"facup": "eng.fa"}  # rounds only: no table, and match stats are read by the page itself
 RECHECK_DAYS = 3
 WORKERS = 8
 
@@ -102,6 +105,33 @@ def match_state(status):
     return "off" if t["name"] in ("STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_ABANDONED") else t["state"]
 
 
+def season_months(year):
+    """ESPN takes one month at a time (not a range); a season runs August to May, sometimes into June or July."""
+    return [f"{year}{m:02d}" for m in range(8, 13)] + [f"{year + 1}{m:02d}" for m in range(1, 8)]
+
+
+def match_info(e, side, teams):
+    """A scoreboard event as we save it; its clubs are added to `teams`."""
+    c = e["competitions"][0]
+    for x in side.values():
+        t = x["team"]
+        teams[t["id"]] = {"name": t["displayName"], "short": t.get("shortDisplayName") or t["displayName"],
+                          "abbr": t["abbreviation"], "logo": t.get("logo", ""), "color": t.get("color", "")}
+    m = {"id": e["id"], "date": e["date"], "h": side["home"]["team"]["id"], "a": side["away"]["team"]["id"],
+         "st": match_state(c.get("status") or e["status"])}
+    if m["st"] == "post" and side["home"].get("shootoutScore") is not None:
+        m["pk"] = [int(side[k].get("shootoutScore") or 0) for k in ("home", "away")]
+    if m["st"] == "post":
+        m["hs"], m["as"] = int(side["home"]["score"]), int(side["away"]["score"])
+    elif tv_of(c):
+        m["tv"] = tv_of(c)
+    if m["st"] == "pre" and c.get("timeValid") is False:
+        m["tbd"] = 1
+    if c.get("venue", {}).get("fullName"):
+        m["venue"] = c["venue"]["fullName"]
+    return m
+
+
 def fetch_match(core, site, match, fresh):
     """({home, away} team rows, player rows, {player id: name}) for a finished match. `fresh`: ESPN may still be adding to it."""
     base = f"{core}/events/{match['id']}/competitions/{match['id']}/competitors"
@@ -139,10 +169,8 @@ def update(folder, code):
     now = datetime.now(timezone.utc)
 
     year = get_json(f"{site}/scoreboard")["leagues"][0]["season"]["year"]
-    # ESPN takes one month at a time (not a range); a season runs August to May, sometimes into June or July
-    months = [f"{year}{m:02d}" for m in range(8, 13)] + [f"{year + 1}{m:02d}" for m in range(1, 8)]
     with ThreadPoolExecutor(4) as pool:
-        boards = list(pool.map(lambda m: get_json(f"{site}/scoreboard?limit=300&dates={m}"), months))
+        boards = list(pool.map(lambda m: get_json(f"{site}/scoreboard?limit=300&dates={m}"), season_months(year)))
     events = {e["id"]: e for b in boards for e in b.get("events", []) if e["season"]["year"] == year}
     if not events:
         print(f"{folder}: no {year} fixtures yet; keeping the old files")
@@ -173,24 +201,9 @@ def update(folder, code):
         side = {x["homeAway"]: x for x in c["competitors"]}
         if any(x["team"]["id"] not in in_table for x in side.values()):
             continue  # a knockout tie whose clubs aren't known yet, or an early qualifier
-        for x in side.values():
-            t = x["team"]
-            teams[t["id"]] = {"name": t["displayName"], "short": t.get("shortDisplayName") or t["displayName"],
-                              "abbr": t["abbreviation"], "logo": t.get("logo", ""), "color": t.get("color", "")}
-        m = {"id": e["id"], "date": e["date"], "h": side["home"]["team"]["id"], "a": side["away"]["team"]["id"],
-             "st": match_state(c.get("status") or e["status"])}
+        m = match_info(e, side, teams)
         if slug(e) != main_stage:
             m["ko"] = slug(e).replace("-", " ").capitalize()
-        if m["st"] == "post" and side["home"].get("shootoutScore") is not None:
-            m["pk"] = [int(side[k].get("shootoutScore") or 0) for k in ("home", "away")]
-        if m["st"] == "post":
-            m["hs"], m["as"] = int(side["home"]["score"]), int(side["away"]["score"])
-        elif tv_of(c):
-            m["tv"] = tv_of(c)
-        if m["st"] == "pre" and c.get("timeValid") is False:
-            m["tbd"] = 1
-        if c.get("venue", {}).get("fullName"):
-            m["venue"] = c["venue"]["fullName"]
         matches.append(m)
 
     recent = (now - timedelta(days=RECHECK_DAYS)).strftime("%Y-%m-%dT%H:%MZ")
@@ -257,11 +270,38 @@ def update(folder, code):
     print(f"{folder}: {len(rows)} player lines, {len(used)} players, {failed} matches to retry next time")
 
 
+def update_cup(folder, code):
+    site = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{code}"
+    now, league = datetime.now(timezone.utc), get_json(f"{site}/scoreboard")["leagues"][0]
+    year = league["season"]["year"]
+    key = lambda label: label.lower().replace(" ", "-")
+    entries = [x for c in league["calendar"] if isinstance(c, dict) for x in c.get("entries", [])]
+    at = {key(x["label"]): i for i, x in enumerate(entries)}
+    events = {e["id"]: e for m in season_months(year) for e in get_json(f"{site}/scoreboard?limit=300&dates={m}").get("events", [])
+              if e["season"]["year"] == year and e["season"].get("slug") in at}
+    if not events:
+        print(f"{folder}: no {year} ties yet; keeping the old files")
+        return
+    teams, matches = {}, []
+    for e in sorted(events.values(), key=lambda e: (e["date"], e["id"])):
+        side = {x["homeAway"]: x for x in e["competitions"][0]["competitors"]}
+        if any(int(x["team"]["id"]) <= 0 or not x["team"].get("abbreviation") or x["team"]["displayName"] == "TBD" for x in side.values()):
+            continue  # a tie whose clubs aren't known yet
+        rd = at[e["season"]["slug"]]
+        matches.append({**match_info(e, side, teams), "rd": rd, "ko": entries[rd]["label"].capitalize()})
+    write(ROOT / folder / "season.json", {
+        "season": f"{year}-{(year + 1) % 100:02d}", "year": year, "updated": now.strftime("%Y-%m-%dT%H:%MZ"),
+        "rounds": [{"name": x["label"].capitalize(), "when": x["detail"]} for x in entries],
+        "teams": dict(sorted(teams.items(), key=lambda t: t[1]["name"])),
+        "tcols": list(TEAM_STATS), "tespn": list(TEAM_STATS.values()), "matches": matches})
+    print(f"{folder}: {len(matches)} ties, {len(teams)} clubs")
+
+
 def main():
     failed = []
-    for folder in sys.argv[1:] or LEAGUES:
+    for folder in sys.argv[1:] or [*LEAGUES, *CUPS]:
         try:
-            update(folder, LEAGUES[folder])
+            update_cup(folder, CUPS[folder]) if folder in CUPS else update(folder, LEAGUES[folder])
         except Exception as exc:  # one league's trouble shouldn't stop the others
             print(f"{folder}: {exc!r}; keeping the old files", file=sys.stderr)
             failed.append(folder)
