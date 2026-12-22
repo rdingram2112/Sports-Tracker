@@ -9,7 +9,7 @@ Pick the sport with the menu at the top right: **NBA**, **College Basketball**, 
 
 ## Soccer
 
-Soccer has a second row of tabs, one per league: only the **Premier League** so far. Everything comes from ESPN.
+Soccer has a second row of tabs, one per competition: **Premier League** (`epl`), **Championship** (`efl`), **La Liga** (`laliga`), **Ligue 1** (`ligue1`), **Bundesliga** (`bundes`), **Serie A** (`seriea`), **Champions League** (`ucl`) and **Europa League** (`uel`). Each has the same pages; the addresses below are the Premier League's, and the others swap `epl` for the name in brackets. In the European cups the table is the league phase; knockout ties show their round in Fixtures and don't count in it. Everything comes from ESPN.
 - **Table** (`#epltable`): ESPN's live table with European and relegation places marked, the last five results and expected goal difference. While matches are being played they're listed above the table, and the table counts them as they stand: points, goals and places, with ▲▼ for places gained or lost. If ESPN can't be reached, it's worked out from the saved results. Tap a club for its page.
 - **Club page** (`#eplteam-359`): place in the table with league ranks for points, wins, goals, clean sheets and home and away points; attack, defense, possession and discipline stats with ranks; next matches and latest results; and every player the club has used, sortable by any stat, as totals or per 90 minutes. Team stats are totals over the season or the last 10 or 5 matches (possession and pass completion are percentages). It also opens from Team stats.
 - **Fixtures** (`#eplfixtures`): upcoming matches (kickoff in your time zone, US TV, live scores refreshing every 30 seconds) and results with each side's expected goals (xG), for the league or one club. Tap a match for:
@@ -21,7 +21,7 @@ Soccer has a second row of tabs, one per league: only the **Premier League** so 
 - **Team stats** (`#eplteams`): totals with league ranks (possession and pass completion are percentages), for the season or each club's last 10 or 5 matches: overview, attack, defense, possession, discipline.
 - **Player stats** (`#eplplayers`): attacking, creating, defending, goalkeeping and discipline, as totals or per 90 minutes, over the same windows, filtered by position and club. Bars are percentiles among regulars at the position (30+ minutes per club match).
 
-`scripts/fetch_soccer.py` (part of the daily update) writes `data/epl/season.json` (fixtures, results, team stats per match) and `data/epl/players.json` (one line per player per match). `scripts/fetch_soccer_photos.py` lists the players ESPN has a photo of in `data/epl/photos.json`. `fetch_soccer.py` keeps finished matches and only reads new ones and the last three days'. To add a league, add it to `LEAGUES` there, `SOC_LEAGUES` in `index.html` and `LISTS` in `scripts/fetch_team_colors.py`.
+`scripts/fetch_soccer.py` (part of the daily update) writes, for each competition, `data/epl/season.json` (fixtures, results, team stats per match) and `data/epl/players.json` (one line per player per match). `scripts/fetch_soccer_photos.py` lists the players ESPN has a photo of in `data/epl/photos.json`. `fetch_soccer.py` keeps finished matches and only reads new ones and the last three days'. To add a league, add it to `LEAGUES` there and to `SOC_LEAGUES` in `index.html`, then run `scripts/fetch_team_colors.py`.
 
 ## 8-bit theme
 

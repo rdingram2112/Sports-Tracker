@@ -1,9 +1,10 @@
-"""Soccer data from ESPN: fixtures, results and match stats (with expected goals) for the Premier League.
+"""Soccer data from ESPN: fixtures, results and match stats (with expected goals) for each league in LEAGUES.
 
-Writes, per league:
+Writes, per league (epl, laliga, ...):
   data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...], tespn: [...],
                           matches: [{id, date, h, a, st, hs, as, tv, venue, tbd, t: [[home stats], [away stats]]}]}
                           st: pre | in | post | off (postponed, abandoned or canceled)
+                          ko: the round, for matches outside the table (European knockouts, promotion playoffs); pk: shootout [home, away]
   data/epl/players.json  {year, players: {id: {name, pos, born}}, cols: [match, player, team, ...stats], espn, rows: [...]}
                           one row per player who appeared in a finished match
   tespn and espn are ESPN's names for the same columns, for the page to read matches not saved yet.
@@ -11,12 +12,13 @@ Writes, per league:
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
 few days are read again, because ESPN corrects stats after full time.
 
-Run: python3 scripts/fetch_soccer.py
+Run: python3 scripts/fetch_soccer.py          (add league folders, like "epl ucl", to fetch only those)
 """
 import json
 import sys
 import time
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,7 +26,10 @@ from pathlib import Path
 from tv import tv_of
 
 ROOT = Path(__file__).resolve().parent.parent / "data"
-LEAGUES = {"epl": "eng.1"}   # our folder -> ESPN's league code
+LEAGUES = {  # our folder -> ESPN's league code; the page's list is SOC_LEAGUES in index.html
+    "epl": "eng.1", "efl": "eng.2", "laliga": "esp.1", "seriea": "ita.1", "bundes": "ger.1", "ligue1": "fra.1",
+    "ucl": "uefa.champions", "uel": "uefa.europa",
+}
 RECHECK_DAYS = 3
 WORKERS = 8
 
@@ -97,8 +102,8 @@ def match_state(status):
     return "off" if t["name"] in ("STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_ABANDONED") else t["state"]
 
 
-def fetch_match(core, site, match):
-    """({home, away} team rows, player rows, {player id: name}) for a finished match."""
+def fetch_match(core, site, match, fresh):
+    """({home, away} team rows, player rows, {player id: name}) for a finished match. `fresh`: ESPN may still be adding to it."""
     base = f"{core}/events/{match['id']}/competitions/{match['id']}/competitors"
     teams = [stat_row(get_json(f"{base}/{match[side]}/statistics"), TEAM_STATS, "expectedGoals") for side in ("h", "a")]
     if None in teams:
@@ -122,7 +127,7 @@ def fetch_match(core, site, match):
     pxg, txg = 3 + list(PLAYER_STATS).index("xg"), list(TEAM_STATS).index("xg")
     for tid, team in zip((match["h"], match["a"]), teams):
         total = sum(r[pxg] for r in rows if r[2] == tid)
-        if total < team[txg] - 0.1:
+        if fresh and total < team[txg] - 0.1:  # an older match won't get better: take what there is
             raise ValueError(f"players' xG ({total:.2f}) is short of team {tid}'s ({team[txg]:.2f})")
     return teams, rows, names
 
@@ -154,16 +159,27 @@ def update(folder, code):
         old_rows.setdefault(r[0], []).append(r)
     players = dict(old_players.get("players", {})) if same else {}
 
+    # The table counts the stage most matches belong to; knockouts and playoffs come under other names
+    slug = lambda e: (e.get("season") or {}).get("slug") or ""
+    main_stage = Counter(map(slug, events.values())).most_common(1)[0][0]
+    in_table = {x["team"]["id"] for e in events.values() if slug(e) == main_stage for x in e["competitions"][0]["competitors"]}
+
     teams, matches = {}, []
     for e in sorted(events.values(), key=lambda e: (e["date"], e["id"])):
         c = e["competitions"][0]
         side = {x["homeAway"]: x for x in c["competitors"]}
+        if any(x["team"]["id"] not in in_table for x in side.values()):
+            continue  # a knockout tie whose clubs aren't known yet, or an early qualifier
         for x in side.values():
             t = x["team"]
             teams[t["id"]] = {"name": t["displayName"], "short": t.get("shortDisplayName") or t["displayName"],
                               "abbr": t["abbreviation"], "logo": t.get("logo", ""), "color": t.get("color", "")}
         m = {"id": e["id"], "date": e["date"], "h": side["home"]["team"]["id"], "a": side["away"]["team"]["id"],
              "st": match_state(c.get("status") or e["status"])}
+        if slug(e) != main_stage:
+            m["ko"] = slug(e).replace("-", " ").capitalize()
+        if m["st"] == "post" and side["home"].get("shootoutScore") is not None:
+            m["pk"] = [int(side[k].get("shootoutScore") or 0) for k in ("home", "away")]
         if m["st"] == "post":
             m["hs"], m["as"] = int(side["home"]["score"]), int(side["away"]["score"])
         elif tv_of(c):
@@ -180,7 +196,7 @@ def update(folder, code):
 
     def safe(m):
         try:
-            return m["id"], fetch_match(core, site, m)
+            return m["id"], fetch_match(core, site, m, m["date"] > recent)
         except Exception as exc:  # keep what we had; the next run tries again
             print(f"  match {m['id']}: {exc}", file=sys.stderr)
             return m["id"], None
@@ -239,8 +255,15 @@ def update(folder, code):
 
 
 def main():
-    for folder, code in LEAGUES.items():
-        update(folder, code)
+    failed = []
+    for folder in sys.argv[1:] or LEAGUES:
+        try:
+            update(folder, LEAGUES[folder])
+        except Exception as exc:  # one league's trouble shouldn't stop the others
+            print(f"{folder}: {exc!r}; keeping the old files", file=sys.stderr)
+            failed.append(folder)
+    if failed:
+        sys.exit("not updated: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

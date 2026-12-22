@@ -1,6 +1,7 @@
 """Which soccer players ESPN has a photo of. The rest show their shirt number or initials.
 
-Reads data/epl/players.json and writes data/epl/photos.json: {espn: [player ids with a photo]}
+Reads data/<league>/players.json and writes data/<league>/photos.json: {espn: [player ids with a photo]}
+Players without one are asked about once a week, a seventh of them each day.
 
 Run: python3 scripts/fetch_soccer_photos.py
 """
@@ -8,10 +9,12 @@ import json
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
+from fetch_soccer import LEAGUES
+
 ROOT = Path(__file__).resolve().parent.parent / "data"
-FOLDERS = ["epl"]
 UA = {"User-Agent": "sports-tracker/1.0"}
 
 
@@ -33,7 +36,8 @@ def update(folder):
         return
     players = json.loads(src.read_text())["players"]
     espn = set(json.loads(path.read_text()).get("espn", [])) if path.exists() else set()
-    todo = [p for p in players if p not in espn]
+    today = date.today().toordinal() % 7
+    todo = [p for p in players if p not in espn and (not path.exists() or int(p) % 7 == today)]
     with ThreadPoolExecutor(8) as pool:
         espn |= {p for p, has in zip(todo, pool.map(espn_has, todo)) if has}
     path.write_text(json.dumps({"espn": sorted(espn & set(players))}, separators=(",", ":")))
@@ -41,5 +45,5 @@ def update(folder):
 
 
 if __name__ == "__main__":
-    for f in FOLDERS:
+    for f in LEAGUES:
         update(f)
