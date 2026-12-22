@@ -86,6 +86,11 @@ jobs:
         continue-on-error: true
         run: python3 scripts/fetch_soccer_photos.py
 
+      - name: Update soccer clubs' trophies  # Mondays: Wikipedia asks for slow reading, and trophies are rare
+        continue-on-error: true
+        timeout-minutes: 15
+        run: if [ "$(date -u +%u)" = 1 ]; then python3 scripts/fetch_soccer_honours.py; fi
+
       - name: Build the search list
         continue-on-error: true
         run: python3 scripts/build_search.py

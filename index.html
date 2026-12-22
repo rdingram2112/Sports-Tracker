@@ -1995,6 +1995,12 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .fx .won { font-weight: 700; }
 .fx-s { text-align: center; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; } .fx-s span { padding: 0 4px; color: var(--muted); }
 .fx-s.dim { color: var(--muted); font-size: 16px; font-weight: 500; }
+.sct-top { display: grid; gap: 18px; margin-bottom: 8px; } @media (min-width: 1000px) { .sct-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 28px; } .sct-top .pp-facts { grid-template-columns: 1fr 1fr; } }
+.sct-trophies { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid #e8b923; } .sct-trophies h2 { margin: 0 0 10px; font-size: 18px; } .sct-trophies h2 small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.sct-trophies ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 10px; }
+.sct-trophies li { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-content: start; align-items: center; color: #a9b4c4; } .sct-trophies li b { font-size: 24px; line-height: 1.1; color: var(--fg); } .sct-trophies li span, .sct-trophies li small { grid-column: 1 / -1; } .sct-trophies li span { color: var(--fg); font-size: 14px; margin-top: 4px; } .sct-trophies li small { color: var(--muted); font-size: 12px; }
+.sct-trophies .tc-l1, .sct-trophies .tc-cup, .sct-trophies .tc-ucl { color: #e8b923; } .sct-trophies .tc-l2 { color: #c98a4b; }
+.sct-trophies details { margin-top: 12px; font-size: 14px; } .sct-trophies summary { cursor: pointer; } .sct-trophies dt { margin-top: 8px; font-weight: 600; } .sct-trophies dd { margin: 2px 0 0; color: var(--muted); } .sct-trophies .pp-note { margin: 10px 0 0; }
 .cup-r { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 4px; }
 .cup-r button { flex: none; display: grid; gap: 2px; text-align: left; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
 .cup-r button small { font-size: 12px; color: var(--muted); } .cup-r button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); } .cup-r button:disabled { opacity: 0.55; cursor: default; }
@@ -11894,11 +11900,23 @@ function renderSocPlayers() {
 
 /* ---------- one club: place in the table, stats with league ranks, matches, players ---------- */
 const sct = Object.assign({ win: "season", mode: "tot", group: "att", sort: "g", dir: "best" }, load("st.socTeam", {}), { id: null, from: null });
-const socSaveT = () => { const { id, from, ...keep } = sct; save("st.socTeam", keep); };
+const socSaveT = () => { const { id, from, tc, ...keep } = sct; save("st.socTeam", keep); };
 function openSocTeam(id) { sct.from = state.view; location.hash = `#${SOC}team-${id}`; }
 const SOC_TNAMES = { gf: "Goals", xgf: "Expected goals (xG)", npxg: "xG without penalties", xgsp: "xG from set pieces", sh: "Shots", sot: "Shots on target", kp: "Chances created", bc: "Big chances created", tbox: "Touches in opp. box",
   ga: "Goals against", xga: "Expected goals against", cs: "Clean sheets", sha: "Shots faced", sota: "Shots on target faced", bca: "Big chances allowed", tki: "Tackles + interceptions", hiw: "Balls won up high",
   poss: "Possession (average)", pas: "Passes", cmpp: "Passes completed", f3: "Final-third entries", cor: "Corners", fc: "Fouls", yc: "Yellow cards", rc: "Red cards" };
+/* Trophy case: data/soccer/honours.json, from scripts/fetch_soccer_honours.py. won: [[kind, competition, count, seasons], ...] */
+const TC_LABEL = { l1: "Top flight", l2: "Second tier", ucl: "Champions League", uel: "Europa League", uecl: "Conference League", cwc: "Cup Winners' Cup", fairs: "Fairs Cup", usc: "UEFA Super Cup", cwcup: "World titles" };
+const TC_CUP = `<svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h6v1h2v3h-1v1H9v1H8v1H7v2h1v1h1v2H3v-2h1V9h1V7H4V6H3V5H2V4H1V1h2zM2 2v2h1V2zM9 2v2h1V2z" fill-rule="evenodd"/></svg>`;
+function socTrophies(id) {
+  const H = socGet("honours", "data/soccer/honours.json"), c = H?.clubs?.[id];
+  if (!c) return "";
+  const won = c.won, last = y => y.length ? y.reduce((a, b) => b.slice(0, 4) >= a.slice(0, 4) ? b : a) : "", sum = won.reduce((n, w) => n + w[2], 0);
+  const tile = ([k, name, n, ys]) => `<li class="tc-${k}" title="${esc(name)}: ${esc(ys.join(", "))}">${TC_CUP}<b>${n}</b><span>${esc(k === "l1" || k === "l2" ? TC_LABEL[k] : TC_LABEL[k] || name)}</span><small>${k === "l1" || k === "l2" ? esc(name.split(" / ")[0]) + "<br>" : ""}${ys.length ? `${n > 1 ? "Last " : ""}${esc(last(ys))}` : ""}</small></li>`;
+  return `<section class="sct-trophies" aria-label="Trophy case"><h2>Trophy case${sum ? ` <small>${sum} major ${sum === 1 ? "trophy" : "trophies"}</small>` : ""}</h2>${won.length ? `<ul>${won.map(tile).join("")}</ul>
+    <details id="sct-tc"${sct.tc ? " open" : ""}><summary>Every winning season</summary><dl>${won.map(([, name, n, ys]) => `<dt>${esc(name)} (${n})</dt><dd>${esc(ys.join(", "))}</dd>`).join("")}</dl></details>` : `<p class="pp-note">No top-two-division titles, national cups or European trophies yet.</p>`}
+    <p class="pp-note">From <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(c.wiki.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA).</p></section>`;
+}
 const SOC_PCOLS = [["apps", "GP", "matches", o => o.apps, "t", 1], ["min", "MIN", "minutes", o => o.min, "t", 1]];
 function renderSocTeam() {
   const box = document.getElementById("socteam-body"), D = socD(), id = sct.id, t = D.season.teams[id], S = sct;
@@ -11932,6 +11950,8 @@ function renderSocTeam() {
         <dl class="pp-facts"><div><dt>Position</dt><dd>${ordinal(me.rank)}</dd></div><div><dt>Points</dt><dd>${me.pts}</dd></div><div><dt>Won-drawn-lost</dt><dd>${me.w}-${me.d}-${me.l}</dd></div><div><dt>Form</dt><dd><span class="soc-form">${socForm(socOfTeam(all.filter(m => m.st === "post"), id), id) || "—"}</span></dd></div></dl></div></div>`;
     }
   }
+  const trophies = socTrophies(id);
+  if (trophies) head = `<div class="sct-top">${head || `<div class="mt-logo">${socLogo(id, 96)}</div>`}${trophies}</div>`;
 
   // stats with league ranks
   const list = socTeamRows(S.win), r = list.find(o => o.id === id);
@@ -11973,6 +11993,7 @@ document.getElementById("view-socteam").addEventListener("click", e => {
   if (w) sct.win = w.dataset.sctwin; else if (m) sct.mode = m.dataset.sctmode; else if (so) socSortBy(sct, so.dataset.sctsort); else return;
   socSaveT(); render();
 });
+document.getElementById("view-socteam").addEventListener("toggle", e => { if (e.target.id === "sct-tc") sct.tc = e.target.open; }, true);
 document.getElementById("view-socteam").addEventListener("change", e => { if (e.target.id === "sct-group") { sct.group = e.target.value; socSaveT(); render(); } });
 document.getElementById("view-socteam").addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
 
