@@ -2071,7 +2071,15 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .sm-cmp { display: grid; gap: 11px; }
 .sm-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: baseline; gap: 4px 8px; font-variant-numeric: tabular-nums; } .sm-row span { text-align: center; color: var(--muted); font-size: 14px; } .sm-row b { font-weight: 500; } .sm-row b:nth-of-type(2) { text-align: right; } .sm-row .up { color: var(--accent); font-weight: 700; }
 .sm-row > i { grid-column: 1 / -1; display: flex; gap: 3px; height: 6px; } .sm-row u { min-width: 2px; }
-.sm-ptab { min-width: 100%; } .sm-ptab td:first-child { white-space: nowrap; } .sm-ptab tbody tr { cursor: pointer; }
+.sr-pick select { width: 100%; padding: 12px 14px; font: 600 16px/1.2 var(--font-body); }
+.sr-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.sr-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 4px; text-align: left; font: 15px/1.25 var(--font-body); color: var(--fg); background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.sr-list li:last-child button { border-bottom: 0; } .sr-list button:hover b { color: var(--accent); }
+.sr-r { width: 1.6em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sr-f { position: relative; flex: none; } .sr-f > .logo { position: absolute; right: -5px; bottom: -3px; background: #fff; border-radius: 50%; padding: 1px; box-sizing: content-box; }
+.sr-n { flex: 1; min-width: 0; } .sr-n b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sr-n small { display: block; color: var(--muted); font-size: 13px; }
+.sr-v { font: 600 17px/1 var(--font-body); font-variant-numeric: tabular-nums; padding-right: 6px; }
+.sr-none { color: var(--muted); padding: 10px 4px; margin: 0; }
 .sc-head { display: flex; gap: 14px; align-items: center; } .sc-head h2 { margin: 0; font: 700 22px var(--font-display); } .sc-head p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .sc-grid div { display: grid; gap: 1px; padding: 8px 10px; background: var(--surface-2); } .sc-grid b { font: 700 21px/1.1 var(--font-display); } .sc-grid b small { font-size: 13px; color: var(--muted); } .sc-grid span { font-size: 12px; color: var(--muted); }
 @media (max-width: 760px) {
@@ -12134,7 +12142,7 @@ document.getElementById("view-socplayer").addEventListener("click", e => {
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
-const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all", pass: "all" };
+const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all", pass: "all", pstat: "kp", pview: "all" };
 const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const smMatch = () => socMatches().find(m => m.id === sm.id) || (socX.matches[sm.id] && { ...socX.matches[sm.id], ...socD().live[sm.id] });
@@ -12263,12 +12271,36 @@ function smTeamHtml(m) {
   return (thin ? `<p class="pp-note keep">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
     (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
-const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["kp", "CC"], ["bc", "BCC"], ["box", "BOX"], ["pas", "PASS"], ["cmpp", "CMP%", "%"]];
+/* Players tab: pick one stat, rank everyone who played by it (both sides together or each side apart) */
+const SM_RANK = [["g", "Goals"], ["a", "Assists"], ["xg", "Expected goals (xG)", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"],
+  ["bcm", "Big chances missed"], ["box", "Touches in opposition box"], ["drb", "Dribbles completed"], ["pas", "Passes"], ["cmp", "Passes completed"], ["f3", "Final-third passes"], ["prg", "Progressive carries"],
+  ["tkl", "Tackles"], ["int", "Interceptions"], ["clr", "Clearances"], ["blk", "Blocks"], ["rec", "Recoveries"], ["duw", "Duels won"], ["aw", "Aerials won"], ["dc", "Defensive contributions"],
+  ["sv", "Saves"], ["fc", "Fouls committed"], ["min", "Minutes played"]];
+// ESPN's position names read "Center Left Defender": drop the side, as FotMob does
+// (substitutes are listed as "Substitute", so they get their usual position from the season's file)
+const smPosName = p => { const n = (p.position?.displayName || p.position?.name || "").replace(/^(Center|Left|Right) (Left|Right) /, "$1 ").replace(/ (Left|Right)$/, "");
+  return /^Sub/i.test(n) || !n ? { G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[socD().players?.players?.[p.athlete.id]?.pos] || "" : n; };
 function smPlayersHtml(m, rosters, ev) {
-  return rosters.map(r => `<h3 class="mg-h">${socLogo(r.team.id, 22)} ${esc(socTeam(r.team.id).name)}</h3><div class="qblog-wrap"><table class="box sm-ptab"><thead><tr><th>Player</th>${SM_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${
-    r.roster.filter(p => p.starter || p.subbedIn).map(p => { const s = smPlayerCounted(m, p.athlete.id, r.team.id); if (s) s.cmpp = s.pas ? s.cmp / s.pas * 100 : null;
-      return `<tr data-smplayer="${esc(p.athlete.id)}"><td><button type="button" class="linkish" data-smplayer="${esc(p.athlete.id)}">${p.starter ? "" : `<small class="dim">▲</small> `}${esc(p.athlete.shortName || p.athlete.displayName)}</button> <span class="sp-b in">${smBadges(ev.by[p.athlete.id])}</span></td>${SM_COLS.map(([k, , f]) => `<td>${!s ? "…" : k === "min" && !s.min ? "—" : smNum(s[k], f)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>`).join("") +
-    `<p class="pp-note">Tap a player for everything. CC is chances created (passes that led to a shot, assists included), BCC big chances created, BOX touches in the opposition box. ▲ came on as a substitute.</p>`;
+  const rows = rosters.flatMap(r => r.roster.filter(p => p.starter || p.subbedIn).map(p => {
+    const s = smPlayerCounted(m, p.athlete.id, r.team.id), pos = socD().players?.players?.[p.athlete.id]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
+    if (s) s.dc = socDC(s, pos);
+    return { p, s, tid: r.team.id };
+  }));
+  if (rows.every(x => !x.s)) return `<div class="gd-msg">${rows.some(x => sm.core["p" + x.p.athlete.id]?.err) ? "ESPN has no player stats for this match yet." : "Loading stats…"}</div>`;
+  // only the stats that were counted at this match
+  const opts = SM_RANK.filter(([k]) => rows.some(x => x.s?.[k] != null));
+  if (!opts.some(o => o[0] === sm.pstat)) sm.pstat = opts.find(o => o[0] === "kp")?.[0] || opts[0]?.[0];
+  const [k, , f] = opts.find(o => o[0] === sm.pstat) || [];
+  const list = tid => {
+    const got = rows.filter(x => (!tid || x.tid === tid) && x.s?.[k] > 0).sort((a, b) => b.s[k] - a.s[k] || (a.p.athlete.displayName > b.p.athlete.displayName ? 1 : -1));
+    if (!got.length) return `<div class="sr-list"><p class="sr-none">Nobody yet.</p></div>`;
+    let rank = 0;
+    return `<ol class="sr-list">${got.map((x, i) => { if (!i || smNum(x.s[k], f) !== smNum(got[i - 1].s[k], f)) rank = i + 1;
+      return `<li><button type="button" data-smplayer="${esc(x.p.athlete.id)}" style="--tc:${smColor(x.tid)}"><span class="sr-r">${rank}</span><span class="sr-f">${smFace(x.p, 40)}${socLogo(x.tid, 16)}</span><span class="sr-n"><b>${esc(x.p.athlete.displayName)}</b><small>${esc(smPosName(x.p))}</small></span><span class="sr-v">${smNum(x.s[k], f)}</span></button></li>`; }).join("")}</ol>`;
+  };
+  return `<div class="sr-pick"><select id="sm-pstat" aria-label="Stat">${opts.map(([v, l]) => `<option value="${v}"${v === sm.pstat ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="mo-seg">${mlbSeg("smpview", [["all", "All"], ["team", "By team"]], sm.pview, "Players from")}</div>` +
+    (sm.pview === "team" ? `<div class="sm-two">${rosters.map(r => `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} ${esc(socTeam(r.team.id).short)}</h3>${list(r.team.id)}</div>`).join("")}</div>` : list(null));
 }
 function smPreviewHtml(m) {
   const by = Object.fromEntries((SOC_LEAGUES[SOC].cup || !socD().season.teams[m.h] || !socD().season.teams[m.a] ? [] : socTeamRows("season")).map(r => [r.id, r])), a = by[m.h], b = by[m.a], done = socMatches().filter(x => x.st === "post");
@@ -12477,6 +12509,7 @@ smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
   if (p) { sm.player = p.dataset.smplayer; sm.pass = "all"; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
   else if (t) { sm.tab = t.dataset.smtab; renderSocMatch(); }
+  else if (e.target.closest("button[data-smpview]")) { sm.pview = e.target.closest("button[data-smpview]").dataset.smpview; renderSocMatch(); }
   else if (e.target.closest("button[data-smball]")) { sm.ball = e.target.closest("button[data-smball]").dataset.smball; renderSocMatch(); }
   else if (e.target === smDlg || e.target.closest("#sm-close")) smDlg.close();
 });
@@ -12489,6 +12522,7 @@ const smReadout = e => {
   mo.querySelector(".on")?.classList.remove("on"); c.classList.add("on"); out.textContent = c.dataset.mo;
 };
 for (const t of ["pointermove", "pointerdown"]) smDlg.addEventListener(t, smReadout);
+smDlg.addEventListener("change", e => { if (e.target.id === "sm-pstat") { sm.pstat = e.target.value; renderSocMatch(); } });
 smCard.addEventListener("click", e => { const pb = e.target.closest("button[data-smpass]"); if (pb) { sm.pass = pb.dataset.smpass; renderSocCard(); } else if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
 smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
 for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
