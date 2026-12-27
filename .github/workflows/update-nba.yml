@@ -82,8 +82,9 @@ jobs:
         continue-on-error: true
         run: python3 scripts/fetch_soccer_careers.py
 
-      - name: Find soccer player photos  # after the stats, which say which players to cover
+      - name: Find soccer player photos  # after the stats, which say which players to cover; ESPN, the Premier League, Wikimedia
         continue-on-error: true
+        timeout-minutes: 15
         run: python3 scripts/fetch_soccer_photos.py
 
       - name: Update soccer clubs' trophies  # Mondays: Wikipedia asks for slow reading, and trophies are rare
