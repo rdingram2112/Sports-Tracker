@@ -2038,8 +2038,6 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .pm path { fill: none; stroke-width: .45; } .pm .ok { stroke: #58d854; marker-end: url(#pm-ok); } .pm .no { stroke: #f83800; marker-end: url(#pm-no); } #pm-ok path { fill: #58d854; } #pm-no path { fill: #f83800; }
 .pm-key { display: inline-block; width: 16px; height: 3px; vertical-align: 3px; margin: 0 3px 0 0; } .pm-key.ok { background: #58d854; } .pm-key.no, .pm-key.kp, .pm-key.as { margin-left: 12px; } .pm-key.no { background: #f83800; } .pm-key.kp { background: #f8d800; height: 4px; } .pm-key.as { background: #3cbcfc; height: 4px; }
 .pm .kp { stroke: #f8d800; stroke-width: .8; marker-end: url(#pm-kp); } .pm .as { stroke: #3cbcfc; stroke-width: .8; marker-end: url(#pm-as); } #pm-kp path { fill: #f8d800; } #pm-as path { fill: #3cbcfc; }
-.dm .t { fill: #f8d800; } .dm .i { fill: #3cbcfc; } .dm .c { fill: #f878f8; } .dm .b { fill: none; stroke: #fca044; stroke-width: .7; } .dm > * { stroke-linecap: round; }
-.dm-key { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin: 0 2px 0 8px; } .dm-key:first-child { margin-left: 0; } .dm-key.t { background: #f8d800; border-radius: 50%; } .dm-key.i { background: #3cbcfc; transform: rotate(45deg) scale(.8); } .dm-key.c { background: #f878f8; } .dm-key.b { background: linear-gradient(45deg, transparent 40%, #fca044 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, #fca044 40% 60%, transparent 60%); }
 .sh-list { columns: 2; margin: 6px 0 0; padding-left: 24px; font-size: 14px; } .sh-list li { padding: 2px 0; color: var(--muted); } .sh-list b { color: var(--fg); } .sh-list .g b { color: #f8d800; }
 /* match popup */
 #sm-title { display: grid; gap: 2px; }
@@ -12315,7 +12313,6 @@ function smMomentum() {
    interception or a block means not. Checked against ESPN's own counts over six Premier League matches in
    December 2026, completion rates came within 1 to 4 points. */
 const SM_PASS = /^(Pass|Cross|Free Kick)$/, SM_PASS_SKIP = /^(Foul|Out|Corner Awarded|Offside|Handball|Attempted tackle|Aerial|Drop of Ball|Start Delay|End Delay|Yellow|Red)/, SM_PASS_LOST = /^(Interception|Blocked Pass)$/;
-const SM_DEF = { "Tackle": ["t", "Tackle", "Tackles"], "Interception": ["i", "Interception", "Interceptions"], "Clear": ["c", "Clearance", "Clearances"], "Blocked Pass": ["b", "Blocked pass", "Blocked passes"] };
 /* ESPN logs an "Assist" (the shot was a goal) or "Assists Shot" play just after the shot, with no spot, so the
    pass it credits is the passer's last pass in the plays before it. A lay-off logged as a touch has no pass to find
    and stays off the map. Returns the key passes by play id: "a" for an assist, "c" for any other chance created. */
@@ -12402,7 +12399,7 @@ function smMomentumHtml(m, ev) {
 const smName = id => sm.sum?.rosters?.flatMap(r => r.roster || []).find(p => p.athlete.id === id)?.athlete.displayName || "";
 // one player's shots (seen from above the goal he attacks) and touches
 const smShotEnd = p => p.goal ? "Goal" : /Woodwork/.test(p.type) ? "Hit the woodwork" : /On Target|Saved/.test(p.type) ? "Saved" : /Blocked/.test(p.type) ? "Blocked" : /Off Target|Missed/.test(p.type) ? "Off target" : "No goal";
-function smPlayerMaps(pid, pos) {
+function smPlayerMaps(pid) {
   const L = smPlays();
   if (!L) return `<h3 class="mg-h">Heat map</h3><div class="gd-msg">${sm.plays.err ? "ESPN has no touch-by-touch data for this match." : "Loading touches…"}</div>`;
   const mine = L.filter(p => p.pid === pid), shots = mine.filter(p => SM_SHOT.test(p.type) && !p.own), T = smTouches(mine), pts = T.map(p => [p.x * 1.05, (100 - p.y) * 0.68]), th = smThirds(pts), goals = shots.filter(p => p.goal).length;
@@ -12425,20 +12422,7 @@ function smPlayerMaps(pid, pos) {
       <p class="pp-note">Chances created: <b>${keyN}</b>${lineOf(keyN, "kp")}${st?.bc != null ? ` · Big chances created: <b>${st.bc}</b>` : ""} · Assists: <b>${astN}</b>${lineOf(astN, "a")}${st?.bc ? `. ESPN counts big chances but doesn't say which passes they were, so they aren't marked.` : ""}</p>
       <p class="pp-note">${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%), crosses and free kicks included. ESPN logs where each pass went but not whether it arrived, so that comes from who touched the ball next, and can differ slightly from ESPN's pass count above.</p>`
     : `<p class="pp-note">No passes logged${smState() === "in" ? " yet" : ""}.</p>`;
-  // defensive actions: ESPN's play-by-play has tackles won, interceptions, clearances and blocked passes (not recoveries)
-  const acts = mine.filter(p => SM_DEF[p.type]), cnt = k => acts.filter(p => p.type === k).length;
-  const mark = p => { const [x, y] = [p.x * 1.05, (100 - p.y) * 0.68].map(v => v.toFixed(1)), k = SM_DEF[p.type][0], t = `<title>${esc(`${p.min} ${SM_DEF[p.type][1]}`)}</title>`;
-    return k === "t" ? `<circle class="t" cx="${x}" cy="${y}" r="1.4">${t}</circle>` : k === "i" ? `<path class="i" d="M${x} ${(+y - 1.7).toFixed(1)}l1.7 1.7l-1.7 1.7l-1.7-1.7z">${t}</path>`
-      : k === "c" ? `<rect class="c" x="${(+x - 1.2).toFixed(1)}" y="${(+y - 1.2).toFixed(1)}" width="2.4" height="2.4">${t}</rect>` : `<path class="b" d="M${(+x - 1.3).toFixed(1)} ${(+y - 1.3).toFixed(1)}l2.6 2.6m0-2.6l-2.6 2.6">${t}</path>`; };
-  // the total uses ESPN's own counts (its blocks include blocked shots), as Fantasy Premier League does: recoveries count for midfielders and forwards only
-  const rec = (pos === "M" || pos === "F") && st?.rec || 0;
-  const cbit = st && ["clr", "blk", "int", "tkl"].every(k => st[k] != null) ? st.clr + st.blk + st.int + st.tkl : null, dc = cbit == null ? null : cbit + rec;
-  const defHtml = acts.length ? `${smPitchSvg(`<g class="dm">${acts.map(mark).join("")}</g>`, `${acts.length} defensive actions`)}
-      <p class="pp-note">${Object.entries(SM_DEF).map(([k, [c, , l]]) => `<span class="dm-key ${c}"></span> ${l} ${cnt(k)}`).join(" ")}</p>
-      ${dc == null ? "" : `<p class="pp-note">Defensive contributions: <b>${dc}</b> (ESPN's clearances, blocks, interceptions and tackles${rec ? `, plus ${rec} recoveries, which count for midfielders and forwards` : ""}), the way Fantasy Premier League counts them.</p>`}<p class="pp-note">Blocked shots and recoveries aren't on the map: ESPN doesn't log where they happened.</p>`
-    : `<p class="pp-note">No tackles, interceptions, clearances or blocks${smState() === "in" ? " yet" : ""}.</p>`;
   return `<h3 class="mg-h">Passes <small class="dim">attacking →</small></h3>${passHtml}
-    <h3 class="mg-h">Defensive actions <small class="dim">attacking →</small></h3>${defHtml}
     <h3 class="mg-h">Shots${shots.length ? ` <small class="dim">${shots.length}, ${goals} ${goals === 1 ? "goal" : "goals"}</small>` : ""}</h3>${shotHtml}
     <h3 class="mg-h">Heat map <small class="dim">attacking →</small></h3>${T.length ? `${smPitchSvg(smHeat(pts), `${T.length} touches: ${th[0]}% in the defensive third, ${th[1]}% in midfield, ${th[2]}% in the attacking third`)}
     <div class="hm-th"><span><b>${th[0]}%</b>Defensive third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>Attacking third</span></div><p class="pp-note">${smHeatKey} ${T.length} touches logged by ESPN.</p>` : `<p class="pp-note">No touches logged yet.</p>`}`;
@@ -12469,7 +12453,7 @@ const SM_CARD = [
   ["Goalkeeping", [["sv", "Saves"], ["gc", "Goals conceded"], ["xgotc", "xGOT faced", 2], ["prev", "Goals prevented", "s"]], "G"],
   ["Attacking", [["g", "Goals"], ["xg", "Expected goals", 2], ["npxg", "xG, no penalties", 2], ["sh", "Shots"], ["sot", "On target"], ["bcm", "Big chances missed"], ["box", "Touches in opp. box"], ["drb", "Dribbles completed"]]],
   ["Creating and passing", [["a", "Assists"], ["xa", "Expected assists", 2], ["kp", "Chances created"], ["bc", "Big chances created"], ["cmp", "Passes completed", "of", "pas"], ["f3", "Final-third passes"], ["prg", "Progressive carries"]]],
-  ["Defending", [["tkl", "Tackles"], ["int", "Interceptions"], ["blk", "Blocks"], ["clr", "Clearances"], ["rec", "Recoveries"], ["duw", "Duels won", "of", "du"], ["aw", "Aerials won"], ["fc", "Fouls"]]],
+  ["Defending", [["tkl", "Tackles"], ["int", "Interceptions"], ["blk", "Blocks"], ["clr", "Clearances"], ["rec", "Recoveries"], ["duw", "Duels won", "of", "du"], ["aw", "Aerials won"], ["fc", "Fouls"], ["dc", "Def. contributions"]]],
 ];
 function renderSocCard() {
   const m = smMatch(), r = sm.sum?.rosters?.find(x => x.roster?.some(p => p.athlete.id === sm.player)), p = r?.roster.find(x => x.athlete.id === sm.player);
@@ -12477,10 +12461,12 @@ function renderSocCard() {
   const s = smPlayerCounted(m, sm.player, r.team.id), e = smEvents().by[sm.player], pos = socD().players?.players?.[sm.player]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
   const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
   if (s) s.prev = s.xgotc == null ? null : s.xgotc - s.gc;
+  // defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards
+  if (s) s.dc = ["clr", "blk", "int", "tkl"].some(k => s[k] == null) ? null : s.clr + s.blk + s.int + s.tkl + ((pos === "M" || pos === "F") && s.rec || 0);
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
-      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player, pos) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
 smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
