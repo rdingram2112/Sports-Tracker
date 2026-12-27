@@ -2062,6 +2062,9 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .sf { position: relative; display: grid; place-items: center; flex: none; width: var(--fs); height: var(--fs); background: #14142e; border: 3px solid var(--tc, var(--line)); overflow: hidden; color: #fff; }
 .sf i { font: 700 calc(var(--fs) * .45)/1 var(--font-display); font-style: normal; }
 .sf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; background: #2a2a5e; }
+.sf img.ph-pl { height: 185%; object-position: center top; }  /* the Premier League's photos run to the waist: zoom to head and shoulders */
+.sf img.ph-wiki { object-position: center 22%; }
+.ph-credit { display: block; margin-top: 6px; font-size: 11px; line-height: 1.3; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; } .ph-credit:hover { text-decoration: underline; }
 .sp-b { position: absolute; right: -14px; top: -6px; display: grid; gap: 2px; justify-items: start; } .sp-b.in { position: static; display: inline-flex; vertical-align: middle; align-items: center; }
 .sp-b b { font: 700 11px/14px var(--font-body); padding: 0 2px; background: #000; color: #fff; } .sp-b .as { background: #fcfcfc; color: #000; } .sp-b .og { background: #a80020; }
 .sp-b i { width: 9px; height: 12px; } .sp-b .yc { background: #f8d800; } .sp-b .rc { background: #f80020; }
@@ -12070,7 +12073,7 @@ function renderSocPlayer() {
   const fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : "";
   const head = `<div class="pp-head" style="--tc:${smColor(team || pick?.teams.at(-1))}">${smFace({ athlete: { id, displayName: name }, jersey: bio.no }, 120).replace('class="sf"', 'class="sf soc-face"')}<div class="pp-id">
     <div class="pp-team">${team ? `${socLogo(team, 26)} <button type="button" class="soc-pl" data-socteam="${esc(team)}">${esc(socTeam(team).name)}</button>` : ""}<span>${pos ? ` · ${{ G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[pos]}` : ""}${bio.no ? ` · #${esc(bio.no)}` : ""}</span></div>
-    <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", bio.nat ? `<span class="soc-nat">${/^https:\/\/a\.espncdn\.com\//.test(bio.flag || "") ? `<img src="https://a.espncdn.com/combiner/i?img=${encodeURIComponent(bio.flag.slice(21))}&w=64&h=64" alt="" width="24" height="24" onerror="this.remove()">` : ""}${esc(bio.nat)}</span>` : "")}</dl></div></div>`;
+    <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", bio.nat ? `<span class="soc-nat">${/^https:\/\/a\.espncdn\.com\//.test(bio.flag || "") ? `<img src="https://a.espncdn.com/combiner/i?img=${encodeURIComponent(bio.flag.slice(21))}&w=64&h=64" alt="" width="24" height="24" onerror="this.remove()">` : ""}${esc(bio.nat)}</span>` : "")}</dl>${smCredit(id)}</div></div>`;
 
   // percentiles
   const opts = [...(here ? [["", `${scpSeason(D.season.year)} ${SOC_LEAGUES[SOC].name}`]] : []), ...past.map(l => [key(l), `${scpSeason(l.year)} ${SOC_LEAGUES[l.lg].name}`])];
@@ -12216,9 +12219,21 @@ function smEvents() {
 const smLast = n => { const w = n.trim().split(/\s+/); return w.length < 2 ? n : w.slice(/^(van|von|de|da|di|dos|den|der|el|le|la|ter|ten)$/i.test(w[1]) ? 1 : -1).join(" "); };
 const smColor = id => { const c = "#" + (socTeam(id).color || "7c7c7c"); return window.pxColor?.(c, true) || c; };
 // a photo over the shirt number, which shows for players without one. photos.json (scripts/fetch_soccer_photos.py)
-// says who ESPN has a photo of
-const smPhoto = id => socD().photos?.espn?.includes(id) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png` : "";
-const smFace = (p, size) => `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${smPhoto(p.athlete.id) ? `<img src="${esc(smPhoto(p.athlete.id))}" alt="" class="sf-img">` : ""}</span>`;
+// says who has one: ESPN first, then the Premier League's studio photos, then freely licensed photos on Wikimedia Commons
+const smPhoto = (id, big) => {
+  const ph = socD().photos;
+  if (ph?.espn?.includes(id)) return { src: `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png`, k: "espn" };
+  if (ph?.pl?.[id]) return { src: `https://resources.premierleague.com/premierleague25/photos/players/110x140/${encodeURIComponent(ph.pl[id])}.png`, k: "pl" };
+  const w = ph?.wiki?.[id];
+  if (w) { const f = encodeURIComponent(w[0].split("/")[2]);  // w[0] is "a/ab/File_name.jpg"; 120 and 330 are sizes Commons keeps ready
+    return { src: `https://upload.wikimedia.org/wikipedia/commons/thumb/${w[0].slice(0, 5)}${f}/${big ? 330 : 120}px-${f}`, k: "wiki", file: f, by: w[1], lic: w[2] }; }
+  return null;
+};
+const smFace = (p, size) => { const ph = smPhoto(p.athlete.id, size > 60);
+  return `<span class="sf" style="--fs:${size}px"><i>${esc(p.jersey || initials(p.athlete.displayName))}</i>${ph ? `<img src="${esc(ph.src)}" alt="" loading="lazy" class="sf-img ph-${ph.k}"${ph.k === "wiki" ? ` title="Photo: ${esc(ph.by || "Wikimedia Commons")}, ${esc(ph.lic)}"` : ""}>` : ""}</span>`; };
+// Commons photos are free to show with a credit to the photographer and the licence: a line under the big photos
+const smCredit = id => { const ph = smPhoto(id, true);
+  return ph?.k === "wiki" ? `<a class="ph-credit" href="https://commons.wikimedia.org/wiki/File:${ph.file}" target="_blank" rel="noopener">Photo: ${esc(ph.by || "Wikimedia Commons")} · ${esc(ph.lic)}</a>` : ""; };
 const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
   e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
 
@@ -12501,7 +12516,7 @@ function renderSocCard() {
   if (s) s.prev = s.xgotc == null ? null : s.xgotc - s.gc;
   if (s) s.dc = socDC(s, pos);
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
-      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
+      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p>${smCredit(sm.player)}</div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
       : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
