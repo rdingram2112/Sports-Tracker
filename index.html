@@ -2036,7 +2036,8 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .sh-key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; margin: 0 3px 0 0; } .sh-key.g { background: #f8d800; border-color: #f8d800; } .sh-key.n { margin-left: 12px; }
 @media (max-width: 480px) { #sm-tabs button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
 .pm path { fill: none; stroke-width: .45; } .pm .ok { stroke: #58d854; marker-end: url(#pm-ok); } .pm .no { stroke: #f83800; marker-end: url(#pm-no); } #pm-ok path { fill: #58d854; } #pm-no path { fill: #f83800; }
-.pm-key { display: inline-block; width: 16px; height: 3px; vertical-align: 3px; margin: 0 3px 0 0; } .pm-key.ok { background: #58d854; } .pm-key.no { background: #f83800; margin-left: 12px; }
+.pm-key { display: inline-block; width: 16px; height: 3px; vertical-align: 3px; margin: 0 3px 0 0; } .pm-key.ok { background: #58d854; } .pm-key.no, .pm-key.kp, .pm-key.as { margin-left: 12px; } .pm-key.no { background: #f83800; } .pm-key.kp { background: #f8d800; height: 4px; } .pm-key.as { background: #3cbcfc; height: 4px; }
+.pm .kp { stroke: #f8d800; stroke-width: .8; marker-end: url(#pm-kp); } .pm .as { stroke: #3cbcfc; stroke-width: .8; marker-end: url(#pm-as); } #pm-kp path { fill: #f8d800; } #pm-as path { fill: #3cbcfc; }
 .dm .t { fill: #f8d800; } .dm .i { fill: #3cbcfc; } .dm .c { fill: #f878f8; } .dm .b { fill: none; stroke: #fca044; stroke-width: .7; } .dm > * { stroke-linecap: round; }
 .dm-key { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin: 0 2px 0 8px; } .dm-key:first-child { margin-left: 0; } .dm-key.t { background: #f8d800; border-radius: 50%; } .dm-key.i { background: #3cbcfc; transform: rotate(45deg) scale(.8); } .dm-key.c { background: #f878f8; } .dm-key.b { background: linear-gradient(45deg, transparent 40%, #fca044 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, #fca044 40% 60%, transparent 60%); }
 .sh-list { columns: 2; margin: 6px 0 0; padding-left: 24px; font-size: 14px; } .sh-list li { padding: 2px 0; color: var(--muted); } .sh-list b { color: var(--fg); } .sh-list .g b { color: #f8d800; }
@@ -12289,10 +12290,11 @@ function smPlays() {
       while (more && n < 9) { const j = await get(n); pages[n - 1] = j.items || []; more = j.pageCount > n; n++; }
       if (sm.id !== id) return;
       c.pages = pages; c.err = false;
+      const keys = smKeyPasses(pages.flat());
       c.list = pages.flat().filter(i => i.fieldPositionX != null && i.team && i.valid !== false && (i.period?.number || 1) < 5).map(i => ({
         type: i.type?.text || "", text: i.text || "", min: i.clock?.displayValue || "", t: (i.clock?.value || 0) + (i.addedClock?.value || 0), half: i.period?.number || 1,
         team: smRefId(i.team.$ref, "teams"), pid: smRefId(i.participants?.[0]?.athlete?.$ref, "athletes"), goal: !!i.scoringPlay, own: !!i.ownGoal,
-        x: i.fieldPositionX, y: i.fieldPositionY, x2: i.fieldPosition2X, y2: i.fieldPosition2Y }));
+        x: i.fieldPositionX, y: i.fieldPositionY, x2: i.fieldPosition2X, y2: i.fieldPosition2Y, key: keys[i.id] }));
       smPassOutcomes(c.list);
     })().catch(() => { c.err = true; }).finally(() => { c.loading = false; if (sm.id === id && smDlg.open) smRepaint(); });
   }
@@ -12314,9 +12316,22 @@ function smMomentum() {
    December 2026, completion rates came within 1 to 4 points. */
 const SM_PASS = /^(Pass|Cross|Free Kick)$/, SM_PASS_SKIP = /^(Foul|Out|Corner Awarded|Offside|Handball|Attempted tackle|Aerial|Drop of Ball|Start Delay|End Delay|Yellow|Red)/, SM_PASS_LOST = /^(Interception|Blocked Pass)$/;
 const SM_DEF = { "Tackle": ["t", "Tackle", "Tackles"], "Interception": ["i", "Interception", "Interceptions"], "Clear": ["c", "Clearance", "Clearances"], "Blocked Pass": ["b", "Blocked pass", "Blocked passes"] };
+/* ESPN logs an "Assist" (the shot was a goal) or "Assists Shot" play just after the shot, with no spot, so the
+   pass it credits is the passer's last pass in the plays before it. A lay-off logged as a touch has no pass to find
+   and stays off the map. Returns the key passes by play id: "a" for an assist, "c" for any other chance created. */
+function smKeyPasses(raw) {
+  const last = {}, keys = {};
+  raw.forEach((i, k) => {
+    const t = i.type?.text || "", who = smRefId(i.participants?.[0]?.athlete?.$ref, "athletes");
+    if (SM_PASS.test(t) && i.fieldPosition2X != null) last[who] = k;
+    else if ((t === "Assist" || t === "Assists Shot") && last[who] > k - 12) keys[raw[last[who]].id] = t === "Assist" ? "a" : "c";
+  });
+  return keys;
+}
 function smPassOutcomes(list) {
   list.forEach((p, i) => {
     if (!SM_PASS.test(p.type) || p.x2 == null) return;
+    if (p.key) { p.pass = true; return; }  // it found a shooter
     let j = i + 1; while (list[j] && SM_PASS_SKIP.test(list[j].type)) j++;
     const n = list[j];
     p.pass = !n ? null : n.team === p.team && !SM_PASS_LOST.test(n.type);  // null: the last play logged so far
@@ -12398,12 +12413,17 @@ function smPlayerMaps(pid, pos) {
   const deep = Math.min(53, Math.max(32, ...shots.map(p => sy(p.x) + 4)));
   const shotHtml = shots.length ? `<svg class="hm shot" viewBox="-1 -3 70 ${(deep + 3).toFixed(1)}" role="img" aria-label="${shots.length} shots, ${goals} goals"><rect class="hm-bg" x="0" y="0" width="68" height="53"/><g class="hm-l"><path d="M0 53V0H68V53M13.84 0V16.5H54.16V0M24.84 0V5.5H43.16V0M26.7 16.5A9.15 9.15 0 0 0 41.3 16.5"/><path class="goal" d="M30.34 0V-2H37.66V0"/></g>${order.map(([p, i]) => spot(p, i)).join("")}</svg>
       <p class="pp-note"><span class="sh-key g"></span> Goal <span class="sh-key n"></span> No goal</p><ol class="sh-list">${shots.map(p => `<li class="${p.goal ? "g" : ""}"><b>${smShotEnd(p)}</b> ${esc(p.min)}</li>`).join("")}</ol>` : `<p class="pp-note">No shots in this match.</p>`;
-  const passes = mine.filter(p => p.pass != null), done = passes.filter(p => p.pass).length, show = passes.filter(p => sm.pass === "all" || p.pass === (sm.pass === "ok"));
+  const passes = mine.filter(p => p.pass != null), done = passes.filter(p => p.pass).length, keyN = passes.filter(p => p.key).length, astN = passes.filter(p => p.key === "a").length;
+  const show = passes.filter(p => sm.pass === "all" || (sm.pass === "key" ? p.key : p.pass === (sm.pass === "ok")));
+  const st = mine.length ? smPlayerCounted(smMatch(), pid, mine[0].team) : null;
   const at = (x, y) => `${(x * 1.05).toFixed(1)} ${((100 - y) * 0.68).toFixed(1)}`;
-  const arrow = p => `<path class="${p.pass ? "ok" : "no"}" d="M${at(p.x, p.y)}L${at(p.x2, p.y2)}"><title>${esc(`${p.min} ${p.type === "Pass" ? "Pass" : p.type}, ${p.pass ? "completed" : "incomplete"}`)}</title></path>`;
-  const passHtml = passes.length ? `<div class="mo-seg">${mlbSeg("smpass", [["all", "All"], ["ok", `Completed ${done}`], ["no", `Incomplete ${passes.length - done}`]], sm.pass, "Which passes")}</div>
-      ${smPitchSvg(`<defs><marker id="pm-ok" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-no" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker></defs><g class="pm">${show.sort((a, b) => b.pass - a.pass).map(arrow).join("")}</g>`, `${passes.length} passes, ${done} completed`)}
-      <p class="pp-note"><span class="pm-key ok"></span> Completed <span class="pm-key no"></span> Incomplete · ${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%), crosses and free kicks included. ESPN logs where each pass went but not whether it arrived, so that comes from who touched the ball next, and can differ slightly from ESPN's pass count above.</p>`
+  const arrow = p => `<path class="${p.key === "a" ? "as" : p.key ? "kp" : p.pass ? "ok" : "no"}" d="M${at(p.x, p.y)}L${at(p.x2, p.y2)}"><title>${esc(`${p.min} ${p.type}, ${p.key === "a" ? "assist" : p.key ? "chance created" : p.pass ? "completed" : "incomplete"}`)}</title></path>`;
+  const lineOf = (n, k) => st?.[k] != null && st[k] !== n ? ` on the map, ${st[k]} by ESPN's count` : "";
+  const passHtml = passes.length ? `<div class="mo-seg">${mlbSeg("smpass", [["all", "All"], ["ok", `Completed ${done}`], ["no", `Incomplete ${passes.length - done}`], ...(keyN ? [["key", `Chances ${keyN}`]] : [])], sm.pass, "Which passes")}</div>
+      ${smPitchSvg(`<defs><marker id="pm-ok" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-no" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-kp" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-as" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L6 3L0 6z"/></marker></defs><g class="pm">${show.sort((a, b) => (!!a.key - !!b.key) || (a.key === "a") - (b.key === "a") || b.pass - a.pass).map(arrow).join("")}</g>`, `${passes.length} passes, ${done} completed`)}
+      <p class="pp-note"><span class="pm-key ok"></span> Completed <span class="pm-key no"></span> Incomplete <span class="pm-key kp"></span> Chance created <span class="pm-key as"></span> Assist</p>
+      <p class="pp-note">Chances created: <b>${keyN}</b>${lineOf(keyN, "kp")}${st?.bc != null ? ` · Big chances created: <b>${st.bc}</b>` : ""} · Assists: <b>${astN}</b>${lineOf(astN, "a")}${st?.bc ? `. ESPN counts big chances but doesn't say which passes they were, so they aren't marked.` : ""}</p>
+      <p class="pp-note">${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%), crosses and free kicks included. ESPN logs where each pass went but not whether it arrived, so that comes from who touched the ball next, and can differ slightly from ESPN's pass count above.</p>`
     : `<p class="pp-note">No passes logged${smState() === "in" ? " yet" : ""}.</p>`;
   // defensive actions: ESPN's play-by-play has tackles won, interceptions, clearances and blocked passes (not recoveries)
   const acts = mine.filter(p => SM_DEF[p.type]), cnt = k => acts.filter(p => p.type === k).length;
@@ -12411,7 +12431,7 @@ function smPlayerMaps(pid, pos) {
     return k === "t" ? `<circle class="t" cx="${x}" cy="${y}" r="1.4">${t}</circle>` : k === "i" ? `<path class="i" d="M${x} ${(+y - 1.7).toFixed(1)}l1.7 1.7l-1.7 1.7l-1.7-1.7z">${t}</path>`
       : k === "c" ? `<rect class="c" x="${(+x - 1.2).toFixed(1)}" y="${(+y - 1.2).toFixed(1)}" width="2.4" height="2.4">${t}</rect>` : `<path class="b" d="M${(+x - 1.3).toFixed(1)} ${(+y - 1.3).toFixed(1)}l2.6 2.6m0-2.6l-2.6 2.6">${t}</path>`; };
   // the total uses ESPN's own counts (its blocks include blocked shots), as Fantasy Premier League does: recoveries count for midfielders and forwards only
-  const st = mine.length ? smPlayerCounted(smMatch(), pid, mine[0].team) : null, rec = (pos === "M" || pos === "F") && st?.rec || 0;
+  const rec = (pos === "M" || pos === "F") && st?.rec || 0;
   const cbit = st && ["clr", "blk", "int", "tkl"].every(k => st[k] != null) ? st.clr + st.blk + st.int + st.tkl : null, dc = cbit == null ? null : cbit + rec;
   const defHtml = acts.length ? `${smPitchSvg(`<g class="dm">${acts.map(mark).join("")}</g>`, `${acts.length} defensive actions`)}
       <p class="pp-note">${Object.entries(SM_DEF).map(([k, [c, , l]]) => `<span class="dm-key ${c}"></span> ${l} ${cnt(k)}`).join(" ")}</p>
