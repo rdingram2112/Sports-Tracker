@@ -2035,6 +2035,10 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .shot text { font: 700 3px var(--font-body); fill: #fff; text-anchor: middle; } .shot .g text { fill: #000; }
 .sh-key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; margin: 0 3px 0 0; } .sh-key.g { background: #f8d800; border-color: #f8d800; } .sh-key.n { margin-left: 12px; }
 @media (max-width: 480px) { #sm-tabs button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
+.pm path { fill: none; stroke-width: .45; } .pm .ok { stroke: #58d854; marker-end: url(#pm-ok); } .pm .no { stroke: #f83800; marker-end: url(#pm-no); } #pm-ok path { fill: #58d854; } #pm-no path { fill: #f83800; }
+.pm-key { display: inline-block; width: 16px; height: 3px; vertical-align: 3px; margin: 0 3px 0 0; } .pm-key.ok { background: #58d854; } .pm-key.no { background: #f83800; margin-left: 12px; }
+.dm .t { fill: #f8d800; } .dm .i { fill: #3cbcfc; } .dm .c { fill: #f878f8; } .dm .b { fill: none; stroke: #fca044; stroke-width: .7; } .dm > * { stroke-linecap: round; }
+.dm-key { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin: 0 2px 0 8px; } .dm-key:first-child { margin-left: 0; } .dm-key.t { background: #f8d800; border-radius: 50%; } .dm-key.i { background: #3cbcfc; transform: rotate(45deg) scale(.8); } .dm-key.c { background: #f878f8; } .dm-key.b { background: linear-gradient(45deg, transparent 40%, #fca044 40% 60%, transparent 60%), linear-gradient(-45deg, transparent 40%, #fca044 40% 60%, transparent 60%); }
 .sh-list { columns: 2; margin: 6px 0 0; padding-left: 24px; font-size: 14px; } .sh-list li { padding: 2px 0; color: var(--muted); } .sh-list b { color: var(--fg); } .sh-list .g b { color: #f8d800; }
 /* match popup */
 #sm-title { display: grid; gap: 2px; }
@@ -12125,7 +12129,7 @@ document.getElementById("view-socplayer").addEventListener("click", e => {
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
-const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all" };
+const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all", pass: "all" };
 const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const smMatch = () => socMatches().find(m => m.id === sm.id) || (socX.matches[sm.id] && { ...socX.matches[sm.id], ...socD().live[sm.id] });
@@ -12289,6 +12293,7 @@ function smPlays() {
         type: i.type?.text || "", text: i.text || "", min: i.clock?.displayValue || "", t: (i.clock?.value || 0) + (i.addedClock?.value || 0), half: i.period?.number || 1,
         team: smRefId(i.team.$ref, "teams"), pid: smRefId(i.participants?.[0]?.athlete?.$ref, "athletes"), goal: !!i.scoringPlay, own: !!i.ownGoal,
         x: i.fieldPositionX, y: i.fieldPositionY, x2: i.fieldPosition2X, y2: i.fieldPosition2Y }));
+      smPassOutcomes(c.list);
     })().catch(() => { c.err = true; }).finally(() => { c.loading = false; if (sm.id === id && smDlg.open) smRepaint(); });
   }
   return c.list;
@@ -12302,6 +12307,20 @@ function smMomentum() {
       .catch(() => { c.err = true; }).finally(() => { c.loading = false; if (sm.id === id && smDlg.open) smRepaint(); });
   }
   return c.list || null;
+}
+/* ESPN logs each pass with where it started and ended but not whether it reached a teammate, so that is read
+   from the next on-ball play: the same side keeping the ball means completed; the other side touching it, an
+   interception or a block means not. Checked against ESPN's own counts over six Premier League matches in
+   December 2026, completion rates came within 1 to 4 points. */
+const SM_PASS = /^(Pass|Cross|Free Kick)$/, SM_PASS_SKIP = /^(Foul|Out|Corner Awarded|Offside|Handball|Attempted tackle|Aerial|Drop of Ball|Start Delay|End Delay|Yellow|Red)/, SM_PASS_LOST = /^(Interception|Blocked Pass)$/;
+const SM_DEF = { "Tackle": ["t", "Tackle", "Tackles"], "Interception": ["i", "Interception", "Interceptions"], "Clear": ["c", "Clearance", "Clearances"], "Blocked Pass": ["b", "Blocked pass", "Blocked passes"] };
+function smPassOutcomes(list) {
+  list.forEach((p, i) => {
+    if (!SM_PASS.test(p.type) || p.x2 == null) return;
+    let j = i + 1; while (list[j] && SM_PASS_SKIP.test(list[j].type)) j++;
+    const n = list[j];
+    p.pass = !n ? null : n.team === p.team && !SM_PASS_LOST.test(n.type);  // null: the last play logged so far
+  });
 }
 const smTouches = list => list.filter(p => !SM_NOTOUCH.test(p.type));
 // a pitch drawn in meters (105 x 68), goals at the left and right
@@ -12368,7 +12387,7 @@ function smMomentumHtml(m, ev) {
 const smName = id => sm.sum?.rosters?.flatMap(r => r.roster || []).find(p => p.athlete.id === id)?.athlete.displayName || "";
 // one player's shots (seen from above the goal he attacks) and touches
 const smShotEnd = p => p.goal ? "Goal" : /Woodwork/.test(p.type) ? "Hit the woodwork" : /On Target|Saved/.test(p.type) ? "Saved" : /Blocked/.test(p.type) ? "Blocked" : /Off Target|Missed/.test(p.type) ? "Off target" : "No goal";
-function smPlayerMaps(pid) {
+function smPlayerMaps(pid, pos) {
   const L = smPlays();
   if (!L) return `<h3 class="mg-h">Heat map</h3><div class="gd-msg">${sm.plays.err ? "ESPN has no touch-by-touch data for this match." : "Loading touches…"}</div>`;
   const mine = L.filter(p => p.pid === pid), shots = mine.filter(p => SM_SHOT.test(p.type) && !p.own), T = smTouches(mine), pts = T.map(p => [p.x * 1.05, (100 - p.y) * 0.68]), th = smThirds(pts), goals = shots.filter(p => p.goal).length;
@@ -12379,7 +12398,28 @@ function smPlayerMaps(pid) {
   const deep = Math.min(53, Math.max(32, ...shots.map(p => sy(p.x) + 4)));
   const shotHtml = shots.length ? `<svg class="hm shot" viewBox="-1 -3 70 ${(deep + 3).toFixed(1)}" role="img" aria-label="${shots.length} shots, ${goals} goals"><rect class="hm-bg" x="0" y="0" width="68" height="53"/><g class="hm-l"><path d="M0 53V0H68V53M13.84 0V16.5H54.16V0M24.84 0V5.5H43.16V0M26.7 16.5A9.15 9.15 0 0 0 41.3 16.5"/><path class="goal" d="M30.34 0V-2H37.66V0"/></g>${order.map(([p, i]) => spot(p, i)).join("")}</svg>
       <p class="pp-note"><span class="sh-key g"></span> Goal <span class="sh-key n"></span> No goal</p><ol class="sh-list">${shots.map(p => `<li class="${p.goal ? "g" : ""}"><b>${smShotEnd(p)}</b> ${esc(p.min)}</li>`).join("")}</ol>` : `<p class="pp-note">No shots in this match.</p>`;
-  return `<h3 class="mg-h">Shots${shots.length ? ` <small class="dim">${shots.length}, ${goals} ${goals === 1 ? "goal" : "goals"}</small>` : ""}</h3>${shotHtml}
+  const passes = mine.filter(p => p.pass != null), done = passes.filter(p => p.pass).length, show = passes.filter(p => sm.pass === "all" || p.pass === (sm.pass === "ok"));
+  const at = (x, y) => `${(x * 1.05).toFixed(1)} ${((100 - y) * 0.68).toFixed(1)}`;
+  const arrow = p => `<path class="${p.pass ? "ok" : "no"}" d="M${at(p.x, p.y)}L${at(p.x2, p.y2)}"><title>${esc(`${p.min} ${p.type === "Pass" ? "Pass" : p.type}, ${p.pass ? "completed" : "incomplete"}`)}</title></path>`;
+  const passHtml = passes.length ? `<div class="mo-seg">${mlbSeg("smpass", [["all", "All"], ["ok", `Completed ${done}`], ["no", `Incomplete ${passes.length - done}`]], sm.pass, "Which passes")}</div>
+      ${smPitchSvg(`<defs><marker id="pm-ok" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-no" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker></defs><g class="pm">${show.sort((a, b) => b.pass - a.pass).map(arrow).join("")}</g>`, `${passes.length} passes, ${done} completed`)}
+      <p class="pp-note"><span class="pm-key ok"></span> Completed <span class="pm-key no"></span> Incomplete · ${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%), crosses and free kicks included. ESPN logs where each pass went but not whether it arrived, so that comes from who touched the ball next, and can differ slightly from ESPN's pass count above.</p>`
+    : `<p class="pp-note">No passes logged${smState() === "in" ? " yet" : ""}.</p>`;
+  // defensive actions: ESPN's play-by-play has tackles won, interceptions, clearances and blocked passes (not recoveries)
+  const acts = mine.filter(p => SM_DEF[p.type]), cnt = k => acts.filter(p => p.type === k).length;
+  const mark = p => { const [x, y] = [p.x * 1.05, (100 - p.y) * 0.68].map(v => v.toFixed(1)), k = SM_DEF[p.type][0], t = `<title>${esc(`${p.min} ${SM_DEF[p.type][1]}`)}</title>`;
+    return k === "t" ? `<circle class="t" cx="${x}" cy="${y}" r="1.4">${t}</circle>` : k === "i" ? `<path class="i" d="M${x} ${(+y - 1.7).toFixed(1)}l1.7 1.7l-1.7 1.7l-1.7-1.7z">${t}</path>`
+      : k === "c" ? `<rect class="c" x="${(+x - 1.2).toFixed(1)}" y="${(+y - 1.2).toFixed(1)}" width="2.4" height="2.4">${t}</rect>` : `<path class="b" d="M${(+x - 1.3).toFixed(1)} ${(+y - 1.3).toFixed(1)}l2.6 2.6m0-2.6l-2.6 2.6">${t}</path>`; };
+  // the total uses ESPN's own counts (its blocks include blocked shots), as Fantasy Premier League does: recoveries count for midfielders and forwards only
+  const st = mine.length ? smPlayerCounted(smMatch(), pid, mine[0].team) : null, rec = (pos === "M" || pos === "F") && st?.rec || 0;
+  const cbit = st && ["clr", "blk", "int", "tkl"].every(k => st[k] != null) ? st.clr + st.blk + st.int + st.tkl : null, dc = cbit == null ? null : cbit + rec;
+  const defHtml = acts.length ? `${smPitchSvg(`<g class="dm">${acts.map(mark).join("")}</g>`, `${acts.length} defensive actions`)}
+      <p class="pp-note">${Object.entries(SM_DEF).map(([k, [c, , l]]) => `<span class="dm-key ${c}"></span> ${l} ${cnt(k)}`).join(" ")}</p>
+      ${dc == null ? "" : `<p class="pp-note">Defensive contributions: <b>${dc}</b> (ESPN's clearances, blocks, interceptions and tackles${rec ? `, plus ${rec} recoveries, which count for midfielders and forwards` : ""}), the way Fantasy Premier League counts them.</p>`}<p class="pp-note">Blocked shots and recoveries aren't on the map: ESPN doesn't log where they happened.</p>`
+    : `<p class="pp-note">No tackles, interceptions, clearances or blocks${smState() === "in" ? " yet" : ""}.</p>`;
+  return `<h3 class="mg-h">Passes <small class="dim">attacking →</small></h3>${passHtml}
+    <h3 class="mg-h">Defensive actions <small class="dim">attacking →</small></h3>${defHtml}
+    <h3 class="mg-h">Shots${shots.length ? ` <small class="dim">${shots.length}, ${goals} ${goals === 1 ? "goal" : "goals"}</small>` : ""}</h3>${shotHtml}
     <h3 class="mg-h">Heat map <small class="dim">attacking →</small></h3>${T.length ? `${smPitchSvg(smHeat(pts), `${T.length} touches: ${th[0]}% in the defensive third, ${th[1]}% in midfield, ${th[2]}% in the attacking third`)}
     <div class="hm-th"><span><b>${th[0]}%</b>Defensive third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>Attacking third</span></div><p class="pp-note">${smHeatKey} ${T.length} touches logged by ESPN.</p>` : `<p class="pp-note">No touches logged yet.</p>`}`;
 }
@@ -12420,11 +12460,11 @@ function renderSocCard() {
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
-      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
+      : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player, pos) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
 smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
-  if (p) { sm.player = p.dataset.smplayer; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
+  if (p) { sm.player = p.dataset.smplayer; sm.pass = "all"; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
   else if (t) { sm.tab = t.dataset.smtab; renderSocMatch(); }
   else if (e.target.closest("button[data-smball]")) { sm.ball = e.target.closest("button[data-smball]").dataset.smball; renderSocMatch(); }
   else if (e.target === smDlg || e.target.closest("#sm-close")) smDlg.close();
@@ -12438,7 +12478,7 @@ const smReadout = e => {
   mo.querySelector(".on")?.classList.remove("on"); c.classList.add("on"); out.textContent = c.dataset.mo;
 };
 for (const t of ["pointermove", "pointerdown"]) smDlg.addEventListener(t, smReadout);
-smCard.addEventListener("click", e => { if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
+smCard.addEventListener("click", e => { const pb = e.target.closest("button[data-smpass]"); if (pb) { sm.pass = pb.dataset.smpass; renderSocCard(); } else if (e.target === smCard || e.target.closest("#sc-close")) smCard.close(); });
 smDlg.addEventListener("close", () => { clearTimeout(sm.timer); sm.player = null; });
 for (const d of [smDlg, smCard]) d.addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
 for (const v of ["soctable", "socfixtures", "socteam", "socplayer"]) {
