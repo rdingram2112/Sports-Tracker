@@ -11833,10 +11833,12 @@ function renderSocTeams() {
 
 /* ---------- player stats ---------- */
 // kind: n = count, x = expected goals and the like (decimals), s = signed, r = rate (the same per 90 or in total)
+// defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards
+const socDC = (o, pos) => ["clr", "blk", "int", "tkl"].some(k => o[k] == null) ? null : o.clr + o.blk + o.int + o.tkl + ((pos === "M" || pos === "F") && o.rec || 0);
 const SOC_PSTATS = {
   att: [["g", "G", "goals", o => o.g, "n", 1], ["xg", "xG", "expected goals", o => o.xg, "x", 1], ["gxg", "G−xG", "finishing", o => o.g - o.xg, "s", 1], ["npxg", "npxG", "no penalties", o => o.npxg, "x", 1], ["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["sh", "SH", "shots", o => o.sh, "n", 1], ["sot", "SOT", "on target", o => o.sot, "n", 1], ["box", "BOX", "opp. box touches", o => o.box, "n", 1]],
   cre: [["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["kp", "CC", "chances created", o => o.kp, "n", 1], ["bc", "BCC", "big chances cr.", o => o.bc, "n", 1], ["f3", "FTP", "final-third passes", o => o.f3, "n", 1], ["prg", "PRG", "prog. carries", o => o.prg, "n", 1], ["drb", "DRB", "dribbles won", o => o.drb, "n", 1], ["cmpp", "CMP%", "passes completed", o => o.pas ? o.cmp / o.pas * 100 : null, "r", 1]],
-  def: [["tkl", "TKL", "tackles", o => o.tkl, "n", 1], ["int", "INT", "interceptions", o => o.int, "n", 1], ["blk", "BLK", "blocks", o => o.blk, "n", 1], ["clr", "CLR", "clearances", o => o.clr, "n", 1], ["rec", "REC", "recoveries", o => o.rec, "n", 1], ["aw", "AER", "aerials won", o => o.aw, "n", 1], ["dup", "DUEL%", "duels won", o => o.du ? o.duw / o.du * 100 : null, "r", 1]],
+  def: [["tkl", "TKL", "tackles", o => o.tkl, "n", 1], ["int", "INT", "interceptions", o => o.int, "n", 1], ["blk", "BLK", "blocks", o => o.blk, "n", 1], ["clr", "CLR", "clearances", o => o.clr, "n", 1], ["rec", "REC", "recoveries", o => o.rec, "n", 1], ["dc", "DC", "def. contrib.", o => socDC(o, o.pos), "n", 1], ["aw", "AER", "aerials won", o => o.aw, "n", 1], ["dup", "DUEL%", "duels won", o => o.du ? o.duw / o.du * 100 : null, "r", 1]],
   gk: [["psx", "PREV", "goals prevented", o => o.xgotc - o.gc, "s", 1], ["svp", "SV%", "save rate", o => o.sv + o.gc ? o.sv / (o.sv + o.gc) * 100 : null, "r", 1], ["sv", "SV", "saves", o => o.sv, "n", 1], ["gc", "GA", "goals against", o => o.gc, "n", -1], ["xgotc", "xGOT", "faced", o => o.xgotc, "x", -1], ["cs", "CS", "clean sheets", o => o.cs, "n", 1]],
   dis: [["fc", "FOUL", "fouls", o => o.fc, "n", -1], ["yc", "YC", "yellow cards", o => o.yc, "n", -1], ["rc", "RC", "red cards", o => o.rc, "n", -1]],
 };
@@ -11846,7 +11848,7 @@ const SOC_POSN = { G: "GK", D: "DF", M: "MF", F: "FW" };
 const SOC_PNOTES = {
   att: "xG adds up how likely each of his shots was to go in; G−xG above zero means he has scored more than his chances were worth.",
   cre: "xA is how likely his passes were to become assists. CC is chances created: passes that led to a shot, assists included. BCC is the big ones, where a goal should be expected.",
-  def: "Defending counts run higher for players whose clubs have less of the ball.",
+  def: "Defending counts run higher for players whose clubs have less of the ball. DC is defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards.",
   gk: "PREV is goals prevented: the expected goals of the on-target shots he faced (xGOT) minus the goals he let in. SV% is saves out of saves plus goals.",
   dis: "Fewer ranks higher in the bars; the list starts with the most.",
 };
@@ -12010,13 +12012,13 @@ const SCP_CARD = {
   F: [["Scoring", [["g", "Goals", scpP90("g"), 2, 1], ["npg", "Goals, no penalties", o => (o.g - o.pkg) / o.min * 90, 2, 1], ["xg", "Expected goals (xG)", scpP90("xg"), 2, 1], ["npxg", "xG, no penalties", scpP90("npxg"), 2, 1], ["sh", "Shots", scpP90("sh"), 2, 1], ["sot", "Shots on target", scpP90("sot"), 2, 1], ["gsh", "Shots that score", scpRate("g", "sh"), "%", 1], ["box", "Touches in opp. box", scpP90("box"), 2, 1]]],
     ["Creating", [["a", "Assists", scpP90("a"), 2, 1], ["xa", "Expected assists (xA)", scpP90("xa"), 2, 1], ["kp", "Chances created", scpP90("kp"), 2, 1], ["bc", "Big chances created", scpP90("bc"), 2, 1], ["prg", "Progressive carries", scpP90("prg"), 2, 1], ["drb", "Dribbles completed", scpP90("drb"), 2, 1]]],
     ["Passing", [["pas", "Passes", scpP90("pas"), 1, 1], ["cmpp", "Passes completed", scpRate("cmp", "pas"), "%", 1], ["f3", "Final-third passes", scpP90("f3"), 2, 1]]],
-    ["Defending", [["tkl", "Tackles", scpP90("tkl"), 2, 1], ["int", "Interceptions", scpP90("int"), 2, 1], ["blk", "Blocks", scpP90("blk"), 2, 1], ["clr", "Clearances", scpP90("clr"), 2, 1], ["rec", "Recoveries", scpP90("rec"), 2, 1], ["dup", "Duels won", scpRate("duw", "du"), "%", 1], ["aw", "Aerials won", scpP90("aw"), 2, 1]]],
+    ["Defending", [["tkl", "Tackles", scpP90("tkl"), 2, 1], ["int", "Interceptions", scpP90("int"), 2, 1], ["blk", "Blocks", scpP90("blk"), 2, 1], ["clr", "Clearances", scpP90("clr"), 2, 1], ["rec", "Recoveries", scpP90("rec"), 2, 1], ["dc", "Def. contributions", o => { const v = socDC(o, o.pos); return v == null || !o.min ? null : v / o.min * 90; }, 2, 1], ["dup", "Duels won", scpRate("duw", "du"), "%", 1], ["aw", "Aerials won", scpP90("aw"), 2, 1]]],
     ["Discipline", [["fc", "Fouls", scpP90("fc"), 2, 0], ["yc", "Yellow cards", scpP90("yc"), 2, 0]]]],
   G: [["Goalkeeping", [["psx", "Goals prevented", o => o.xgotc == null ? null : (o.xgotc - o.gc) / o.min * 90, "s", 1], ["svp", "Shots saved", o => o.sv == null || !(o.sv + o.gc) ? null : o.sv / (o.sv + o.gc) * 100, "%", 1], ["gc", "Goals conceded", scpP90("gc"), 2, 0], ["cs", "Clean sheets", scpRate("cs", "apps"), "%", 1]]],
     ["Passing", [["pas", "Passes", scpP90("pas"), 1, 1], ["cmpp", "Passes completed", scpRate("cmp", "pas"), "%", 1]]]],
 };
 // a stat's value and format in the mode chosen: as is (per 90, or a rate), or the total where there is one
-const SCP_TOTAL = { npg: [o => o.g - o.pkg, 0], psx: [o => o.xgotc == null ? null : o.xgotc - o.gc, "s1"], cs: [o => o.cs, 0] };
+const SCP_TOTAL = { npg: [o => o.g - o.pkg, 0], dc: [o => socDC(o, o.pos), 0], psx: [o => o.xgotc == null ? null : o.xgotc - o.gc, "s1"], cs: [o => o.cs, 0] };
 const scpStat = ([k, label, f, fm, up]) => { const t = scp.mode === "p90" ? null : SCP_TOTAL[k] || (f.key ? [o => o[f.key], /^(x|npx)/.test(k) ? 1 : 0] : null); return [k, label, ...(t || [f, fm]), up]; };
 const scpFmt = (v, f) => f === "s1" ? signed(v, 1) : f === 0 ? Math.round(v).toLocaleString() : f === "%" ? `${v.toFixed(0)}%` : f === "s" ? signed(v, 2) : v.toFixed(f);
 const scpSeason = y => `${y}–${String((y + 1) % 100).padStart(2, "0")}`;
@@ -12080,9 +12082,9 @@ function renderSocPlayer() {
   let log = "";
   if (here && !pick) {
     const ix = Object.fromEntries(P.cols.map((k, i) => [k, i])), M = Object.fromEntries(D.season.matches.map(m => [m.id, m])), mine = P.rows.filter(r => r[1] === id && r[ix.min] > 0).reverse(), shown = scp.all ? mine : mine.slice(0, 10);
-    const cols = gk ? [["sv", "SV"], ["gc", "GA"], ["xgotc", "xGOT", 2], ["cmp", "CMP"], ["pas", "PASS"]] : pos === "D" ? [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["kp", "CC"], ["tkl", "TKL"], ["int", "INT"], ["clr", "CLR"], ["rec", "REC"], ["cmp", "CMP"]] : [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["sot", "SOT"], ["kp", "CC"], ["box", "BOX"], ["drb", "DRB"], ["tkl", "TKL"]];
+    const cols = gk ? [["sv", "SV"], ["gc", "GA"], ["xgotc", "xGOT", 2], ["cmp", "CMP"], ["pas", "PASS"]] : pos === "D" ? [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["kp", "CC"], ["tkl", "TKL"], ["int", "INT"], ["clr", "CLR"], ["rec", "REC"], ["dc", "DC"], ["cmp", "CMP"]] : [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["sot", "SOT"], ["kp", "CC"], ["box", "BOX"], ["drb", "DRB"], ["tkl", "TKL"], ["dc", "DC"]];
     log = `<div class="pp-section"><h2>Matches</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${shown.map(r => { const m = M[r[0]], s = socSide(m, r[2]);
-      return `<tr data-socmatch="${esc(m.id)}" tabindex="0" role="button" aria-label="${esc(`${socFd(m.date)} ${s.home ? "vs" : "at"} ${socTeam(s.opp).name}`)}: match details"><td>${socFd(m.date)}</td><td>${s.home ? "vs" : "at"} ${socLogo(s.opp, 16)} ${esc(socTeam(s.opp).abbr)}</td><td><b class="${s.r === "W" ? "w" : s.r === "L" ? "l" : ""}">${s.r}</b> ${s.gf}–${s.ga}</td><td>${Math.round(r[ix.min])}${r[ix.gs] ? "" : '<small class="dim" title="Came on as a substitute">*</small>'}</td>${cols.map(([k, , d]) => `<td>${r[ix[k]] ? d ? r[ix[k]].toFixed(d) : `<b>${r[ix[k]]}</b>` : `<span class="dim">0</span>`}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+      return `<tr data-socmatch="${esc(m.id)}" tabindex="0" role="button" aria-label="${esc(`${socFd(m.date)} ${s.home ? "vs" : "at"} ${socTeam(s.opp).name}`)}: match details"><td>${socFd(m.date)}</td><td>${s.home ? "vs" : "at"} ${socLogo(s.opp, 16)} ${esc(socTeam(s.opp).abbr)}</td><td><b class="${s.r === "W" ? "w" : s.r === "L" ? "l" : ""}">${s.r}</b> ${s.gf}–${s.ga}</td><td>${Math.round(r[ix.min])}${r[ix.gs] ? "" : '<small class="dim" title="Came on as a substitute">*</small>'}</td>${cols.map(([k, , d]) => { const v = k === "dc" ? socDC(Object.fromEntries(["clr", "blk", "int", "tkl", "rec"].map(x => [x, r[ix[x]]])), pos) : r[ix[k]]; return `<td>${v ? d ? v.toFixed(d) : `<b>${v}</b>` : `<span class="dim">0</span>`}</td>`; }).join("")}</tr>`; }).join("")}</tbody></table></div>
       ${mine.length > 10 ? `<div class="pmore"><button type="button" id="scp-all">${scp.all ? "Show the last 10" : `Show all ${mine.length} matches`}</button></div>` : ""}<p class="pp-note">Tap a match for the line-ups, shots and heat maps. * came on as a substitute.</p></div>`;
   }
 
@@ -12461,8 +12463,7 @@ function renderSocCard() {
   const s = smPlayerCounted(m, sm.player, r.team.id), e = smEvents().by[sm.player], pos = socD().players?.players?.[sm.player]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
   const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
   if (s) s.prev = s.xgotc == null ? null : s.xgotc - s.gc;
-  // defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards
-  if (s) s.dc = ["clr", "blk", "int", "tkl"].some(k => s[k] == null) ? null : s.clr + s.blk + s.int + s.tkl + ((pos === "M" || pos === "F") && s.rec || 0);
+  if (s) s.dc = socDC(s, pos);
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
       <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p></div></div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
