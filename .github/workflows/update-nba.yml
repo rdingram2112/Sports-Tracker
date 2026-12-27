@@ -87,6 +87,11 @@ jobs:
         timeout-minutes: 15
         run: python3 scripts/fetch_soccer_photos.py
 
+      - name: Fetch soccer transfers  # English clubs' moves and fees from Wikipedia, for the Transfers tab
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python3 scripts/fetch_soccer_transfers.py
+
       - name: Update soccer clubs' trophies  # Mondays: Wikipedia asks for slow reading, and trophies are rare
         continue-on-error: true
         timeout-minutes: 15
