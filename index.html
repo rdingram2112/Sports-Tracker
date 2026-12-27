@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,11 +12,11 @@
 <meta name="application-name" content="Sports Tracker">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f6f8">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preload" href="assets/fonts/vt323-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Layout: one working column. View menu + header, the shared window picker, then either the team table or a grid of matchup cards. */
 :root {
@@ -2096,9 +2096,13 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   .fx-n { font-size: 14px; }
 }
 @media (max-width: 560px) { .mt-head .mt-logo { width: 96px; } .mt-head .mt-logo .logo { width: 72px; height: 72px; } }
+/* Explainer paragraphs (what a stat means, where numbers come from, how to use a page) are hidden site-wide.
+   Notes that carry data or a status (no games today, couldn't reach ESPN, contract details, color keys) have .keep.
+   Delete this rule to bring the explanations back. */
+.pp-note:not(.keep), .notes, .pqual.pnote, .cfb-statnote, .gl-allnote, .bt-hint { display: none !important; }
 </style>
-<link rel="stylesheet" href="assets/theme-8bit.css">
-<script src="assets/theme-8bit.js" defer></script>
+<link rel="stylesheet" href="assets/theme-sleek.css">
+<script src="assets/theme-sleek.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -6690,7 +6694,7 @@ function wpChart(data) {
       <path d="${path}" class="wp-line"/>
       ${marks}
     </svg></div>
-    <p class="pp-note">${data.state === "in" ? "Now" : "Final"}: ${esc(lead.abbr)} ${leadPct}%.${marks ? " Dots are scoring plays (tap one for the play)." : ""}${swing && swing.d >= 0.1 ? ` Biggest swing: ${Math.round(swing.d * 100)} points, ${swing.p.per > C.n ? "OT" : C.name(swing.p.per)} ${esc(swing.p.clock)}: ${esc(swing.p.text.slice(0, 90))}${swing.p.text.length > 90 ? "…" : ""}` : ""} Win probability from ESPN.</p></section>`;
+    <p class="pp-note keep">${data.state === "in" ? "Now" : "Final"}: ${esc(lead.abbr)} ${leadPct}%.${swing && swing.d >= 0.1 ? ` Biggest swing: ${Math.round(swing.d * 100)} points, ${swing.p.per > C.n ? "OT" : C.name(swing.p.per)} ${esc(swing.p.clock)}: ${esc(swing.p.text.slice(0, 90))}${swing.p.text.length > 90 ? "…" : ""}` : ""}</p></section>`;
 }
 
 // Available yards in one game from its drives: { gained, avail } for a team. A drive's available yards run from its
@@ -7048,7 +7052,7 @@ function renderStandings() {
     body = `<div class="qblog-wrap st-wrap"><table class="box st-table st-rank">
       <thead><tr><th class="tl">RK</th><th class="tl">Team</th><th>Record</th>${hasPts ? `<th class="dk">PTS</th>` : ""}<th>Last</th></tr></thead>
       <tbody>${pick.ranks.map(r => `<tr><td class="st-rk tl">${r.rank}</td>${teamCell(r, false)}<td>${esc(r.record)}</td>${hasPts ? `<td class="dk">${r.points ? Math.round(r.points).toLocaleString() : ""}${r.first ? `<small> (${r.first})</small>` : ""}</td>` : ""}<td>${move(r)}</td></tr>`).join("")}</tbody></table></div>
-      ${pick.others.length ? `<p class="pp-note">Others receiving votes: ${pick.others.map(o => `${esc(o.name)} ${Math.round(o.points)}`).join(", ")}.</p>` : ""}
+      ${pick.others.length ? `<p class="pp-note keep">Others receiving votes: ${pick.others.map(o => `${esc(o.name)} ${Math.round(o.points)}`).join(", ")}.</p>` : ""}
       <p class="pp-note">${hasPts ? "PTS is poll points (first-place votes in parentheses). " : ""}Last shows movement from the previous poll.</p>`;
   } else {
     let groups = c.standings;
@@ -7179,7 +7183,7 @@ function renderFavs() {
         <div class="open-hint">${g.state === "pre" ? [g.tv, g.line].filter(Boolean).map(esc).join(" · ") || "Preview" : "Game, plays & box score"} ›</div></article>`;
     }).join("");
   }
-  const noneHtml = none.length ? `<p class="pp-note">No game ${fv.day === 0 ? "today" : "this day"}: ${none.map(f => `${esc(f.name)} (${FAV_LG[f.lg].name}${f.note ? `, ${f.note}` : ""})`).join(", ")}.</p>` : "";
+  const noneHtml = none.length ? `<p class="pp-note keep">No game ${fv.day === 0 ? "today" : "this day"}: ${none.map(f => `${esc(f.name)} (${FAV_LG[f.lg].name}${f.note ? `, ${f.note}` : ""})`).join(", ")}.</p>` : "";
   // Manage favorites and their alerts
   const tl = fv.teamLists[fv.addLg];
   if (!tl) loadTeamList(fv.addLg);
@@ -7272,10 +7276,10 @@ async function pushTest() {
 function pushPanel() {
   const on = load("st.pushOn", false) === true;
   let body;
-  if (!PUSH_API) body = `<p class="pp-note">Alerts aren't connected yet: the alerts server (a free Cloudflare Worker) hasn't been set up.</p>`;
-  else if (!pushSupported()) body = `<p class="pp-note">${/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? "On iPhone, alerts work from the Home Screen app: in Safari tap Share → Add to Home Screen, then open Sports Tracker from your Home Screen and come back here." : "This browser doesn't support web notifications."}</p>`;
+  if (!PUSH_API) body = `<p class="pp-note keep">Alerts aren't connected yet: the alerts server (a free Cloudflare Worker) hasn't been set up.</p>`;
+  else if (!pushSupported()) body = `<p class="pp-note keep">${/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? "On iPhone, alerts work from the Home Screen app: in Safari tap Share → Add to Home Screen, then open Sports Tracker from your Home Screen and come back here." : "This browser doesn't support web notifications."}</p>`;
   else body = `<div class="fav-push">${on ? `<button type="button" class="pp-back" id="push-test">Send a test</button><button type="button" class="pp-back" id="push-off">Turn off on this device</button>`
-      : `<button type="button" class="pp-back push-on" id="push-on"${push.busy ? " disabled" : ""}>🔔 Turn on alerts</button>`}</div>${push.status ? `<p class="pp-note">${esc(push.status)}</p>` : ""}
+      : `<button type="button" class="pp-back push-on" id="push-on"${push.busy ? " disabled" : ""}>🔔 Turn on alerts</button>`}</div>${push.status ? `<p class="pp-note keep">${esc(push.status)}</p>` : ""}
       <p class="pp-note">Alerts follow the checkboxes above and update when you change them. They come from a server that checks ESPN every minute, so they can lag the broadcast by a minute or so.</p>`;
   return `<h3 class="ct-rec-h">Notifications</h3>${body}`;
 }
@@ -9065,7 +9069,7 @@ function payPlayersHtml(d) {
     rows.slice(0, 150).map((r, i) => `<tr><td class="lw-rk">${i + 1}</td><td class="pay-who">${r.id ? headshot(r.id, r.name) : `<span class="shot noimg" data-init="${esc(initials(r.name))}"></span>`}<span>${
       r.id ? `<button type="button" data-payplayer="${esc(r.id)}">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>`}<small><button type="button" data-payteam="${esc(r.abbr)}">${esc(r.abbr)}</button>${r.pos ? " · " + esc(r.pos) : ""}</small></span></td>${
       cols.map(([k]) => `<td class="${k === pay.psort ? "on" : ""}">${fmt(r, k)}</td>`).join("")}<td class="pay-opts">${optTxt(r) || "—"}</td></tr>`).join("")}</tbody></table></div>
-  <p class="pp-note">${PAY_LEGEND}</p>
+  <p class="pp-note keep">${PAY_LEGEND}</p>
   <p class="pp-note">The league's 150 biggest ${d.years[0]} salaries (dead money left out). Years counts seasons left on the deal including this one, option years included; Total left adds them all up, Guaranteed is only the money that can't be taken away. Tap a column to sort, a player for his page or a team for its salary sheet.</p>`;
 }
 
@@ -9092,8 +9096,8 @@ function payTeamHtml(d, abbr) {
     ${payBar(total, c, false)}
     <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${live.map(p => row(p, false)).join("")}${
       dead.length ? `<tr class="pay-sub"><td colspan="${yrs.length + 4}">Dead money — waived or bought-out players still being paid</td></tr>${dead.map(p => row(p, true)).join("")}` : ""}${totals}</tbody></table></div>
-    ${twoWay.length ? `<p class="pp-note"><b>Two-way / unsigned salary:</b> ${twoWay.map(p => p[0] ? `<button type="button" class="pay-inl" data-payplayer="${esc(p[0])}">${esc(p[1])}</button>` : esc(p[1])).join(", ")}.</p>` : ""}
-    <p class="pp-note">${PAY_LEGEND} Guaranteed is the money left that the team owes even if it cuts him. Later seasons show what's committed so far; the cap lines are for ${d.years[0]}. Tax estimate uses the non-repeater rates.</p>
+    ${twoWay.length ? `<p class="pp-note keep"><b>Two-way / unsigned salary:</b> ${twoWay.map(p => p[0] ? `<button type="button" class="pay-inl" data-payplayer="${esc(p[0])}">${esc(p[1])}</button>` : esc(p[1])).join(", ")}.</p>` : ""}
+    <p class="pp-note keep">${PAY_LEGEND}</p><p class="pp-note">Guaranteed is the money left that the team owes even if it cuts him. Later seasons show what's committed so far; the cap lines are for ${d.years[0]}. Tax estimate uses the non-repeater rates.</p>
   </div>`;
 }
 
@@ -9153,9 +9157,9 @@ function renderContract(id) {
     rows.map(r => `<tr class="${r.season === d.years[0] ? "ct-cur" : r.future ? "ct-fut" : ""}"><td>${r.season}${r.future ? ' <small class="ct-tag">upcoming</small>' : ""}</td><td>${teamCell(r)}</td><td${payOptCls(r.opt)}>${payM(r.sal)}</td><td>${
       NBA_CAP_HIST[r.season] ? (r.sal / NBA_CAP_HIST[r.season] * 100).toFixed(1) + "%" : "—"}</td></tr>`).join("")}
     <tr class="ct-tot"><td><b>Career</b></td><td></td><td><b>${payM(earned + ahead)}</b></td><td></td></tr></tbody></table></div>
-    ${deadRows.length ? `<p class="pp-note">Also still owed ${deadRows.map(x => `${payM(x.sal)} by ${esc(d.teams[x.abbr]?.short || x.abbr)}`).join(", ")} this season (waived or bought out).</p>` : ""}
-    ${notes.length ? `<p class="pp-note">${notes.map(esc).join(" ")}</p>` : ""}
-    ${opts.length ? `<p class="pp-note">${PAY_LEGEND}</p>` : ""}
+    ${deadRows.length ? `<p class="pp-note keep">Also still owed ${deadRows.map(x => `${payM(x.sal)} by ${esc(d.teams[x.abbr]?.short || x.abbr)}`).join(", ")} this season (waived or bought out).</p>` : ""}
+    ${notes.length ? `<p class="pp-note keep">${notes.map(esc).join(" ")}</p>` : ""}
+    ${opts.length ? `<p class="pp-note keep">${PAY_LEGEND}</p>` : ""}
     <p class="pp-note">Past seasons are what he was paid (from Basketball-Reference); this season and the years ahead come from the contract tracker on the Payroll tab${myTeam ? ` (<a href="#payroll" data-ctteam="${esc(myTeam)}">${esc(d.teams[myTeam].short)} salary sheet</a>)` : ""}. % of cap uses that season's salary cap. Career adds past earnings and the money still to come.</p>`;
 }
 document.getElementById("contract-box").addEventListener("click", e => {
@@ -10859,8 +10863,8 @@ function renderMlbPlayer() {
       const hitY = !!ph && (!pitY || bio.pos === "TWP" || ph.pa >= 100);
       if (!PY) html += mlbPctCard(kinds[0] || "hit", id, year);
       else for (const k of order) if (k === "pit" ? pitY : hitY) html += mlbPctCard(k, id, year);
-      if (active) html += `<p class="pp-note mp-past">Showing ${year}. The pitch arsenal is for ${S.season} only; pick ${S.season} to see it.</p>`;
-    } else if (active) html += `<p class="pp-note mp-past">Showing ${year}. Percentiles start in ${MLB_PCTL_FIRST} (the Statcast era) and the pitch arsenal is for ${S.season} only.</p>`;
+      if (active) html += `<p class="pp-note keep mp-past">Showing ${year}. The pitch arsenal is for ${S.season} only; pick ${S.season} to see it.</p>`;
+    } else if (active) html += `<p class="pp-note keep mp-past">Showing ${year}. Percentiles start in ${MLB_PCTL_FIRST} (the Statcast era) and the pitch arsenal is for ${S.season} only.</p>`;
     html += kinds.map(k => mlbSplitsHtml(k, id, year, lbl(k))).join("");
     for (const k of order) if ((k === "pit" && (showPit || pRow)) || (k === "hit" && (showHit || (hRow && !isPit)))) html += mlbCareerHtml(k, id);
   }
@@ -11077,14 +11081,14 @@ function npayTeamHtml(d, abbr) {
   const head = `<tr><th>Player</th>${ys.map((y, i) => used[i] ? `<th>${y}</th>` : "").join("")}<th>Base</th><th>Prorated bonus</th><th>Gtd salary</th><th>Dead if cut</th><th>Cap savings</th></tr>`;
   const span = used.filter(Boolean).length + 6;
   const deadRows = t.dead.filter(x => x[1].some(v => v)).sort((a, b) => (b[1][0] || 0) - (a[1][0] || 0));
-  const list = (title, arr) => arr.length ? `<p class="pp-note"><b>${title} (${payM(arr.reduce((s, x) => s + (x[1] || 0), 0))}):</b> ${arr.map(([n, v]) => `${esc(n)} ${payM(v)}`).join(", ")}.</p>` : "";
+  const list = (title, arr) => arr.length ? `<p class="pp-note keep"><b>${title} (${payM(arr.reduce((s, x) => s + (x[1] || 0), 0))}):</b> ${arr.map(([n, v]) => `${esc(n)} ${payM(v)}`).join(", ")}.</p>` : "";
   return `<div class="pay-team">
     <div class="pay-head"><button type="button" class="pay-back" data-npayback>← All teams</button>
       <span class="pay-tn big">${payTeamLogo(t)}<span><b>${esc(t.name)}</b>${payBadge(st)}</span></span>
       <a href="#${fbHash("team-" + t.id)}" class="pay-link">Team page →</a></div>
     <div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
     <div class="npay-cutbar"><span>If cut</span><div class="seg" role="group" aria-label="When he's released">${[["pre", "Before June 1"], ["post", "After June 1"]].map(([k, l]) => `<button type="button" data-npaycut="${k}" aria-pressed="${npay.cut === k}">${l}</button>`).join("")}</div></div>
-    <p class="pp-note npay-legend">${NPAY_CUT_LEGEND}</p>
+    <p class="pp-note keep npay-legend">${NPAY_CUT_LEGEND}</p>
     <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${players.map(row).join("")}${
       deadRows.length ? `<tr class="pay-sub"><td colspan="${span}">Dead money — released or traded players still counting against the cap</td></tr>${deadRows.map(([n, v]) => `<tr><td class="pay-who"><span class="shot noimg" data-init="${esc(initials(n))}"></span><span><b>${esc(n)}</b></span></td>${
         ys.map((y, i) => used[i] ? `<td>${v[i] == null ? "" : payM(v[i])}</td>` : "").join("")}<td colspan="5"></td></tr>`).join("")}` : ""}
@@ -11221,8 +11225,8 @@ function mpayTeamHtml(d, abbr) {
     <div class="qblog-wrap"><table class="box qblog pay-tbl pay-sheet"><thead>${head}</thead><tbody>${signed.map(row).join("")}${
       pre.length ? `<tr class="pay-sub"><td colspan="${span}">Pre-arbitration — paid near the league minimum until arbitration</td></tr>${pre.map(row).join("")}` : ""}${
       tot("Est. payroll", t.payroll)}${tot("CBT payroll", t.cbt)}</tbody></table></div>
-    ${t.other.length ? `<p class="pp-note"><b>Other payments:</b> ${t.other.map(([desc, y, amt]) => `${esc(desc)} (${y}: ${amt < 0 ? "−" : ""}${payM(Math.abs(amt))})`).join("; ")}.</p>` : ""}
-    <p class="pp-note">${MPAY_LEGEND}</p>
+    ${t.other.length ? `<p class="pp-note keep"><b>Other payments:</b> ${t.other.map(([desc, y, amt]) => `${esc(desc)} (${y}: ${amt < 0 ? "−" : ""}${payM(Math.abs(amt))})`).join("; ")}.</p>` : ""}
+    <p class="pp-note keep">${MPAY_LEGEND}</p>
     <p class="pp-note">Season totals are FanGraphs' estimates, including arbitration projections, pre-arb salaries, benefits and other payments. CBT hit is the contract's average annual value. The bar marks the ${d.cbt.season} tax line and, $20M apart after it, the three surcharge tiers.</p>
   </div>`;
 }
@@ -11252,10 +11256,10 @@ function mlbContractHtml(id) {
     ["Paid on this deal", earned ? payM(earned) : "—"], ["Service time", me[9] ? `${me[9]} yrs` : "—"], ["Type", me[10] || "—"]];
   return `<div class="pp-section"><div class="pp-section-head"><h2>Contract</h2><span class="ct-tm">${mlbLogo(team, 20)}<a href="#mlbpayroll" data-mpayteamlink="${esc(team)}">${esc(mlbTeam(team).short || team)} payroll</a></span></div>
     <div class="ct"><div class="pay-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join("")}</div>
-    <p class="pp-note"><b>${esc(me[7] || "")}</b>${(me[8] || []).length ? " · " + me[8].map(esc).join(" · ") : ""}</p>
+    <p class="pp-note keep"><b>${esc(me[7] || "")}</b>${(me[8] || []).length ? " · " + me[8].map(esc).join(" · ") : ""}</p>
     <div class="table-box ct-box"><table class="ptable"><thead><tr><th>Season</th><th>Salary</th><th>Status</th></tr></thead><tbody>${
       rows.map(r => `<tr class="${r.y === d.season ? "ct-cur" : r.past ? "" : r.y > d.season ? "ct-fut" : ""}"><td>${r.y}</td>${mpayCell(r.s, r.k, d.types)}<td>${r.past ? "Paid" : esc(d.types[r.k] || "")}</td></tr>`).join("")}</tbody></table></div>
-    <p class="pp-note">${MPAY_LEGEND}</p>
+    <p class="pp-note keep">${MPAY_LEGEND}</p>
     <p class="pp-note">From FanGraphs' RosterResource. Earlier seasons are the ones already played on this contract; salaries in arbitration years are projections until he signs or goes to a hearing.</p></div></div>`;
 }
 document.getElementById("mp-body").addEventListener("click", e => {
@@ -11336,7 +11340,7 @@ function mdepTeamHtml(d, abbr) {
       ${mdepSelect(d, abbr, "mdep-team")}
       <span class="mdep-links"><a href="#mlbteam-${esc(abbr)}" class="pay-link">Team page →</a><button type="button" class="pay-inl" data-mdepfarm="${esc(abbr)}">Farm system →</button></span></div>
     ${tiles}
-    ${d.offseason ? `<p class="pp-note mdep-off">It's the offseason: this is FanGraphs' projected Opening Day roster, and it changes with every signing, trade and injury.</p>` : ""}
+    ${d.offseason ? `<p class="pp-note keep mdep-off">It's the offseason: this is FanGraphs' projected Opening Day roster, and it changes with every signing, trade and injury.</p>` : ""}
     <div class="pp-section"><h2>Projected lineup</h2><div class="mdep-top">${mdepField(t)}${lineup}</div>
       <p class="pp-note">Batting order and positions from FanGraphs' RosterResource. vsR / vsL: a platoon, starting against right- or left-handed pitchers. Under each name on the field: his platoon partner and the next players who can cover the position. Stats are FanGraphs' full-season projections.</p></div>
     <div class="pp-section"><h2>Bench</h2>${bench}</div>
@@ -11750,7 +11754,7 @@ function renderSocFixtures() {
   const days = [];
   for (const m of list) { const d = socLocalDay(m.date); if (days.at(-1)?.d !== d) days.push({ d, ms: [] }); days.at(-1).ms.push(m); }
   const clubs = Object.entries(D.season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
-  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>${socf.team === "all" ? "" : `<p class="pp-note">${note || "Every competition except friendlies."}</p>`}
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], socf.tab, "Fixtures or results")}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>${socf.team === "all" ? "" : `${note ? `<p class="pp-note keep">${note}</p>` : ""}`}
     ${days.map(g => { const l = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${l.sub || l.main}` : l.sub && l.main !== "Today" ? `${l.main} · ${l.sub}` : l.sub || l.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(m => socFxRow(m)).join("")}</div></section>`; }).join("") || `<div class="gd-msg">No ${socf.tab === "res" ? "results yet" : "matches left this season"}.</div>`}
     ${total > list.length || socf.more ? `<div class="pmore"><button type="button" id="socf-more">${socf.more ? "Show fewer" : `Show all ${total} matches`}</button></div>` : ""}`;
 }
@@ -11919,7 +11923,7 @@ function socTrophies(id) {
   const won = c.won, last = y => y.length ? y.reduce((a, b) => b.slice(0, 4) >= a.slice(0, 4) ? b : a) : "", sum = won.reduce((n, w) => n + w[2], 0);
   const tile = ([k, name, n, ys]) => `<li class="tc-${k}" title="${esc(name)}: ${esc(ys.join(", "))}">${TC_CUP}<b>${n}</b><span>${esc(k === "l1" || k === "l2" ? TC_LABEL[k] : TC_LABEL[k] || name)}</span><small>${k === "l1" || k === "l2" ? esc(name.split(" / ")[0]) + "<br>" : ""}${ys.length ? `${n > 1 ? "Last " : ""}${esc(last(ys))}` : ""}</small></li>`;
   return `<section class="sct-trophies" aria-label="Trophy case"><h2>Trophy case${sum ? ` <small>${sum} major ${sum === 1 ? "trophy" : "trophies"}</small>` : ""}</h2>${won.length ? `<ul>${won.map(tile).join("")}</ul>
-    <details id="sct-tc"${sct.tc ? " open" : ""}><summary>Every winning season</summary><dl>${won.map(([, name, n, ys]) => `<dt>${esc(name)} (${n})</dt><dd>${esc(ys.join(", "))}</dd>`).join("")}</dl></details>` : `<p class="pp-note">No top-two-division titles, national cups or European trophies yet.</p>`}
+    <details id="sct-tc"${sct.tc ? " open" : ""}><summary>Every winning season</summary><dl>${won.map(([, name, n, ys]) => `<dt>${esc(name)} (${n})</dt><dd>${esc(ys.join(", "))}</dd>`).join("")}</dl></details>` : `<p class="pp-note keep">No top-two-division titles, national cups or European trophies yet.</p>`}
     <p class="pp-note">From <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(c.wiki.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA).</p></section>`;
 }
 const SOC_PCOLS = [["apps", "GP", "matches", o => o.apps, "t", 1], ["min", "MIN", "minutes", o => o.min, "t", 1]];
@@ -11987,7 +11991,7 @@ function renderSocTeam() {
     <div class="pp-section"><h2>In the table</h2>${tiles}</div>
     <div class="pp-section"><h2>Team stats</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctwin", SOC_WINDOWS, S.win, "Matches counted for team and player stats")}</div>${cards ? `<div class="sct-cards" style="--tc:${smColor(id)}">${cards}</div><p class="pp-note">Totals over ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, ranked against the other clubs (green top ${socBand(n)}, red bottom ${socBand(n)}). Possession is the average per match. Possession, passes and tackles are a matter of style, so they carry no color.</p>` : `<div class="gd-msg">No matches yet.</div>`}</div>
     <div class="pp-section"><h2>Players</h2><div class="cfb-controls mlb-controls">${mlbSeg("sctmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}${mlbSel("sct-group", "Stats", SOC_PGROUPS, S.group)}</div>${players}</div>
-    <div class="pp-section"><h2>Matches</h2><p class="pp-note">${own.note || "Every competition except friendlies."}</p>${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
+    <div class="pp-section"><h2>Matches</h2>${own.note ? `<p class="pp-note keep">${own.note}</p>` : ""}${block("Playing now", now)}${block("Next up", next)}${block("Latest results", last)}<div class="pmore"><button type="button" id="sct-fix">All fixtures and results</button></div></div>`;
   updateFit();
   const tb = box.querySelector(".table-box"); if (tb && left) tb.scrollLeft = left;
 }
@@ -12076,7 +12080,7 @@ function renderSocPlayer() {
   const card = `<div class="pp-section"><div class="pp-section-head"><h2>Percentiles</h2>${mlbSeg("scpmode", [["tot", "Totals"], ["p90", "Per 90"]], scp.mode, "Totals or per 90 minutes")}${pick ? "" : mlbSeg("scpwin", SOC_WINDOWS, scp.win, "Matches counted")}</div>
     ${opts.length > 1 ? `<div class="cfb-controls mlb-controls">${mlbSel("scp-pick", "Season", opts, pick ? key(pick) : "")}</div>` : ""}
     ${body ? `<div class="sv-card">${body}</div>` : `<div class="gd-msg">No minutes in ${scp.win === "season" ? "this season" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}.</div>`}
-    ${me ? `<p class="pp-note">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}. ${scp.mode === "p90" ? "Numbers on the right are per 90 minutes, or a rate." : "Numbers on the right are totals (or a rate), and players are ranked on them, so more minutes help; Per 90 evens that out."} ${me.q ? `Percentiles are among ${pool ? `the ${pool} ` : ""}${who} with at least ${SOC_QUAL} minutes per club match in this competition: red is better, blue worse; for fouls, cards and goals conceded, fewer is better.` : `Too few minutes to be ranked (it takes ${SOC_QUAL} per club match).`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
+    ${me ? `<p class="pp-note keep">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}.${me.q ? "" : ` Too few minutes to be ranked.`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
 
   // this season's matches
   let log = "";
@@ -12236,8 +12240,8 @@ function smPitchHtml(rosters, ev) {
 }
 function smSubsHtml(rosters, ev) {
   return `<div class="sm-two">${rosters.map(r => { const on = r.roster.filter(p => !p.starter && p.subbedIn).sort((a, b) => parseInt(ev.by[a.athlete.id]?.on) - parseInt(ev.by[b.athlete.id]?.on)), un = r.roster.filter(p => !p.starter && !p.subbedIn);
-    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span></button>`; }).join("") || `<p class="pp-note">None used${smState() === "in" ? " yet" : ""}.</p>`}
-      ${un.length ? `<p class="pp-note">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
+    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span></button>`; }).join("") || `<p class="pp-note keep">None used${smState() === "in" ? " yet" : ""}.</p>`}
+      ${un.length ? `<p class="pp-note keep">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
 }
 const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penalties", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"], ["bcm", "Big chances missed"],
   ["box", "Touches in opposition box"], ["poss", "Possession", "%"], ["pas", "Passes"], ["cmpp", "Passes completed", "%"], ["f3", "Final-third entries"], ["cor", "Corners"], ["tkl", "Tackles"], ["int", "Interceptions"], ["sv", "Saves"], ["fc", "Fouls"], ["yc", "Yellow cards"], ["rc", "Red cards"]];
@@ -12256,7 +12260,7 @@ function smTeamHtml(m) {
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
   for (const t of T) t.cmpp = t.pas ? t.cmp / t.pas * 100 : 0;
   const thin = smThin(T);
-  return (thin ? `<p class="pp-note">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
+  return (thin ? `<p class="pp-note keep">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
     (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
 const SM_COLS = [["min", "MIN"], ["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["kp", "CC"], ["bc", "BCC"], ["box", "BOX"], ["pas", "PASS"], ["cmpp", "CMP%", "%"]];
@@ -12394,7 +12398,7 @@ function smMomentumHtml(m, ev) {
       <div class="hm-cap"><span>${socLogo(m.h, 18)} ${name(m.h)} attack →</span><span>← ${name(m.a)} attack ${socLogo(m.a, 18)}</span></div>
       ${smPitchSvg(smHeat(pts) + (live ? `<g class="hm-ball"><circle cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="1.5"/><circle class="ring" cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="3"/></g>` : ""), `Where the ball was: ${th[0]}% in ${socTeam(m.h).short}'s third, ${th[1]}% in midfield, ${th[2]}% in ${socTeam(m.a).short}'s third`)}
       <div class="hm-th"><span><b>${th[0]}%</b>${name(m.h)}'s third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>${name(m.a)}'s third</span></div>
-      <p class="pp-note">${smHeatKey} ${live ? `White dot: the last touch ESPN has logged${who ? `, by ${esc(who)}` : ""} (${esc(last.min)}). ` : ""}Where every touch by either side happened.${live ? " Read again every 30 seconds." : ""}</p>`;
+      <p class="pp-note keep">${smHeatKey} ${live ? `White dot: the last touch ESPN has logged${who ? `, by ${esc(who)}` : ""} (${esc(last.min)}). ` : ""}</p>`;
   }
   return `<h3 class="mg-h">Momentum by minute</h3>${bars}<p class="pp-note">ESPN's reading of who was on top each minute: the taller the bar, the stronger the spell. ⚽ marks goals, on the scoring side.</p><h3 class="mg-h">Where the ball was</h3>${ball}`;
 }
@@ -12411,7 +12415,7 @@ function smPlayerMaps(pid) {
   const order = shots.map((p, i) => [p, i]).sort((a, b) => a[0].goal - b[0].goal);  // goals drawn last, on top
   const deep = Math.min(53, Math.max(32, ...shots.map(p => sy(p.x) + 4)));
   const shotHtml = shots.length ? `<svg class="hm shot" viewBox="-1 -3 70 ${(deep + 3).toFixed(1)}" role="img" aria-label="${shots.length} shots, ${goals} goals"><rect class="hm-bg" x="0" y="0" width="68" height="53"/><g class="hm-l"><path d="M0 53V0H68V53M13.84 0V16.5H54.16V0M24.84 0V5.5H43.16V0M26.7 16.5A9.15 9.15 0 0 0 41.3 16.5"/><path class="goal" d="M30.34 0V-2H37.66V0"/></g>${order.map(([p, i]) => spot(p, i)).join("")}</svg>
-      <p class="pp-note"><span class="sh-key g"></span> Goal <span class="sh-key n"></span> No goal</p><ol class="sh-list">${shots.map(p => `<li class="${p.goal ? "g" : ""}"><b>${smShotEnd(p)}</b> ${esc(p.min)}</li>`).join("")}</ol>` : `<p class="pp-note">No shots in this match.</p>`;
+      <p class="pp-note keep"><span class="sh-key g"></span> Goal <span class="sh-key n"></span> No goal</p><ol class="sh-list">${shots.map(p => `<li class="${p.goal ? "g" : ""}"><b>${smShotEnd(p)}</b> ${esc(p.min)}</li>`).join("")}</ol>` : `<p class="pp-note keep">No shots in this match.</p>`;
   const passes = mine.filter(p => p.pass != null), done = passes.filter(p => p.pass).length, keyN = passes.filter(p => p.key).length, astN = passes.filter(p => p.key === "a").length;
   const show = passes.filter(p => sm.pass === "all" || (sm.pass === "key" ? p.key : p.pass === (sm.pass === "ok")));
   const st = mine.length ? smPlayerCounted(smMatch(), pid, mine[0].team) : null;
@@ -12420,14 +12424,14 @@ function smPlayerMaps(pid) {
   const lineOf = (n, k) => st?.[k] != null && st[k] !== n ? ` on the map, ${st[k]} by ESPN's count` : "";
   const passHtml = passes.length ? `<div class="mo-seg">${mlbSeg("smpass", [["all", "All"], ["ok", `Completed ${done}`], ["no", `Incomplete ${passes.length - done}`], ...(keyN ? [["key", `Chances ${keyN}`]] : [])], sm.pass, "Which passes")}</div>
       ${smPitchSvg(`<defs><marker id="pm-ok" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-no" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-kp" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L6 3L0 6z"/></marker><marker id="pm-as" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L6 3L0 6z"/></marker></defs><g class="pm">${show.sort((a, b) => (!!a.key - !!b.key) || (a.key === "a") - (b.key === "a") || b.pass - a.pass).map(arrow).join("")}</g>`, `${passes.length} passes, ${done} completed`)}
-      <p class="pp-note"><span class="pm-key ok"></span> Completed <span class="pm-key no"></span> Incomplete <span class="pm-key kp"></span> Chance created <span class="pm-key as"></span> Assist</p>
-      <p class="pp-note">Chances created: <b>${keyN}</b>${lineOf(keyN, "kp")}${st?.bc != null ? ` · Big chances created: <b>${st.bc}</b>` : ""} · Assists: <b>${astN}</b>${lineOf(astN, "a")}${st?.bc ? `. ESPN counts big chances but doesn't say which passes they were, so they aren't marked.` : ""}</p>
-      <p class="pp-note">${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%), crosses and free kicks included. ESPN logs where each pass went but not whether it arrived, so that comes from who touched the ball next, and can differ slightly from ESPN's pass count above.</p>`
-    : `<p class="pp-note">No passes logged${smState() === "in" ? " yet" : ""}.</p>`;
+      <p class="pp-note keep"><span class="pm-key ok"></span> Completed <span class="pm-key no"></span> Incomplete <span class="pm-key kp"></span> Chance created <span class="pm-key as"></span> Assist</p>
+      <p class="pp-note keep">Chances created: <b>${keyN}</b>${lineOf(keyN, "kp")}${st?.bc != null ? ` · Big chances created: <b>${st.bc}</b>` : ""} · Assists: <b>${astN}</b>${lineOf(astN, "a")}</p>
+      <p class="pp-note keep">${done} of ${passes.length} completed (${Math.round(done / passes.length * 100)}%).</p>`
+    : `<p class="pp-note keep">No passes logged${smState() === "in" ? " yet" : ""}.</p>`;
   return `<h3 class="mg-h">Passes <small class="dim">attacking →</small></h3>${passHtml}
     <h3 class="mg-h">Shots${shots.length ? ` <small class="dim">${shots.length}, ${goals} ${goals === 1 ? "goal" : "goals"}</small>` : ""}</h3>${shotHtml}
     <h3 class="mg-h">Heat map <small class="dim">attacking →</small></h3>${T.length ? `${smPitchSvg(smHeat(pts), `${T.length} touches: ${th[0]}% in the defensive third, ${th[1]}% in midfield, ${th[2]}% in the attacking third`)}
-    <div class="hm-th"><span><b>${th[0]}%</b>Defensive third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>Attacking third</span></div><p class="pp-note">${smHeatKey} ${T.length} touches logged by ESPN.</p>` : `<p class="pp-note">No touches logged yet.</p>`}`;
+    <div class="hm-th"><span><b>${th[0]}%</b>Defensive third</span><span><b>${th[1]}%</b>Midfield</span><span><b>${th[2]}%</b>Attacking third</span></div><p class="pp-note keep">${smHeatKey} ${T.length} touches logged by ESPN.</p>` : `<p class="pp-note keep">No touches logged yet.</p>`}`;
 }
 function renderSocMatch() {
   const m = smMatch(), body = document.getElementById("sm-body"), st = smState();

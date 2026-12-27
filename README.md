@@ -25,14 +25,15 @@ Soccer has a second row of tabs, one per competition: **Premier League** (`epl`)
 
 `scripts/fetch_soccer.py` (part of the daily update) writes, for each competition, `data/epl/season.json` (fixtures, results, team stats per match) and `data/epl/players.json` (one line per player per match). `scripts/fetch_soccer_careers.py` writes the player pages' past seasons (2015–16 on) with percentiles to `data/soccer/`; finished seasons are downloaded once, and expected goals start in 2026–27, when ESPN began publishing them. `scripts/fetch_soccer_photos.py` lists the players ESPN has a photo of in `data/epl/photos.json`. `fetch_soccer.py` keeps finished matches and only reads new ones and the last three days'. To add a league, add it to `LEAGUES` there and to `SOC_LEAGUES` in `index.html`, then run `scripts/fetch_team_colors.py`. The FA Cup has only `data/facup/season.json` (rounds and ties). `scripts/fetch_soccer_honours.py` (Mondays) reads each club's honours from its English Wikipedia article into `data/soccer/honours.json` for the trophy case on club pages; a club whose list suddenly looks wrong keeps its old one, and the log says so.
 
-## 8-bit theme
+## Sleek theme
 
-The whole site uses an 8-bit look from `assets/theme-8bit.css` (loaded after the page's own styles) and `assets/theme-8bit.js`:
-- **Pixel fonts**: VT323 for text and numbers, Press Start 2P for the logo, titles, tabs and labels, served from `assets/fonts/`.
-- **Team colors**: each team's ESPN color, snapped to the NES console palette, shows as a bar under its logo and down the left edge of its row. The colors come from `data/team_colors.json`, built by `scripts/fetch_team_colors.py` (run it by hand when teams change colors; it isn't part of the daily update).
-- **Live drive tracker**: NFL and college football live score cards show a strip of field with the ball, the line of scrimmage, the first-down line and which way the offense is going, from ESPN's live scoreboard. The game popup's field uses the same palette.
+The whole site uses a clean, light look from `assets/theme-sleek.css` (loaded after the page's own styles) and `assets/theme-sleek.js`:
+- **Type**: Inter for text and Inter Tight for titles and scores, self-hosted variable fonts in `assets/fonts/`, with tabular numbers so columns line up.
+- **Look**: white cards on a soft gray page, a frosted app bar that sticks to the top, pill-shaped sport and league tabs, rounded cards and tables with hairline edges, and one blue accent (`--accent` in the CSS). Live games get a soft red glow. Soccer heat, shot and pass maps keep a dark panel so their pitch lines show.
+- **No explainer text**: paragraphs that explain stats, sources or how to use a page are hidden by one rule in `index.html` (search for "Explainer paragraphs"). Notes that carry data or a status, such as "no games today", contract details or color keys, have the class `keep`. Delete the rule to bring the explanations back.
+- **Team colors**: each team's ESPN color shows as a slim stripe down the left edge of its row; colors too pale for the white background are deepened. They come from `data/team_colors.json`, built by `scripts/fetch_team_colors.py` (run it by hand when teams change colors; it isn't part of the daily update).
 
-To go back to the previous look, remove the two `theme-8bit` lines from `index.html` and put back the Google Fonts link for Barlow (the commit "Switch the site to an 8-bit theme" shows both).
+To go back to the 8-bit look, swap the two `theme-sleek` lines in `index.html` for `theme-8bit` (both themes' files are kept in `assets/`), and the two font preloads above them for the VT323 and Press Start 2P ones.
 
 ## Bracketology (college basketball)
 

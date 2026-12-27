@@ -1,0 +1,255 @@
+/* ==========================================================================
+   Sleek theme
+   Loaded after the page's own styles, so it only has to override them.
+   Light: white cards on a soft gray page, hairline borders, rounded cards, Inter type
+   with tabular numbers, one electric-blue accent. Remove the <link> to this
+   file in index.html to get the page's own (Barlow) look back.
+   ========================================================================== */
+
+/* ---------- Fonts (self-hosted variable fonts, SIL Open Font License) ---------- */
+@font-face { font-family: "Inter"; src: url(fonts/inter-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; src: url(fonts/inter-latin-ext-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter Tight"; src: url(fonts/inter-tight-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter Tight"; src: url(fonts/inter-tight-latin-ext-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* ---------- Palette ----------
+   html:root[lang] outranks the page's light, dark and data-theme rules, so this one palette always applies. */
+html:root[lang] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --fg: #0b1220;
+  --muted: #5f6878;
+  --line: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.14);
+  --row-hover: #f6f8fb;
+  --seg-on: #ffffff;
+  --head-bg: #fafbfc;
+  --accent: #2563eb;
+  --accent-2: #7c3aed;
+  --accent-ink: #ffffff;
+  --good-bg: rgba(22, 163, 74, 0.10);
+  --good-fg: #15803d;
+  --bad-bg: rgba(220, 38, 38, 0.09);
+  --bad-fg: #c62828;
+  --edge-bg: rgba(37, 99, 235, 0.06);
+  --live: #e11d48;
+  --bar-faded: #dde2ea;
+  --grid: #eceff3;
+  --court-line: #a3acb9;
+  --z-cold2: #6f9bd6; --z-cold1: #b4cbea; --z-even: #e3e6eb; --z-hot1: #f2c3a2; --z-hot2: #e48655; --z-low: #f1f2f5;
+  --glow-a: rgba(37, 99, 235, 0.06);
+  --glow-b: rgba(124, 58, 237, 0.04);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow: 0 0 0 1px var(--line) inset, 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -18px rgba(16, 24, 40, 0.20);
+  --map-bg: #1a2333;   /* soccer maps stay a dark panel, so their white pitch lines show */
+  --font-display: "Inter Tight", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: var(--font-display);
+  color-scheme: light;
+}
+
+/* ---------- Base ---------- */
+body {
+  background-color: var(--bg) !important;
+  font-feature-settings: "cv11", "ss01", "tnum";   /* straight-sided 1, open digits, tabular numbers everywhere */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+}
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: 2px;
+}
+* { scrollbar-color: #cdd3dc transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cdd3dc; border-radius: 99px; border: 3px solid var(--bg); }
+
+/* ---------- App bar: frosted glass that sticks to the top ---------- */
+.appbar {
+  position: sticky; top: 0; z-index: 50;
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  margin-top: calc(-1 * max(14px, env(safe-area-inset-top, 0px)));
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid var(--line);
+}
+.brand img { border-radius: 9px; box-shadow: 0 0 0 1px var(--line-strong); }
+.brand span {
+  font: 700 19px/1 var(--font-display); letter-spacing: -0.02em;
+  background: linear-gradient(90deg, var(--fg) 35%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.sport-tabs { background: rgba(15, 23, 42, 0.04); box-shadow: 0 0 0 1px var(--line) inset; border-radius: 999px; padding: 3px; }
+.sport-tabs button {
+  font: 600 13px/1 var(--font-display); letter-spacing: 0.02em; color: var(--muted); border-radius: 999px;
+}
+.sport-tabs button:hover { color: var(--fg); }
+.sport-tabs button[aria-pressed="true"] {
+  background: var(--fg); color: #fff; box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.5);
+}
+.sport-tabs .fav-tab { color: #e0a100; font-size: 15px; }
+.sport-tabs .fav-tab[aria-pressed="true"] { color: #fbbf24; }
+.search-btn {
+  background: var(--surface) !important; color: var(--fg) !important;
+  border: 0 !important; box-shadow: 0 0 0 1px var(--line-strong) inset !important; border-radius: 999px !important;
+}
+.search-btn:hover { background: var(--surface-2) !important; }
+@media (min-width: 761px) {
+  .sport-tabs button { font-size: 13.5px; padding: 9px 16px; }
+}
+@media (max-width: 480px) {
+  .sport-tabs button { font-size: 11.5px; padding: 9px 4px; letter-spacing: 0; }
+}
+@media (max-width: 380px) {
+  .sport-tabs button { font-size: 10.5px; padding: 9px 2px; }
+}
+
+/* Page tabs: quiet text with a glowing underline */
+.view-tabs { border-bottom: 1px solid var(--line); margin-top: -4px; }
+.view-tabs button {
+  font: 500 15px var(--font-body); color: var(--muted); letter-spacing: -0.01em;
+  border-bottom: 2px solid transparent; position: relative;
+}
+.view-tabs button[aria-current="page"] {
+  color: var(--fg); font-weight: 600; border-bottom-color: var(--accent);
+}
+.view-tabs .t-live::before { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 22%, transparent); animation: sl-pulse 1.8s ease-in-out infinite; }
+
+/* Leagues within a sport (soccer): outlined chips */
+.league-tabs button {
+  font: 500 13px var(--font-body) !important; border-radius: 999px !important;
+  background: transparent !important; color: var(--muted) !important;
+  border: 1px solid var(--line-strong) !important; box-shadow: none !important;
+}
+.league-tabs button:hover { color: var(--fg) !important; border-color: rgba(15, 23, 42, 0.28) !important; }
+.league-tabs button[aria-pressed="true"] {
+  color: #1d4ed8 !important; background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent) !important;
+}
+
+/* ---------- Page header ---------- */
+.eyebrow {
+  font: 600 11.5px/1 var(--font-body) !important; letter-spacing: 0.08em !important; text-transform: uppercase;
+  color: #1d4ed8 !important; padding: 6px 11px !important; border-radius: 999px !important;
+  background: color-mix(in srgb, var(--accent) 8%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) inset;
+}
+h1 { font-family: var(--font-display) !important; font-weight: 700 !important; letter-spacing: -0.022em !important; line-height: 1.05 !important; }
+.sub { color: var(--muted); }
+
+/* ---------- Controls ---------- */
+.controls .label, .label { font: 600 11.5px var(--font-body) !important; letter-spacing: 0.08em !important; text-transform: uppercase; color: var(--muted); }
+.seg { background: rgba(15, 23, 42, 0.045) !important; box-shadow: 0 0 0 1px var(--line) inset !important; border-radius: 12px !important; border: 0 !important; }
+.seg button { font-family: var(--font-body) !important; font-weight: 500 !important; border-radius: 9px !important; color: var(--muted); }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--fg); }
+.seg button[aria-pressed="true"] {
+  background: var(--seg-on) !important; color: var(--fg) !important; font-weight: 600 !important;
+  box-shadow: 0 0 0 1px var(--line) inset, 0 1px 3px rgba(16, 24, 40, 0.14) !important;
+}
+.days button { border-radius: 10px !important; border: 0 !important; background: rgba(15, 23, 42, 0.045) !important; box-shadow: 0 0 0 1px var(--line) inset; color: var(--muted); }
+.days button[aria-pressed="true"] { background: var(--fg) !important; color: #fff !important; }
+.days button[aria-pressed="true"] small { color: #c3cad6 !important; }
+input, select, textarea {
+  background-color: var(--surface) !important; color: var(--fg) !important;
+  border: 1px solid var(--line-strong) !important; box-shadow: none !important; border-radius: 10px;
+}
+.cfb-select, .cfb-filter select, #cfb-week, select.cfb-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+}
+.view-select::after, .cfb-filter::after { border-color: var(--muted) !important; }
+::placeholder { color: #9aa3b2; opacity: 1; }
+button { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Tables ---------- */
+.table-box, .box-wrap, .qblog-wrap {
+  border: 0 !important; border-radius: 16px !important; background: var(--surface) !important;
+  box-shadow: var(--shadow) !important;
+}
+th {
+  background: color-mix(in srgb, var(--head-bg) 92%, transparent) !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line-strong) !important;
+}
+th, th button, th .th-plain { font-family: var(--font-body) !important; font-weight: 600 !important; font-size: 11.5px !important; letter-spacing: 0.06em !important; text-transform: uppercase; color: var(--muted); }
+th small { font-size: 11px !important; letter-spacing: 0 !important; text-transform: none; color: #8a93a3; }
+th .arrow { color: var(--accent); }
+td { background: var(--surface); border-bottom-color: var(--line) !important; font-variant-numeric: tabular-nums; }
+tbody tr:last-child > td { border-bottom: 0; }
+tbody tr:hover > td { background: var(--row-hover); }
+th.grp, td.grp { border-left: 1px solid var(--line-strong); }
+.table-box:not(.fits) td:first-child { box-shadow: inset -1px 0 0 var(--line-strong); }
+
+/* Ranks: soft tinted chips */
+.rank { border-radius: 6px !important; font-weight: 600; }
+.rank.good { background: var(--good-bg) !important; color: var(--good-fg) !important; }
+.rank.bad { background: var(--bad-bg) !important; color: var(--bad-fg) !important; }
+
+/* ---------- Cards: glassy panels with a hairline edge ---------- */
+.card, .dc, .t25-card, .bk-g, .cb-box, .bt-q, .live-card {
+  border: 0 !important; border-radius: 16px !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow) !important;
+}
+.card-time { font: 600 11.5px var(--font-body) !important; letter-spacing: 0.07em; }
+.side .abbr { font-weight: 700; letter-spacing: -0.02em; }
+.card-teams { border-bottom-color: var(--line) !important; }
+.line-strip { background: var(--head-bg) !important; border-bottom-color: var(--line) !important; }
+.line-strip .lk { font-family: var(--font-body) !important; font-size: 10.5px !important; }
+.live-card { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.live-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line-strong) inset, 0 22px 44px -22px rgba(16, 24, 40, 0.28) !important; }
+.live-card.is-live { box-shadow: 0 0 0 1px color-mix(in srgb, var(--live) 45%, transparent) inset, 0 0 30px -14px color-mix(in srgb, var(--live) 50%, transparent) !important; }
+.card-time .live { color: var(--live); }
+.dot { animation: sl-pulse 1.8s ease-in-out infinite; }
+@keyframes sl-pulse { 50% { opacity: 0.35; } }
+
+/* Dialogs: floating sheets over a blurred page */
+#game-dialog, #mlb-dialog, #soc-dialog, #soc-card, #search-dialog {
+  border: 0 !important; border-radius: 22px !important; background: var(--surface) !important;
+  box-shadow: 0 0 0 1px var(--line), 0 40px 100px -30px rgba(16, 24, 40, 0.35) !important;
+}
+#game-dialog::backdrop, #mlb-dialog::backdrop, #soc-dialog::backdrop, #soc-card::backdrop, #search-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.32); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+
+/* Bars: rounded with a soft gradient */
+.dc-bar { background: rgba(15, 23, 42, 0.07); border-radius: 99px; overflow: hidden; }
+.dc-bar i { border-radius: 99px; }
+
+/* ---------- Team colors (assets/theme-sleek.js) ---------- */
+.logo { position: relative; }
+/* a slim stripe of the team's color down the left edge of its row */
+tr.sl-row > td:first-child { box-shadow: inset 3px 0 0 var(--tc) !important; }
+.table-box:not(.fits) tr.sl-row > td:first-child { box-shadow: inset 3px 0 0 var(--tc), inset -1px 0 0 var(--line-strong) !important; }
+
+/* ---------- Live drive tracker and game-popup field ---------- */
+.cfb-live-card .dt { border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong); }
+.dt-ez { font-family: var(--font-display); font-weight: 700; }
+.dt-num { font-family: var(--font-body); }
+.cfb-live-card .cl-sit { background: var(--surface-2); border-radius: 8px; }
+.fl-svg { border-radius: 12px; }
+
+/* ---------- Soccer match and player pieces ---------- */
+/* player faces: round, ringed in the club's color */
+.sf { border-radius: 50% !important; background: #fff !important; color: var(--fg) !important; border-width: 2px !important; box-shadow: 0 3px 10px -4px rgba(16, 24, 40, 0.45); }
+.sf img { background: var(--surface-2) !important; }
+.pp-photo .sf, .pp-photo { border-radius: 50%; }
+.sp-b b { border-radius: 4px; } .sp-b i { border-radius: 2px; } .sp-off { border-radius: 4px; }
+.pitch { border-radius: 16px; }
+.pitch-l { border-radius: 6px; }
+/* the momentum chart on a light panel; heat, shot and pass maps on a dark one so their white lines show */
+.mo { background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat, var(--surface-2) !important; border-radius: 12px; }
+.mo-c.on { background: rgba(15, 23, 42, 0.10) !important; }
+.hm-bg { fill: var(--map-bg) !important; }
+.hm { border-radius: 12px; }
+.shot circle { fill: var(--map-bg); }
+.hm-key i { border-radius: 99px; background: linear-gradient(90deg, var(--map-bg), #008c3c 16%, #5ac832 38%, #fadc28 60%, #fa8219 80%, #e11419) !important; }
+.soc-now { color: var(--fg) !important; background: var(--surface-2) !important; border-radius: 6px; border-left-width: 2px !important; }
+.soc-now.W { background: var(--good-bg) !important; color: var(--good-fg) !important; } .soc-now.L { background: var(--bad-bg) !important; color: var(--bad-fg) !important; }
+.sct-trophies { border-radius: 16px; border: 0 !important; box-shadow: var(--shadow); border-top: 3px solid #e8b923 !important; }
+.sf.soc-face { border-width: 3px !important; box-shadow: 0 0 0 6px var(--bg), 0 0 40px -6px var(--tc, transparent) !important; }
