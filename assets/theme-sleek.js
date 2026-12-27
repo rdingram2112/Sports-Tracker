@@ -1,7 +1,7 @@
 /* Sleek theme extras.
    - Team colors (data/team_colors.json, from scripts/fetch_team_colors.py) show as a slim stripe down the left edge of team rows.
-   - window.pxColor(hex, forDark) gives other code a team color; with forDark, dark shades are lifted so they show on the
-     near-black background (chips, bars, the live drive tracker). The name is kept from the 8-bit theme, which the page calls.
+   - window.pxColor(hex, forDark) gives other code a team color; with forDark, very light shades are deepened so they show on the
+     white background (chips, bars, the live drive tracker). The name is kept from the 8-bit theme, which the page calls.
    Everything here only decorates: if this file is missing, the page works as before. */
 (() => {
   const rgb = h => { const n = parseInt(h.replace("#", "").padEnd(6, "0").slice(0, 6), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
@@ -10,18 +10,18 @@
   // relative luminance (WCAG)
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const cache = new Map();
-  const onDark = h => {
+  const onLight = h => {
     h = norm(h);
     if (!h) return "";
     if (cache.has(h)) return cache.get(h);
     let c = rgb(h);
-    // mix toward white until it reads on #07090d (luminance about 0.12, roughly 3:1 contrast)
-    for (let i = 0; i < 12 && lum(c) < 0.12; i++) c = c.map(v => v + (255 - v) * 0.14);
+    // mix toward black until it reads on white (luminance under about 0.45: whites, yellows and pale blues get deeper)
+    for (let i = 0; i < 12 && lum(c) > 0.45; i++) c = c.map(v => v * 0.86);
     const out = hex(c);
     cache.set(h, out);
     return out;
   };
-  window.pxColor = (h, forDark) => (forDark ? onDark(h) : norm(h));
+  window.pxColor = (h, forDark) => (forDark ? onLight(h) : norm(h));   // the page is light, so "forDark" chips get the same readable shade
 
   /* ---------- Team colors by logo ---------- */
   let colors = null;
@@ -35,14 +35,14 @@
 
   const tag = root => {
     for (const img of root.querySelectorAll(".logo img")) {
-      if (img.classList.contains("logo-light")) continue;   // the theme always shows the dark logos
+      if (img.classList.contains("logo-dark")) continue;   // the theme always shows the light-background logos
       const col = colorOf(img.currentSrc || img.src);
       if (!col) continue;
       const td = img.closest("td");
       const tr = td?.parentElement;
       // the team's own row: its logo sits in the first cell, or the second after a rank
       if (tr && (td === tr.firstElementChild || td === tr.children[1]) && !tr.classList.contains("sl-row")) {
-        tr.style.setProperty("--tc", onDark(col));
+        tr.style.setProperty("--tc", onLight(col));
         tr.classList.add("sl-row");
       }
     }

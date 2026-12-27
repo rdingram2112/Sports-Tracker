@@ -27,10 +27,11 @@ Soccer has a second row of tabs, one per competition: **Premier League** (`epl`)
 
 ## Sleek theme
 
-The whole site uses a dark, sleek look from `assets/theme-sleek.css` (loaded after the page's own styles) and `assets/theme-sleek.js`:
+The whole site uses a clean, light look from `assets/theme-sleek.css` (loaded after the page's own styles) and `assets/theme-sleek.js`:
 - **Type**: Inter for text and Inter Tight for titles and scores, self-hosted variable fonts in `assets/fonts/`, with tabular numbers so columns line up.
-- **Look**: near-black background, a frosted app bar that sticks to the top, pill-shaped sport and league tabs, rounded cards and tables with hairline edges, and one electric-blue accent (`--accent` in the CSS). Live games get a soft red glow.
-- **Team colors**: each team's ESPN color shows as a slim stripe down the left edge of its row; colors too dark for the background are lightened. They come from `data/team_colors.json`, built by `scripts/fetch_team_colors.py` (run it by hand when teams change colors; it isn't part of the daily update).
+- **Look**: white cards on a soft gray page, a frosted app bar that sticks to the top, pill-shaped sport and league tabs, rounded cards and tables with hairline edges, and one blue accent (`--accent` in the CSS). Live games get a soft red glow. Soccer heat, shot and pass maps keep a dark panel so their pitch lines show.
+- **No explainer text**: paragraphs that explain stats, sources or how to use a page are hidden by one rule in `index.html` (search for "Explainer paragraphs"). Notes that carry data or a status, such as "no games today", contract details or color keys, have the class `keep`. Delete the rule to bring the explanations back.
+- **Team colors**: each team's ESPN color shows as a slim stripe down the left edge of its row; colors too pale for the white background are deepened. They come from `data/team_colors.json`, built by `scripts/fetch_team_colors.py` (run it by hand when teams change colors; it isn't part of the daily update).
 
 To go back to the 8-bit look, swap the two `theme-sleek` lines in `index.html` for `theme-8bit` (both themes' files are kept in `assets/`), and the two font preloads above them for the VT323 and Press Start 2P ones.
 
