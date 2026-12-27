@@ -36,7 +36,9 @@
   const tag = root => {
     for (const img of root.querySelectorAll(".logo img")) {
       if (img.classList.contains("logo-dark")) continue;   // the theme always shows the light-background logos
-      const col = colorOf(img.currentSrc || img.src);
+      const src = img.currentSrc || img.src;
+      if (/teamlogos\/soccer\//i.test(src)) continue;   // soccer tables keep only their own European and relegation markers
+      const col = colorOf(src);
       if (!col) continue;
       const td = img.closest("td");
       const tr = td?.parentElement;
