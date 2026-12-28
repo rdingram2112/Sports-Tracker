@@ -1963,6 +1963,20 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .soc-table tr.soc-live td { background: var(--row-hover); }
 .soc-now { margin-left: 8px; padding: 1px 6px; font: 700 13px/18px var(--font-body); font-variant-numeric: tabular-nums; color: #fff; background: #44446e; border: 0; border-left: 3px solid var(--live); cursor: pointer; vertical-align: middle; }
 .soc-now.W { background: #0e6a24; } .soc-now.L { background: #8a1230; }
+/* International: FIFA ranking, national teams, competitions */
+.intl-flag { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
+.intl-rank td.intl-mv { padding-left: 0; padding-right: 0; width: 34px; text-align: left; } .intl-mv small { font-size: 11px; font-weight: 600; }
+.intl-comps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.intl-comp { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.intl-comp:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.intl-comp b { font: 650 16px var(--font-display); } .intl-comp small { font-size: 13px; color: var(--muted); } .intl-comp.is-live small { color: var(--live); font-weight: 600; }
+.intl-gh { margin: 20px 0 8px; font: 650 16px var(--font-display); }
+.intl-squad tr.intl-pos th { padding-top: 14px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: transparent; }
+.intl-no { display: inline-block; min-width: 22px; } .intl-squad td, .intl-squad th { padding-left: 6px; padding-right: 6px; }
+@media (max-width: 480px) { .intl-squad { font-size: 13px; } .intl-squad .intl-club { max-width: 96px; } .intl-squad td, .intl-squad th { padding-left: 4px; padding-right: 4px; } }
+.intl-club { white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; } .intl-club img { vertical-align: -3px; margin-right: 6px; }
+.intl-champ { margin: 4px 0 14px; align-items: center; } .intl-champ b { color: var(--fg); }
+#socnat-body .mt-logo .intl-flag { border-radius: 10px; }
 .soc-nowh { display: flex; align-items: center; gap: 8px; padding: 9px 14px 5px; font: 700 14px var(--font-display); color: var(--live); } .soc-nowh .dot { width: 8px; height: 8px; background: var(--live); }
 .soc-form i { font: 700 12px/20px var(--font-body); width: 20px; text-align: center; background: var(--surface-2); color: var(--fg); }
 .soc-form .W { background: var(--good-bg); color: var(--good-fg); } .soc-form .L { background: var(--bad-bg); color: var(--bad-fg); }
@@ -2509,6 +2523,10 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   </section>
   <section id="view-socplayers" hidden><div class="cfb mlb-board" id="socplayers-body"></div></section>
   <section id="view-soctransfers" hidden><div class="cfb mlb-board" id="soctransfers-body"></div></section>
+  <section id="view-socrank" hidden><div class="st-view" id="socrank-body"></div></section>
+  <section id="view-socnat" hidden><div class="pp" id="socnat-body"></div></section>
+  <section id="view-soccomps" hidden><div class="cfb mlb-board" id="soccomps-body"></div></section>
+  <section id="view-soccomp" hidden><div class="st-view" id="soccomp-body"></div></section>
   <section id="view-mlbplayer" hidden>
     <div class="pp">
       <div><button type="button" class="pp-back" id="mp-back">‹ Back</button></div>
@@ -2724,7 +2742,7 @@ const bbTeamOk = abbr => {
   if (f === "top25") return !!t?.rank;
   return t?.conf === f;
 };
-const VIEWS = ["socplayer", "team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers", "socteam", "soctransfers"];
+const VIEWS = ["socplayer", "team", "leaders", "payroll", "standings", "cfbstandings", "stats", "matchups", "players", "live", "player", "cfb", "cfbteams", "cfbplayers", "cfbqb", "cfbteam", "cfblive", "cfbrecruit", "cfbleaders", "cfbpayroll", "favs", "mlblive", "mlbteams", "mlbhitters", "mlbpitchers", "mlbstandings", "mlbplayer", "mlbteam", "mlbpayroll", "mlbdepth", "mlbfarm", "soctable", "socfixtures", "socteams", "socplayers", "socteam", "soctransfers", "socrank", "socnat", "soccomps", "soccomp"];
 // Views in the menu for each sport. College football has Matchups so far.
 const SPORT_VIEWS = {
   nba: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["leaders", "Leaders"], ["standings", "Standings"], ["payroll", "Payroll"]],
@@ -2732,7 +2750,7 @@ const SPORT_VIEWS = {
   nfl: [["cfblive", "Live scores"], ["cfbteams", "Team stats"], ["cfb", "Matchups"], ["cfbplayers", "Players"], ["cfbleaders", "Leaders"], ["cfbstandings", "Standings"], ["cfbpayroll", "Payroll"]],
   ncaab: [["live", "Live scores"], ["stats", "Team stats"], ["matchups", "Matchups"], ["players", "Players"], ["standings", "Standings"]],
   mlb: [["mlblive", "Live scores"], ["mlbteams", "Team stats"], ["mlbhitters", "Hitters"], ["mlbpitchers", "Pitchers"], ["mlbstandings", "Standings"], ["mlbdepth", "Depth charts"], ["mlbfarm", "Farm systems"], ["mlbpayroll", "Payroll"]],
-  soccer: [["soctable", "Table"], ["socfixtures", "Fixtures"], ["socteams", "Team stats"], ["socplayers", "Player stats"], ["soctransfers", "Transfers"]],
+  soccer: [["soctable", "Table"], ["socfixtures", "Fixtures"], ["socteams", "Team stats"], ["socplayers", "Player stats"], ["soctransfers", "Transfers"], ["socrank", "Rankings"], ["soccomps", "Competitions"]],
   favs: [["favs", "Your teams"]],
 };
 const sportOf = view => view === "favs" ? "favs" : view.startsWith("mlb") ? "mlb" : view.startsWith("soc") ? "soccer" : view.startsWith("cfb") ? FB : BB;
@@ -8640,14 +8658,14 @@ function render() {
   }
   document.getElementById("game-window").hidden = noGameWindow;
   document.getElementById("headline").textContent = headlines[state.view];
-  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
+  document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view === "socnat" ? "socrank" : state.view === "soccomp" ? "soccomps" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
   if (tabs.dataset.sport !== sport) {
     const short = { "Live scores": "Live", "Team stats": "Teams", "Player stats": "Players" };
     tabs.innerHTML = SPORT_VIEWS[sport].map(([v, l]) => `<button type="button" data-view="${v}"${/live$/.test(v) ? ' class="t-live"' : ""}>${short[l] || l}</button>`).join("");
     tabs.dataset.sport = sport;
   }
-  if (sport === "soccer") for (const b of tabs.children) { const cup = !!SOC_LEAGUES[SOC].cup; b.hidden = cup && ["socteams", "socplayers"].includes(b.dataset.view) || b.dataset.view === "soctransfers" && !SOC_TX.includes(SOC); if (b.dataset.view === "soctable") b.textContent = cup ? "Rounds" : "Table"; }
+  if (sport === "soccer") for (const b of tabs.children) { const cup = !!SOC_LEAGUES[SOC].cup, nat = ["socrank", "soccomps"].includes(b.dataset.view); b.hidden = !!SOC_LEAGUES[SOC].intl !== nat || cup && ["socteams", "socplayers"].includes(b.dataset.view) || b.dataset.view === "soctransfers" && !SOC_TX.includes(SOC); if (b.dataset.view === "soctable") b.textContent = cup ? "Rounds" : "Table"; }
   // Soccer has a second row: one tab per league
   const lgTabs = document.getElementById("league-tabs");
   lgTabs.hidden = sport !== "soccer";
@@ -11548,7 +11566,8 @@ for (const id of ["mdep-body", "mfarm-body"]) document.getElementById(id).addEve
 const SOC_LEAGUES = {  // key: our data folder and address prefix (scripts/fetch_soccer.py has the same list)
   epl: { name: "Premier League", espn: "eng.1" }, efl: { name: "Championship", espn: "eng.2" }, laliga: { name: "La Liga", espn: "esp.1" }, ligue1: { name: "Ligue 1", espn: "fra.1" },
   bundes: { name: "Bundesliga", espn: "ger.1" }, seriea: { name: "Serie A", espn: "ita.1" }, ucl: { name: "Champions League", espn: "uefa.champions" }, uel: { name: "Europa League", espn: "uefa.europa" },
-  facup: { name: "FA Cup", espn: "eng.fa", cup: true, like: "epl" } };  // cup: rounds in place of a table, and no season stats; `like` lends its players and photos
+  facup: { name: "FA Cup", espn: "eng.fa", cup: true, like: "epl" },
+  intl: { name: "International", intl: true } };  // national teams: FIFA ranking, squads and their competitions (renderIntl)  // cup: rounds in place of a table, and no season stats; `like` lends its players and photos
 const socBand = n => Math.round(n / 4);  // ranks this near the top show green, this near the bottom red (5 of 20)
 let SOC = SOC_LEAGUES[load("st.socLeague", "epl")] ? load("st.socLeague", "epl") : "epl";
 const isSocView = v => !!v && v.startsWith("soc");
@@ -11620,11 +11639,11 @@ function socMatches() {
    club (two addresses: played, and to come). Friendlies are left out. */
 const SOC_COMP = { "eng.league_cup": "Carabao Cup", "ger.dfb_pokal": "DFB-Pokal", "esp.super_cup": "Supercopa", "fra.super_cup": "Trophée des Champions", "fifa.intercontinental_cup": "Intercontinental Cup" };
 const socCompName = l => Object.values(SOC_LEAGUES).find(x => x.espn === l.slug)?.name || SOC_COMP[l.slug] || (l.name || "").replace(/^(English|Spanish|Italian|German|French|Portuguese|Dutch|UEFA) /, "").replace("Qualifying", "qualifying");
-function parseSocSchedule(j) {
+function parseSocSchedule(j, friendlies) {  // friendlies: keep them (national teams)
   const out = [];
   for (const e of j.events || []) {
     const c = e.competitions?.[0], l = e.league || {}, side = k => c?.competitors?.find(x => x.homeAway === k), h = side("home"), a = side("away"), t = c?.status?.type;
-    if (!h?.team || !a?.team || !t || /friendly/.test(l.slug || "friendly")) continue;
+    if (!h?.team || !a?.team || !t || !l.slug || (!friendlies && /friendly/.test(l.slug))) continue;
     for (const { team: x } of [h, a]) socX.teams[x.id] ||= { name: x.displayName, short: x.shortDisplayName || x.displayName, abbr: x.abbreviation || "", logo: x.logos?.[0]?.href || "" };
     const rd = e.seasonType?.name || "", m = { id: e.id, lg: l.slug, cn: socCompName(l), date: e.date, h: h.team.id, a: a.team.id, st: /POSTPONED|CANCELED|ABANDONED/.test(t.name) || (t.state === "post" && !t.completed) ? "off" : t.state };
     if (!/\d{4}|^(League Phase|Regular Season)$/.test(rd)) m.ko = rd.replace(/ Round$/, " round");
@@ -12636,6 +12655,8 @@ for (const v of ["soctable", "socfixtures", "socteam", "socplayer"]) {
 }
 
 function renderSoccer() {
+  if (SOC_LEAGUES[SOC].intl) { renderIntl(); return; }
+  if (["socrank", "socnat", "soccomps", "soccomp"].includes(state.view)) { setView("soctable"); return; }  // International pages
   if (state.view === "soctransfers" && !SOC_TX.includes(SOC)) { setView("soctable"); return; }  // transfers: English leagues only
   if (SOC_LEAGUES[SOC].cup && !["soctable", "socfixtures"].includes(state.view)) { setView("soctable"); return; }  // a cup has no season stats
   const D = socD(), S = socSeason();
@@ -12694,6 +12715,319 @@ document.getElementById("view-socplayers").addEventListener("change", e => {
   socp.more = false; socSaveP(); render();
 });
 
+/* ====================================================================================================
+   International: the FIFA men's ranking, national teams (squad and matches) and their competitions.
+   The ranking comes from the daily update (scripts/fetch_fifa_ranking.py, FIFA's own live ranking); matches in play
+   are added here with FIFA's formula. Everything else is read straight from ESPN. Addresses: #intlrank,
+   #intlcomps, #intlcomp-fifa.world, #intlnat-ESP (FIFA's country code).
+   ==================================================================================================== */
+// k: ESPN's code; lid: ESPN's league id (in a match's uid); imp: FIFA ranking weight [before the quarter-finals, from them];
+// cup: a final tournament (a knockout defeat costs no ranking points there); ed: editions [label, years played], newest first
+const INTL_COMPS = [
+  { r: "World", k: "fifa.world", n: "World Cup", lid: 606, imp: [50, 60], cup: 1, ed: [["2026", [2026]], ["2022", [2022]], ["2018", [2018]], ["2014", [2014]], ["2010", [2010]], ["2006", [2006]], ["2002", [2002]]] },
+  { r: "Europe", k: "uefa.euro", n: "Euros", lid: 781, imp: [35, 40], cup: 1, ed: [["2024", [2024]], ["2020", [2021]], ["2016", [2016]], ["2012", [2012]], ["2008", [2008]]] },
+  { r: "Europe", k: "uefa.nations", n: "Nations League", lid: 2395, imp: [15, 25] },
+  { r: "Europe", k: "uefa.euroq", n: "Euros qualifying", lid: 3947, imp: [25, 25] },
+  { r: "Europe", k: "fifa.worldq.uefa", n: "World Cup qualifying", lid: 786, imp: [25, 25] },
+  { r: "South America", k: "conmebol.america", n: "Copa América", lid: 780, imp: [35, 40], cup: 1, ed: [["2024", [2024]], ["2021", [2021]], ["2019", [2019]], ["2016", [2016]], ["2015", [2015]], ["2011", [2011]]] },
+  { r: "South America", k: "fifa.worldq.conmebol", n: "World Cup qualifying", lid: 787, imp: [25, 25] },
+  { r: "North and Central America", k: "concacaf.gold", n: "Gold Cup", lid: 4004, imp: [35, 40], cup: 1, ed: [["2025", [2025]], ["2023", [2023]], ["2021", [2021]], ["2019", [2019]], ["2017", [2017]]] },
+  { r: "North and Central America", k: "concacaf.nations.league", n: "Concacaf Nations League", lid: 19267, imp: [15, 25] },
+  { r: "North and Central America", k: "fifa.worldq.concacaf", n: "World Cup qualifying", lid: 788, imp: [25, 25] },
+  { r: "Africa", k: "caf.nations", n: "Africa Cup of Nations", lid: 3908, imp: [35, 40], cup: 1, ed: [["2025", [2025, 2026]], ["2023", [2024]], ["2021", [2022]], ["2019", [2019]], ["2017", [2017]]] },
+  { r: "Africa", k: "caf.nations_qual", n: "AFCON qualifying", lid: 8315, imp: [25, 25] },
+  { r: "Africa", k: "fifa.worldq.caf", n: "World Cup qualifying", lid: 790, imp: [25, 25] },
+  { r: "Asia", k: "afc.asian.cup", n: "Asian Cup", lid: 20219, imp: [35, 40], cup: 1, ed: [["2027", [2027]], ["2023", [2024]], ["2019", [2019]], ["2015", [2015]]] },
+  { r: "Asia", k: "fifa.worldq.afc", n: "World Cup qualifying", lid: 789, imp: [25, 25] },
+  { r: "Oceania", k: "fifa.worldq.ofc", n: "World Cup qualifying", lid: 792, imp: [25, 25] },
+];
+const INTL_REGION = { "fifa.worldq.uefa": "Europe", "fifa.worldq.conmebol": "South America", "fifa.worldq.concacaf": "Concacaf", "fifa.worldq.caf": "Africa", "fifa.worldq.afc": "Asia", "fifa.worldq.ofc": "Oceania" };
+for (const c of INTL_COMPS) SOC_COMP[c.k] = INTL_REGION[c.k] ? `WC qualifying (${INTL_REGION[c.k]})` : c.n;
+Object.assign(SOC_COMP, { "fifa.friendly": "Friendly", "uefa.euroq": "Euros qualifying" });
+const INTL_CONFS = [["all", "All"], ["UEFA", "UEFA (Europe)"], ["CONMEBOL", "CONMEBOL (South America)"], ["CONCACAF", "Concacaf"], ["CAF", "CAF (Africa)"], ["AFC", "AFC (Asia)"], ["OFC", "OFC (Oceania)"]];
+const intl = Object.assign({ conf: "all", comp: "fifa.world", tab: null, mtab: "up" }, load("st.intl", {}), { code: null, ed: 0, from: null });
+const intlSave = () => save("st.intl", { conf: intl.conf, comp: intl.comp, mtab: intl.mtab });
+const intlComp = k => INTL_COMPS.find(c => c.k === k) || INTL_COMPS[0];
+const isIntl = () => !!SOC_LEAGUES[SOC].intl;
+const intlRank = () => socGet("rank", "data/intl/rankings.json", null, 600000);
+const intlRd = s => /promotion|relegation/.test(s) ? "Promotion play-offs" : ({ "group-stage": "Group stage", "league-phase": "League phase", "round-of-32": "Round of 32", "round-of-16": "Round of 16", quarterfinals: "Quarter-finals", semifinals: "Semi-finals", "3rd-place-match": "Third place", final: "Final", playoffs: "Play-offs", "knockout-round-play-offs": "Play-offs", "promotion-relegation-playoffs": "Promotion play-offs" })[s]
+  || (/qualifying|regular|season|^\d/.test(s) ? "" : s.replace(/-/g, " ").replace(/^./, x => x.toUpperCase()));
+const intlKo = m => !m.grp && !!m.rd && !/group|league|qualifying|regular|season|^\d/.test(m.rd);
+const intlLate = rd => /quarter|semi|final|3rd/.test(rd || "");  // FIFA weighs these higher
+// a match from ESPN's scoreboard, saved like a club's cup match (socX) so the match popup can open it
+function intlEvent(e, k) {
+  const c = e.competitions?.[0], side = s => c?.competitors?.find(x => x.homeAway === s), h = side("home"), a = side("away"), t = c?.status?.type || e.status?.type;
+  if (!h?.team || !a?.team || !t) return null;
+  for (const x of [h, a]) { const tm = x.team; socX.teams[tm.id] ||= { name: tm.displayName, short: tm.shortDisplayName || tm.displayName, abbr: tm.abbreviation || "", logo: tm.logo || tm.logos?.[0]?.href || "" }; }
+  const off = /POSTPONED|CANCELED|ABANDONED/.test(t.name);
+  const m = { id: e.id, lg: k, cn: "", date: e.date, h: h.team.id, a: a.team.id, st: off || (t.state === "post" && !t.completed) ? "off" : t.state, rd: e.season?.slug || "", yr: e.season?.year,
+    grp: c.group?.name || "", clock: t.shortDetail || "" };
+  if (m.st === "post" || m.st === "in") { m.hs = Number(h.score ?? 0); m.as = Number(a.score ?? 0); if (h.shootoutScore != null) m.pk = [Number(h.shootoutScore), Number(a.shootoutScore)]; }
+  if (m.st === "post") m.w = h.winner ? m.h : a.winner ? m.a : "";
+  if (e.timeValid === false) m.tbd = 1;
+  const tv = c.broadcasts?.[0]?.names?.[0]; if (tv && m.st === "pre") m.tv = tv;
+  m.ko = m.grp || intlRd(m.rd);
+  socX.matches[m.id] = m; socD().live[m.id] = m;
+  return m;
+}
+const intlParse = k => j => (j.events || []).map(e => intlEvent(e, k)).filter(Boolean).map(m => m.id);
+// an edition's matches: one ESPN call per calendar year it was played in
+function intlMatches(c, ed) {
+  const info = intlInfo(c);
+  let years = c.ed?.[ed]?.[1];
+  if (!years) {
+    if (!info) return null;
+    const y0 = new Date(info.start).getUTCFullYear(), y1 = Math.min(new Date(info.end).getUTCFullYear(), new Date().getUTCFullYear() + 1);
+    years = []; for (let y = y0; y <= y1; y++) years.push(y);
+  }
+  const live = Object.values(socX.matches).some(m => m.lg === c.k && (m.st === "in" || (m.st === "pre" && Math.abs(new Date(m.date) - Date.now()) < 3 * 3600e3)));
+  const got = years.map(y => socGet(`cm${c.k}${y}`, `https://site.api.espn.com/apis/site/v2/sports/soccer/${c.k}/scoreboard?dates=${y}&limit=1000`, intlParse(c.k), live ? 30000 : 600000));
+  if (got.some(g => !g) && !years.every(y => socD().err[`cm${c.k}${y}`])) return null;
+  let list = [...new Set(got.flatMap(g => g || []))].map(id => socX.matches[id]);
+  // a calendar year can hold the end of one edition and the start of the next: keep this edition's
+  const count = {}; for (const m of list) count[m.yr] = (count[m.yr] || 0) + 1;
+  const yr = c.ed && ed > 0 ? Number(Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0]) : info?.year;
+  if (yr) list = list.filter(m => m.yr === yr);
+  return list.sort((a, b) => a.date.localeCompare(b.date));
+}
+// the latest edition: its season and dates, from ESPN's scoreboard
+function intlInfo(c) {
+  return socGet("ci" + c.k, `https://site.api.espn.com/apis/site/v2/sports/soccer/${c.k}/scoreboard`, j => {
+    const L = j.leagues?.[0] || {}, cal = L.calendar?.[0]?.entries;
+    for (const e of j.events || []) intlEvent(e, c.k);
+    return { year: L.season?.year, name: L.season?.displayName || "", start: cal?.[0]?.startDate || L.calendarStartDate, end: cal?.length > 1 ? cal.at(-1).startDate : new Date(Date.parse(cal?.[0]?.endDate || L.calendarEndDate) - 864e5).toISOString(),
+      live: (j.events || []).some(e => e.status?.type?.state === "in") };
+  }, 300000);
+}
+// group tables: ESPN's for the latest edition, worked out from the results for older ones
+const intlGroupsLive = c => socGet("cs" + c.k, `https://site.api.espn.com/apis/v2/sports/soccer/${c.k}/standings`, j => (j.children || []).map(g => ({
+  name: g.name, rows: (g.standings?.entries || []).map(e => {
+    const v = Object.fromEntries(e.stats.map(s => [s.name, s.value])), tm = e.team;
+    socX.teams[tm.id] ||= { name: tm.displayName, short: tm.shortDisplayName || tm.displayName, abbr: tm.abbreviation || "", logo: tm.logos?.[0]?.href || "" };
+    return { id: tm.id, rank: v.rank, p: v.gamesPlayed, w: v.wins, d: v.ties, l: v.losses, gf: v.pointsFor, ga: v.pointsAgainst, pts: v.points, note: e.note?.description || "", col: e.note?.color || "" };
+  }).sort((a, b) => a.rank - b.rank) })).filter(g => g.rows.length), 120000);
+function intlGroupsOwn(list) {
+  const by = {};
+  for (const m of list.filter(m => m.grp && (m.st === "post" || m.st === "in" || m.st === "pre"))) {
+    const g = by[m.grp] ||= {};
+    for (const id of [m.h, m.a]) g[id] ||= { id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, note: "" };
+    if (m.st !== "post") continue;
+    for (const id of [m.h, m.a]) { const s = socSide(m, id), o = g[id]; o.p++; o.gf += s.gf; o.ga += s.ga; o[s.r.toLowerCase()]++; o.pts += s.r === "W" ? 3 : s.r === "D" ? 1 : 0; }
+  }
+  // who went through: teams seen in the knockout rounds
+  const ko = new Set(list.filter(intlKo).flatMap(m => [m.h, m.a]));
+  return Object.entries(by).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([name, g]) => ({ name, rows: Object.values(g)
+    .sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf).map((o, i) => ({ ...o, rank: i + 1, note: ko.size && ko.has(o.id) ? "Through to the knockouts" : "", col: ko.has(o.id) ? "#81D6AC" : "" })) }));
+}
+// ties: two legs between the same teams count as one, on aggregate
+function intlTies(list) {
+  const ties = [];
+  for (const m of list) {
+    const t = ties.find(x => x.ids.includes(m.h) && x.ids.includes(m.a));
+    if (t) t.legs.push(m); else ties.push({ ids: [m.h, m.a], legs: [m] });
+  }
+  for (const t of ties) {
+    const [x, y] = t.ids, last = t.legs.at(-1), done = t.legs.every(m => m.st === "post");
+    t.g = [0, 0]; for (const m of t.legs) if (m.hs != null) { t.g[0] += m.h === x ? m.hs : m.as; t.g[1] += m.h === x ? m.as : m.hs; }
+    t.pk = last.pk && (last.h === x ? last.pk : [last.pk[1], last.pk[0]]);
+    t.win = !done ? null : last.w || (t.g[0] > t.g[1] ? x : t.g[1] > t.g[0] ? y : t.pk ? (t.pk[0] > t.pk[1] ? x : y) : null);
+    t.live = t.legs.some(m => m.st === "in"); t.date = last.date; t.id = last.id; t.st = last.st; t.clock = last.clock;
+  }
+  return ties;
+}
+
+/* ---------- the ranking, with matches in play counted as they stand ---------- */
+// FIFA's formula: points + weight × (result − expected result); expected = 1 / (10^(−gap/600) + 1)
+function intlNow() {
+  const R = intlRank();
+  if (!R) return null;
+  const by = Object.fromEntries(R.teams.filter(t => t.espn).map(t => [t.espn, t]));
+  const day = d => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
+  let games = [];
+  for (const d of new Set([day(new Date()), day(new Date(Date.now() - 864e5))])) {
+    const got = socGet("all" + d, `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${d}`, j => (j.events || []).map(e => {
+      const lid = Number(/~l:(\d+)/.exec(e.uid || "")?.[1]), c = e.competitions?.[0], s = c?.status?.type || e.status?.type, side = k => c?.competitors?.find(x => x.homeAway === k);
+      const h = side("home"), a = side("away");
+      if (!h || !a || !by[h.team?.id] || !by[a.team?.id] || !s || !["in", "post"].includes(s.state)) return null;
+      const comp = INTL_COMPS.find(c => c.lid === lid)?.k || (lid === 3922 ? "fifa.friendly" : "");
+      if (comp) intlEvent(e, comp);
+      return { id: e.id, lid, h: h.team.id, a: a.team.id, hs: Number(h.score || 0), as: Number(a.score || 0), pk: h.shootoutScore != null ? [Number(h.shootoutScore), Number(a.shootoutScore)] : null,
+        st: s.state, clock: s.shortDetail || "", date: e.date, end: s.state === "post", rd: e.season?.slug || "" };
+    }).filter(Boolean), 30000);
+    games = games.concat(got || []);
+  }
+  // only matches in play: finished ones are FIFA's to count (its live ranking, read twice a day)
+  games = games.filter(g => g.st === "in");
+  const pts = Object.fromEntries(R.teams.map(t => [t.c, t.lp])), now = {};
+  for (const g of games) {
+    const H = by[g.h], A = by[g.a], comp = INTL_COMPS.find(c => c.lid === g.lid);
+    const I = comp ? comp.imp[intlLate(g.rd) ? 1 : 0] : 10;  // friendlies: 10 in a FIFA window
+    const exp = 1 / (10 ** (-(H.lp - A.lp) / 600) + 1);
+    const W = g.hs > g.as ? 1 : g.hs < g.as ? 0 : g.pk ? (g.pk[0] > g.pk[1] ? 0.75 : 0.5) : 0.5;
+    let dh = I * (W - exp), da = I * ((g.hs < g.as ? 1 : g.hs > g.as ? 0 : g.pk ? (g.pk[1] > g.pk[0] ? 0.75 : 0.5) : 0.5) - (1 - exp));
+    if (comp?.cup && intlKo({ rd: g.rd })) { dh = Math.max(0, dh); da = Math.max(0, da); }  // knockout defeats at a finals cost nothing
+    pts[H.c] += dh; pts[A.c] += da;
+    now[H.c] = { g, me: "h" }; now[A.c] = { g, me: "a" };
+  }
+  const rows = R.teams.map(t => ({ ...t, np: pts[t.c], now: now[t.c] })).sort((a, b) => b.np - a.np);
+  rows.forEach((t, i) => { t.nr = i + 1; });
+  return { R, rows, playing: games.filter(g => g.st === "in").length, counted: games.length };
+}
+const intlFlag = (t, size = 22) => t?.logo ? `<img class="intl-flag" src="${esc(t.logo)}" alt="" width="${size}" height="${size}" loading="lazy">` : `<span class="intl-flag"></span>`;
+const intlDate = d => d ? new Date(d + "T12:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+function renderIntlRank() {
+  const box = document.getElementById("socrank-body"), N = intlNow();
+  document.getElementById("headline").textContent = "FIFA world ranking";
+  if (!N) { document.getElementById("updated").textContent = ""; box.innerHTML = `<div class="gd-msg">${socD().err.rank ? "Couldn't load the FIFA ranking." : "Loading…"}</div>`; return; }
+  const { R, rows } = N, rel = R.release || {};
+  const moved = rows.some(t => Math.abs(t.np - t.p) > 0.005);  // since the last release (FIFA's live ranking or matches today)
+  document.getElementById("updated").textContent = `${moved ? "Live · " : ""}Last release ${intlDate(rel.date)}${rel.next ? ` · next ${intlDate(rel.next)}` : ""}`;
+  const list = rows.filter(t => intl.conf === "all" || t.conf === intl.conf);
+  const body = list.map((t, i) => {
+    const mv = t.pr - t.nr, dp = t.np - t.pp, n = t.now, g = n?.g;
+    const chip = g ? `<button type="button" class="soc-now ${(n.me === "h" ? g.hs - g.as : g.as - g.hs) > 0 ? "W" : g.hs === g.as ? "D" : "L"}" data-intlgame="${esc(g.id)}" title="${esc(`${socTeam(g.h).short || ""} ${g.hs}–${g.as} ${socTeam(g.a).short || ""}, ${g.clock}`)}">${n.me === "h" ? `${g.hs}–${g.as}` : `${g.as}–${g.hs}`}</button>` : "";
+    return `<tr${g?.st === "in" ? ' class="soc-live"' : ""}><td class="soc-rk">${t.nr}</td><td class="intl-mv">${mv ? `<small class="${mv > 0 ? "st-up" : "st-down"}">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</small>` : ""}</td>
+      <td class="tl"><button type="button" class="linkish st-team" data-intlnat="${esc(t.c)}" aria-label="${esc(t.n)}: team page">${intlFlag(t)}<span class="st-nm">${esc(t.n)}</span></button>${chip}</td>
+      <td class="soc-pts">${t.np.toFixed(2)}</td><td class="${dp > 0.005 ? "st-up" : dp < -0.005 ? "st-down" : "dim"}">${Math.abs(dp) > 0.005 ? signed(dp, 2) : "–"}</td><td class="dk">${esc(t.conf)}${intl.conf === "all" ? "" : ` <small class="dim">${i + 1}</small>`}</td></tr>`;
+  }).join("");
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${mlbSel("intl-conf", "Confederation", INTL_CONFS, intl.conf)}</div>
+    <div class="qblog-wrap st-wrap"><table class="box st-table soc-table intl-rank"><thead><tr><th>#</th><th aria-label="Places moved"></th><th class="tl">Team</th><th>Points</th><th aria-label="Points moved">±</th><th class="dk">Conf.</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* ---------- a national team: ranking, matches and squad ---------- */
+function renderIntlNat() {
+  const box = document.getElementById("socnat-body"), N = intlNow(), D = socD();
+  const t = N?.rows.find(x => x.c === intl.code);
+  document.getElementById("headline").textContent = t ? t.n : N ? "Team not found" : "National team";
+  if (!t) { document.getElementById("updated").textContent = ""; box.innerHTML = `<div class="gd-msg">${N ? "This team isn't in the FIFA ranking." : D.err.rank ? "Couldn't load the FIFA ranking." : "Loading…"}</div>`; return; }
+  document.getElementById("updated").textContent = "";
+  const e = t.espn, conf = rows => rows.filter(x => x.conf === t.conf), cr = conf(N.rows).findIndex(x => x.c === t.c) + 1;
+  const mv = t.pr - t.nr;
+  const head = `<div class="pp-head mt-head"><div class="mt-logo">${intlFlag(t, 96)}</div><div class="pp-id"><div class="pp-team">${esc(t.conf)}</div>
+    <dl class="pp-facts"><div><dt>FIFA rank</dt><dd>${t.nr}${mv ? ` <small class="${mv > 0 ? "st-up" : "st-down"}">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</small>` : ""}</dd></div><div><dt>Points</dt><dd>${t.np.toFixed(2)}</dd></div><div><dt>In ${esc(t.conf)}</dt><dd>${ordinal(cr)}</dd></div>${t.now ? `<div><dt>Playing now</dt><dd>${t.now.g.hs}–${t.now.g.as}</dd></div>` : ""}</dl></div></div>`;
+  if (!e) { box.innerHTML = `${backBtn()}${head}<div class="gd-msg">ESPN has no matches or squad for ${esc(t.n)}.</div>`; return; }
+  const u = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${encodeURIComponent(e)}/schedule`, parse = j => parseSocSchedule(j, true);
+  const got = [socGet("np" + e, u, parse, 300000), socGet("nf" + e, u + "?fixture=true", parse, 300000)];
+  const all = [...new Set(got.flatMap(x => x || []))].map(id => ({ ...socX.matches[id], ...D.live[id] })).sort((a, b) => a.date.localeCompare(b.date));
+  const done = all.filter(m => m.st === "post"), next = all.filter(m => m.st !== "post" && m.st !== "off");
+  const fx = l => `<div class="qblog-wrap fx-list">${l.map(m => socFxRow(m, true)).join("")}</div>`;
+  const matches = got.every(Boolean) || all.length ? `${next.length ? `<h2 class="st-h">Next matches</h2>${fx(next.slice(0, 5))}` : ""}${done.length ? `<h2 class="st-h">Latest results</h2>${fx(done.slice(-10).reverse())}` : ""}${!all.length ? `<div class="gd-msg">No matches on ESPN.</div>` : ""}`
+    : `<div class="gd-msg">${D.err["np" + e] ? "Couldn't reach ESPN for the matches." : "Loading matches…"}</div>`;
+  // the squad named for the team's latest competition
+  const lg = (done.at(-1) || next[0])?.lg || "fifa.friendly";
+  const ros = got.every(Boolean) || all.length ? socGet(`ros${e}${lg}`, `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams/${encodeURIComponent(e)}/roster`, j => ({
+    season: j.season?.displayName || "", coach: j.coach?.[0] ? `${j.coach[0].firstName || ""} ${j.coach[0].lastName || ""}`.trim() : "",
+    players: (j.athletes || []).map(a => {
+      const st = Object.fromEntries((a.statistics?.splits?.categories || []).flatMap(c => c.stats).map(s => [s.name, s.value]));
+      return { id: a.id, name: a.displayName, no: a.jersey || "", pos: a.position?.name || "", age: a.age, club: /teams\/(\d+)/.exec(a.defaultTeam?.$ref || "")?.[1] || "", head: a.headshot?.href || "",
+        apps: st.appearances, g: st.totalGoals, as: st.goalAssists };
+    }) }), 3600000) : null;
+  let squad = `<div class="gd-msg">${ros === null && D.err[`ros${e}${lg}`] ? "Couldn't reach ESPN for the squad." : "Loading the squad…"}</div>`;
+  if (ros?.players.length) {
+    const club = id => id && id !== e ? socGet("club" + id, `https://sports.core.api.espn.com/v2/sports/soccer/teams/${id}`, j => ({ name: j.shortDisplayName || j.displayName || "", logo: j.logos?.[0]?.href || "" })) : null;
+    const POS = [["Goalkeeper", "Goalkeepers"], ["Defender", "Defenders"], ["Midfielder", "Midfielders"], ["Forward", "Forwards"]];
+    const groups = POS.map(([p, l]) => [l, ros.players.filter(x => x.pos === p)]).concat([["Others", ros.players.filter(x => !POS.some(([p]) => p === x.pos))]]).filter(g => g[1].length);
+    const stat = v => v == null ? "—" : v;
+    squad = `<h2 class="st-h">Squad${ros.season ? ` · ${esc(ros.season.replace(/^\d{4}(-\d{2})? /, ""))}` : ""}</h2>${ros.coach ? `<p class="pp-note keep">Coach: ${esc(ros.coach)}</p>` : ""}
+      <div class="qblog-wrap st-wrap"><table class="box st-table intl-squad"><thead><tr><th class="tl">Player</th><th>Age</th><th class="tl">Club</th><th title="Appearances in this competition">Apps</th><th>G</th><th>A</th></tr></thead>
+      ${groups.map(([l, ps]) => `<tbody><tr class="intl-pos"><th colspan="6" class="tl">${esc(l)}</th></tr>${ps.map(p => { const c = club(p.club);
+        return `<tr><td class="tl">${p.no ? `<small class="dim intl-no">${esc(p.no)}</small>` : ""}${esc(p.name)}</td><td>${p.age ?? "—"}</td><td class="tl intl-club">${c ? `${c.logo ? `<img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy">` : ""}${esc(c.name)}` : ""}</td><td>${stat(p.apps)}</td><td>${stat(p.g)}</td><td>${stat(p.as)}</td></tr>`; }).join("")}</tbody>`).join("")}</table></div>`;
+  } else if (ros) squad = `<div class="gd-msg">ESPN has no squad for ${esc(t.n)}.</div>`;
+  box.innerHTML = `${backBtn()}${head}${matches}${squad}`;
+}
+const backBtn = () => intl.from ? `<div><button type="button" class="pp-back" id="intl-back">‹ Back</button></div>` : "";
+
+/* ---------- competitions ---------- */
+function renderIntlComps() {
+  const box = document.getElementById("soccomps-body");
+  document.getElementById("headline").textContent = "International competitions";
+  document.getElementById("updated").textContent = "";
+  const regions = [...new Set(INTL_COMPS.map(c => c.r))];
+  const when = i => { if (!i?.start) return ""; const f = d => new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" }), a = f(i.start), b = f(i.end); return a === b ? a : `${a} – ${b}`; };
+  box.innerHTML = regions.map(r => `<section class="fx-day"><h2 class="st-h">${esc(r)}</h2><div class="intl-comps">${INTL_COMPS.filter(c => c.r === r).map(c => {
+    const i = intlInfo(c), live = i?.live, soon = i && new Date(i.start) > Date.now();
+    return `<button type="button" class="intl-comp${live ? " is-live" : ""}" data-intlcomp="${esc(c.k)}"><b>${esc(c.n)}</b><small>${i ? `${esc(i.name.replace(/ (FIFA |UEFA |Concacaf |AFC )?.*$/, "") || "")}${i.name ? " · " : ""}${esc(when(i))}${live ? " · Live now" : soon ? " · Coming up" : ""}` : "…"}</small></button>`;
+  }).join("")}</div></section>`).join("");
+}
+function renderIntlComp() {
+  const box = document.getElementById("soccomp-body"), c = intlComp(intl.comp), D = socD(), info = intlInfo(c);
+  const ed = c.ed ? Math.min(intl.ed, c.ed.length - 1) : 0, label = c.ed ? c.ed[ed][0] : info?.name.match(/^\d{4}(-\d{2})?/)?.[0] || "";
+  document.getElementById("headline").textContent = `${c.r === "World" || c.cup ? "" : c.r + " · "}${c.n}${label ? " " + label : ""}`;
+  document.getElementById("updated").textContent = "";
+  const list = intlMatches(c, ed);
+  const controls = `<div class="cfb-controls mlb-controls">${mlbSel("intl-comp", "Competition", INTL_COMPS.map(x => [x.k, x.r === "World" ? x.n : `${x.n} (${x.r === "North and Central America" ? "Concacaf" : x.r})`]), c.k)}${c.ed ? mlbSel("intl-ed", "Edition", c.ed.map((x, i) => [String(i), x[0]]), String(ed)) : ""}</div>`;
+  if (!list) { box.innerHTML = `${backBtn()}${controls}<div class="gd-msg">${Object.keys(D.err).some(k => k.startsWith("cm" + c.k) && D.err[k]) || D.err["ci" + c.k] ? "Couldn't reach ESPN for this competition." : "Loading…"}</div>`; return; }
+  const latest = !c.ed || ed === 0, groups = latest ? intlGroupsLive(c) || (D.err["cs" + c.k] ? intlGroupsOwn(list) : null) : intlGroupsOwn(list);
+  const koList = list.filter(m => intlKo(m) && m.rd !== "3rd-place-match" && !/promotion|relegation/.test(m.rd)), rounds = [...new Set(koList.map(m => m.rd))];
+  const tabs = [...(groups?.length ? [["grp", groups.length > 1 ? "Groups" : "Table"]] : []), ...(rounds.length ? [["ko", "Knockouts"]] : []), ["fx", "Matches"]];
+  // open on what's happening: the knockouts once they've started, otherwise the groups
+  let tab = tabs.some(x => x[0] === intl.tab) ? intl.tab : koList.some(m => m.st !== "pre") || (rounds.length && !groups?.length) ? "ko" : groups?.length ? "grp" : "fx";
+  if (groups === null && latest && tab !== "fx" && !rounds.length) tab = "fx";
+  const fin = list.find(m => m.rd === "final" && !m.grp), ties = fin ? intlTies(list.filter(m => m.rd === "final" && !m.grp)) : [], champ = ties.length === 1 && ties[0].win;
+  let body = "";
+  if (tab === "grp") {
+    const keys = new Map();
+    body = (groups || []).map(g => `${groups.length > 1 ? `<h3 class="intl-gh">${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table intl-grp"><thead><tr><th>#</th><th class="tl">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${g.rows.map(r => {
+      if (r.note && r.col) keys.set(r.note, r.col);
+      const code = intlCodeOf(r.id);
+      return `<tr><td class="soc-rk${r.col ? ' z-x" style="--z:' + esc(r.col) : ""}">${r.rank}</td><td class="tl">${code ? `<button type="button" class="linkish st-team" data-intlnat="${esc(code)}">` : "<span class=\"st-team\">"}${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span>${code ? "</button>" : "</span>"}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(r.gf - r.ga, 0)}</td><td class="soc-pts">${r.pts}</td></tr>`;
+    }).join("")}</tbody></table></div>`).join("");
+    if (keys.size) body += `<div class="soc-key">${[...keys].map(([n, col]) => `<span><i style="--z:${esc(col)}"></i>${esc(n)}</span>`).join("")}</div>`;
+  } else if (tab === "ko") {
+    // the last round keeps its order; each earlier one sits next to the tie its winners went to
+    const cols = []; let order = null;
+    for (const r of [...rounds].reverse()) {
+      let l = intlTies(koList.filter(m => m.rd === r));
+      if (order) { const at = t => { const k = order.findIndex(id => t.ids.includes(id)); return k < 0 ? 999 : k; }; l = l.sort((a, b) => at(a) - at(b)); }
+      cols.unshift([intlRd(r), l]); order = l.flatMap(t => t.ids);
+    }
+    const side = (t, i) => `<span class="${t.win === t.ids[i] ? "won" : t.win ? "out" : ""}">${socLogo(t.ids[i], 18)}<em>${esc(socTeam(t.ids[i]).short)}</em><b>${t.legs.some(m => m.hs != null) ? t.g[i] : ""}${t.pk ? `<small>(${t.pk[i]})</small>` : ""}</b></span>`;
+    body = `<div class="cupt" tabindex="0" role="region" aria-label="Knockouts">${cols.map(([n, l], i) => `<div class="cupt-c${i && l.length * 2 === cols[i - 1][1].length ? " j" : ""}"><h3>${esc(n)}</h3><div>${l.map(t => `<button type="button" class="cupt-m${t.live ? " is-live" : ""}" data-socmatch="${esc(t.id)}" aria-label="${esc(`${socTeam(t.ids[0]).name} v ${socTeam(t.ids[1]).name}`)}: match details">${side(t, 0)}${side(t, 1)}<small>${t.live ? esc(t.clock || "Live") : t.st === "off" ? "Postponed" : esc(socFd(t.date))}${t.legs.length > 1 ? " · agg." : ""}</small></button>`).join("")}</div></div>`).join("")}</div>`;
+  } else {
+    const today = socLocalDay(new Date());
+    let l = intl.mtab === "res" ? list.filter(m => m.st === "post").reverse() : list.filter(m => m.st !== "post" || socLocalDay(m.date) === today);
+    if (!l.length && intl.mtab === "up") l = list.filter(m => m.st === "post").reverse();  // finished: show the results
+    const days = []; for (const m of l) { const d = socLocalDay(m.date); if (days.at(-1)?.d !== d) days.push({ d, ms: [] }); days.at(-1).ms.push(m); }
+    body = `<div class="cfb-controls mlb-controls">${mlbSeg("intlmtab", [["up", "Upcoming"], ["res", "Results"]], intl.mtab, "Upcoming or results")}</div>
+      ${days.map(g => { const x = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${x.sub || x.main}` : x.sub && x.main !== "Today" ? `${x.main} · ${x.sub}` : x.sub || x.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(m => socFxRow(m)).join("")}</div></section>`; }).join("") || `<div class="gd-msg">No matches yet.</div>`}`;
+  }
+  const left = box.querySelector(".cupt")?.scrollLeft || 0;
+  box.innerHTML = `${backBtn()}${controls}${champ ? `<p class="soc-key intl-champ">Winners: ${socLogo(champ, 24)} <b>${esc(socTeam(champ).name)}</b></p>` : ""}${tabs.length > 1 ? mlbSeg("intltab", tabs, tab, "Part of the competition") : ""}${body}`;
+  const tr = box.querySelector(".cupt"); if (tr) tr.scrollLeft = left;
+}
+const intlCodeOf = id => intlRank()?.teams.find(t => t.espn === id)?.c || "";
+
+function renderIntl() {
+  const D = socD();
+  D.season ||= { teams: {}, tcols: [], matches: [], season: "" };  // the club pages' helpers read these
+  document.getElementById("season").textContent = "International";
+  if (!["socrank", "socnat", "soccomps", "soccomp"].includes(state.view)) { setView("socrank"); return; }
+  intlRank();
+  ({ socrank: renderIntlRank, socnat: renderIntlNat, soccomps: renderIntlComps, soccomp: renderIntlComp })[state.view]();
+  clearTimeout(soc.timer);
+  const on = Object.values(socX.matches).some(m => m.st === "in") || (state.view === "socrank" && intlNow()?.playing);
+  if (on) soc.timer = setTimeout(() => { if (isSocView(state.view) && !document.hidden) render(); }, 30000);
+}
+function openIntlNat(code) { intl.from = location.hash; location.hash = `#intlnat-${code}`; }
+for (const v of ["socrank", "socnat", "soccomps", "soccomp"]) {
+  const el = document.getElementById("view-" + v);
+  el.addEventListener("click", e => {
+    const n = e.target.closest("[data-intlnat]"); if (n) { openIntlNat(n.dataset.intlnat); return; }
+    const c = e.target.closest("[data-intlcomp]"); if (c) { intl.comp = c.dataset.intlcomp; intl.ed = 0; intl.tab = null; intl.from = location.hash; intlSave(); location.hash = `#intlcomp-${c.dataset.intlcomp}`; return; }
+    const t = e.target.closest("button[data-intltab]"); if (t) { intl.tab = t.dataset.intltab; render(); return; }
+    const mt = e.target.closest("button[data-intlmtab]"); if (mt) { intl.mtab = mt.dataset.intlmtab; intlSave(); render(); return; }
+    const g = e.target.closest("[data-intlgame]"); if (g) { openSocMatch(g.dataset.intlgame); return; }
+    if (e.target.id === "intl-back") { history.back(); return; }
+    const f = e.target.closest("[data-socmatch]"); if (f) openSocMatch(f.dataset.socmatch);
+  });
+  el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("div[data-socmatch]")) { e.preventDefault(); openSocMatch(e.target.dataset.socmatch); } });
+  el.addEventListener("change", e => {
+    if (e.target.id === "intl-conf") { intl.conf = e.target.value; intlSave(); render(); }
+    else if (e.target.id === "intl-comp") { intl.comp = e.target.value; intl.ed = 0; intl.tab = null; intlSave(); setView("soccomp"); }
+    else if (e.target.id === "intl-ed") { intl.ed = Number(e.target.value); intl.tab = null; render(); }
+  });
+}
+
 const viewFromHash = () => {
   let h = location.hash.slice(1);
   if (h === "favs") return "favs";
@@ -12706,7 +13040,10 @@ const viewFromHash = () => {
     return VIEWS.includes(h) ? h : "mlblive";
   }
   const sl = Object.keys(SOC_LEAGUES).find(k => h.startsWith(k));
-  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable";
+  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length);
+    const nt = /^socnat-([A-Z]+)$/.exec(h); if (nt) { intl.code = nt[1]; return "socnat"; }
+    const cp = /^soccomp-([a-z._]+)$/.exec(h); if (cp) { if (intl.comp !== cp[1]) Object.assign(intl, { comp: cp[1], ed: 0, tab: null }); return "soccomp"; }
+    const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable";
     const sp = /^socplayer-(\d+)$/.exec(h); if (sp) { if (scp.id !== sp[1] || scp.lg !== sl) Object.assign(scp, { id: sp[1], lg: sl, pick: null, all: false }); return "socplayer"; } if (h === "socplayer") h = "socplayers"; return VIEWS.includes(h) ? h : "soctable"; }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
   else if (h.startsWith("cfb")) switchLeague("cfb");
@@ -12758,6 +13095,7 @@ function setView(v) {
   if (state.view === "mlbteam" && !state.mlbTeamAbbr) state.view = "mlbteams";
   if (state.view === "socteam" && !sct.id) state.view = "soctable";
   if (state.view === "socplayer" && !scp.id) state.view = "socplayers";
+  if (state.view === "socnat" && !intl.code) state.view = "socrank";
   if (state.view === "cfbrecruit" && FB === "nfl") state.view = "cfbstandings";  // recruiting is college only
   if (state.view === "cfbleaders" && FB !== "nfl") state.view = "cfbplayers";  // weekly leaders: NFL only
   if (state.view === "cfbpayroll" && FB !== "nfl") state.view = "cfbplayers";  // salary caps: NFL only
@@ -12772,13 +13110,13 @@ function setView(v) {
     : state.view === "mlbdepth" && mdep.team ? "#mlbdepth-" + mdep.team : state.view === "mlbfarm" && mfarm.team ? "#mlbfarm-" + mfarm.team : "#" + state.view;
   if (isFbView(state.view) && FB === "nfl") hash = hash.replace(/^#cfb/, "#nfl");
   if (!isFbView(state.view) && !isMlbView(state.view) && !isSocView(state.view) && BB === "ncaab" && hash && state.view !== "favs") hash = "#cbb" + hash.slice(1);
-  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3) + (state.view === "socteam" ? "-" + sct.id : state.view === "socplayer" ? "-" + scp.id : "");
+  if (isSocView(state.view)) hash = "#" + SOC + state.view.slice(3) + (state.view === "socteam" ? "-" + sct.id : state.view === "socplayer" ? "-" + scp.id : state.view === "socnat" ? "-" + intl.code : state.view === "soccomp" ? "-" + intl.comp : "");
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
   if (state.view === "player" && prev !== "player") { state.cameFromApp = prev != null; window.scrollTo(0, 0); }
   if (state.view === "cfbqb") { state.cqFromApp = prev != null && prev !== "cfbqb" ? true : state.cqFromApp; window.scrollTo(0, 0); }
   if (state.view === "cfbteam") { state.ctFromApp = prev != null ? true : state.ctFromApp; window.scrollTo(0, 0); }
   if (state.view === "team") { state.btFromApp = prev != null ? true : state.btFromApp; window.scrollTo(0, 0); }
-  if (["mlbplayer", "mlbteam", "socteam", "socplayer"].includes(state.view) && prev !== state.view) window.scrollTo(0, 0);
+  if (["mlbplayer", "mlbteam", "socteam", "socplayer", "socnat", "soccomp"].includes(state.view) && prev !== state.view) window.scrollTo(0, 0);
   if (state.view !== "mlblive") clearTimeout(mlbLive.timer);
   if (!isSocView(state.view)) clearTimeout(soc.timer);
   render();
