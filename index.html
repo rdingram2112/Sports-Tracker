@@ -12105,9 +12105,9 @@ const SOC_RT = {
   // discipline
   fc: -0.06, yc: -0.3, rc: -1.5, og: -0.8,
   // keeping and the back line: goals let in against the quality of shots faced
-  sv: 0.2, prev: 0.5, gc: { G: -0.1, D: -0.2, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
+  sv: 0.2, prev: 0.8, gc: { G: -0.1, D: -0.2, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
   // what an ordinary player at each position piles up in 90 minutes; scale squeezes the whole range a little
-  par: { G: -0.03, D: 0.13, M: 0.38, F: 0.39 }, scale: 0.8,
+  par: { G: -0.05, D: 0.13, M: 0.38, F: 0.39 }, scale: 0.8,
 };
 function socRating(s, pos, e) {
   if (!s || !(s.min >= 10)) return null;
