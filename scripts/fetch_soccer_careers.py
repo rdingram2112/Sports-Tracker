@@ -12,7 +12,7 @@ ESPN has expected goals only from 2026-27. Its passing and defending counts are 
 (2020-21 to 2024-25 especially), and some saves double; `complete` drops those columns rather than show wrong numbers. Seasons it has no totals
 for (like the 2020-21 Premier League), or whose totals miss some matches, are added up from the matches.
 Percentiles are among regulars (30 minutes per club match) at the same position, as on the page: once per 90 minutes and
-once on season totals (rates, like pass completion, are the same in both).
+once on season totals (rates, like pass completion, are the same in both). Everyone else is ranked against those regulars.
 
 Run: python3 scripts/fetch_soccer_careers.py   (after fetch_soccer.py)
 """
@@ -186,22 +186,23 @@ def current(folder):
 
 
 def percentiles(rows, pos):
-    """Adds o["q"] (a regular?), o["pct"] and o["pctt"]: a percentile per PCTS and TOTALS entry, among regulars at the same position."""
+    """Adds o["q"] (a regular?), o["pct"] and o["pctt"]: a percentile per PCTS and TOTALS entry, among regulars at the same position.
+    A player short of the minutes gets one too: where he would stand if he joined the regulars. They're ranked without him."""
     groups = defaultdict(list)
     for pid, o in rows.items():
         o["q"] = int(o["min"] >= o["need"])
         o["pct"], o["pctt"] = [None] * len(PCTS), [None] * len(PCTS)
-        if o["q"] and pos.get(pid):
+        if pos.get(pid) and o["min"]:
             groups[pos[pid]].append(o)
     for g in groups.values():
         for key, table in (("pct", PCTS), ("pctt", TOTALS)):
             for i, (f, sign) in enumerate(table.values()):
                 vals = [(f(o), o) for o in g]
-                only = [v for v, _ in vals if v is not None]
+                only = [v for v, o in vals if v is not None and o["q"]]
                 for v, o in vals:
                     if v is not None and len(only) > 1:
-                        below, equal = sum(sign * x < sign * v for x in only), sum(x == v for x in only) - 1
-                        o[key][i] = round((below + equal / 2) / (len(only) - 1) * 100)
+                        below, equal = sum(sign * x < sign * v for x in only), sum(x == v for x in only) - o["q"]
+                        o[key][i] = round((below + equal / 2) / (len(only) - o["q"]) * 100)
 
 
 def archive(folder, year):
