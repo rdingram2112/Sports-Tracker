@@ -9,6 +9,7 @@ Writes, per league (epl, laliga, ...):
                           one row per player who appeared in a finished match
   tespn and espn are ESPN's names for the same columns, for the page to read matches not saved yet.
 
+For each league in BASIC (no xG at ESPN), season.json with basic: 1 and no t, and players.json with no rows.
 For each cup in CUPS, season.json alone, with rounds: [{name, when}] and rd (index of the round) on each match, no t.
 
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
@@ -32,7 +33,12 @@ LEAGUES = {  # our folder -> ESPN's league code; the page's list is SOC_LEAGUES 
     "epl": "eng.1", "efl": "eng.2", "laliga": "esp.1", "seriea": "ita.1", "bundes": "ger.1", "ligue1": "fra.1",
     "ucl": "uefa.champions", "uel": "uefa.europa",
 }
-CUPS = {"facup": "eng.fa"}  # rounds only: no table, and match stats are read by the page itself
+# Like LEAGUES (full match stats, xG included), but left out of the careers, honours and photos scripts
+MORE = {"uecl": "uefa.europa.conf"}
+# Fixtures and a table only: ESPN has no xG for these, so no saved match stats and no players file
+BASIC = {"eng3": "eng.3", "eng4": "eng.4", "eng5": "eng.5", "laliga2": "esp.2", "bundes2": "ger.2", "serieb": "ita.2", "ligue2": "fra.2"}
+CUPS = {"facup": "eng.fa", "eflcup": "eng.league_cup", "copa": "esp.copa_del_rey", "pokal": "ger.dfb_pokal",
+        "coppa": "ita.coppa_italia", "cdf": "fra.coupe_de_france"}  # rounds only: no table, and match stats are read by the page itself
 RECHECK_DAYS = 3
 WORKERS = 8
 
@@ -162,7 +168,7 @@ def fetch_match(core, site, match, fresh):
     return teams, rows, names
 
 
-def update(folder, code):
+def update(folder, code, basic=False):
     site = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{code}"
     core = f"https://sports.core.api.espn.com/v2/sports/soccer/leagues/{code}"
     season_file, players_file = ROOT / folder / "season.json", ROOT / folder / "players.json"
@@ -177,7 +183,7 @@ def update(folder, code):
         return
 
     old = read(season_file)
-    if old.get("year") and old["year"] < year:
+    if old.get("year") and old["year"] < year and not basic:
         from fetch_soccer_careers import archive   # that file builds on this one, so it's only loaded here
         archive(folder, old["year"])
     old_players = read(players_file)
@@ -207,6 +213,14 @@ def update(folder, code):
         matches.append(m)
 
     recent = (now - timedelta(days=RECHECK_DAYS)).strftime("%Y-%m-%dT%H:%MZ")
+    if basic:
+        write(season_file, {"season": f"{year}-{(year + 1) % 100:02d}", "year": year, "updated": now.strftime("%Y-%m-%dT%H:%MZ"),
+                            "basic": 1, "teams": dict(sorted(teams.items(), key=lambda t: t[1]["name"])),
+                            "tcols": list(TEAM_STATS), "tespn": list(TEAM_STATS.values()), "matches": matches})
+        # no saved lines: the page reads a match's player stats from ESPN with these names
+        write(players_file, {"year": year, "players": {}, "cols": cols, "espn": list(PLAYER_STATS.values()), "rows": []})
+        print(f"{folder}: {len(matches)} matches (fixtures and results only)")
+        return
     todo = [m for m in matches if m["st"] == "post" and (m["id"] not in old_stats or m["id"] not in old_rows or m["date"] > recent)]
     print(f"{folder}: {len(matches)} matches, {sum(m['st'] == 'post' for m in matches)} finished, reading {len(todo)}")
 
@@ -299,9 +313,12 @@ def update_cup(folder, code):
 
 def main():
     failed = []
-    for folder in sys.argv[1:] or [*LEAGUES, *CUPS]:
+    for folder in sys.argv[1:] or [*LEAGUES, *MORE, *BASIC, *CUPS]:
         try:
-            update_cup(folder, CUPS[folder]) if folder in CUPS else update(folder, LEAGUES[folder])
+            if folder in CUPS:
+                update_cup(folder, CUPS[folder])
+            else:
+                update(folder, {**LEAGUES, **MORE, **BASIC}[folder], folder in BASIC)
         except Exception as exc:  # one league's trouble shouldn't stop the others
             print(f"{folder}: {exc!r}; keeping the old files", file=sys.stderr)
             failed.append(folder)

@@ -1949,6 +1949,9 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 @media (max-width: 700px) { .league-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .league-tabs button { flex: none; } }
 .league-tabs button { font: 600 14px var(--font-body); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .league-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#country-tabs + .lg-sub { margin-top: -4px; }
+.lg-sub button { font-size: 13px; padding: 4px 12px; border-color: transparent; background: none; }
+.lg-sub button[aria-pressed="true"] { background: var(--surface); }
 .soc-table td.soc-rk { width: 2.6em; color: var(--muted); border-left: 5px solid transparent; }
 .soc-table .soc-pts { font-weight: 700; }
 .soc-table .st-nm { max-width: 190px; }
@@ -2159,7 +2162,8 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
     </div>
     <div class="sd-results" id="search-results" role="listbox"></div>
   </dialog>
-  <nav class="league-tabs" id="league-tabs" aria-label="Soccer leagues" hidden></nav>
+  <nav class="league-tabs" id="country-tabs" aria-label="Soccer countries" hidden></nav>
+  <nav class="league-tabs lg-sub" id="league-tabs" aria-label="Soccer leagues and cups" hidden></nav>
   <nav class="view-tabs" id="view-tabs" aria-label="Pages"></nav>
   <div class="topbar menus-offscreen">
     <label class="view-select" for="view">
@@ -8647,18 +8651,23 @@ function render() {
     tabs.innerHTML = SPORT_VIEWS[sport].map(([v, l]) => `<button type="button" data-view="${v}"${/live$/.test(v) ? ' class="t-live"' : ""}>${short[l] || l}</button>`).join("");
     tabs.dataset.sport = sport;
   }
-  if (sport === "soccer") for (const b of tabs.children) { const cup = !!SOC_LEAGUES[SOC].cup; b.hidden = cup && ["socteams", "socplayers"].includes(b.dataset.view) || b.dataset.view === "soctransfers" && !SOC_TX.includes(SOC); if (b.dataset.view === "soctable") b.textContent = cup ? "Rounds" : "Table"; }
-  // Soccer has a second row: one tab per league
-  const lgTabs = document.getElementById("league-tabs");
-  lgTabs.hidden = sport !== "soccer";
+  if (sport === "soccer") for (const b of tabs.children) { const cup = !!SOC_LEAGUES[SOC].cup; b.hidden = socThin() && ["socteams", "socplayers"].includes(b.dataset.view) || b.dataset.view === "soctransfers" && !SOC_TX.includes(SOC); if (b.dataset.view === "soctable") b.textContent = cup ? "Rounds" : "Table"; }
+  // Soccer has two more rows: countries (and Europe), then that country's leagues and cups
+  const lgTabs = document.getElementById("league-tabs"), cTabs = document.getElementById("country-tabs");
+  lgTabs.hidden = cTabs.hidden = sport !== "soccer";
   if (sport === "soccer") {
-    if (!lgTabs.children.length) lgTabs.innerHTML = Object.entries(SOC_LEAGUES).map(([k, l]) => `<button type="button" data-league="${k}">${l.name}</button>`).join("");
+    if (!cTabs.children.length) cTabs.innerHTML = SOC_COUNTRIES.map(([k, n]) => `<button type="button" data-country="${k}">${n}</button>`).join("");
     if (lgTabs.dataset.on !== SOC) {
+      const c = SOC_LEAGUES[SOC].c;
+      if (lgTabs.dataset.c !== c) { lgTabs.dataset.c = c; lgTabs.innerHTML = Object.entries(SOC_LEAGUES).filter(([, l]) => l.c === c).map(([k, l]) => `<button type="button" data-league="${k}">${l.name}</button>`).join(""); }
       lgTabs.dataset.on = SOC;
+      for (const b of cTabs.children) b.setAttribute("aria-pressed", String(b.dataset.country === c));
       for (const b of lgTabs.children) b.setAttribute("aria-pressed", String(b.dataset.league === SOC));
-      document.fonts?.ready.then(() => {  // on phones the row slides: bring the league into sight, once its text has its final width
-        const b = lgTabs.querySelector('[aria-pressed="true"]');
-        if (b && lgTabs.scrollWidth > lgTabs.clientWidth) lgTabs.scrollLeft += b.getBoundingClientRect().left - lgTabs.getBoundingClientRect().left - (lgTabs.clientWidth - b.offsetWidth) / 2;
+      document.fonts?.ready.then(() => {  // on phones the rows slide: bring the country and league into sight, once their text has its final width
+        for (const row of [cTabs, lgTabs]) {
+          const b = row.querySelector('[aria-pressed="true"]');
+          if (b && row.scrollWidth > row.clientWidth) row.scrollLeft += b.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - b.offsetWidth) / 2;
+        }
       });
     }
   }
@@ -11545,10 +11554,24 @@ for (const id of ["mdep-body", "mfarm-body"]) document.getElementById(id).addEve
    scores come straight from ESPN. To add a league: a row here, one in fetch_soccer.py's LEAGUES, one in
    fetch_team_colors.py. Addresses use the league's key: #epltable, #eplfixtures, ...
    ==================================================================================================== */
-const SOC_LEAGUES = {  // key: our data folder and address prefix (scripts/fetch_soccer.py has the same list)
-  epl: { name: "Premier League", espn: "eng.1" }, efl: { name: "Championship", espn: "eng.2" }, laliga: { name: "La Liga", espn: "esp.1" }, ligue1: { name: "Ligue 1", espn: "fra.1" },
-  bundes: { name: "Bundesliga", espn: "ger.1" }, seriea: { name: "Serie A", espn: "ita.1" }, ucl: { name: "Champions League", espn: "uefa.champions" }, uel: { name: "Europa League", espn: "uefa.europa" },
-  facup: { name: "FA Cup", espn: "eng.fa", cup: true, like: "epl" } };  // cup: rounds in place of a table, and no season stats; `like` lends its players and photos
+const SOC_LEAGUES = {  // key: our data folder and address prefix (scripts/fetch_soccer.py has the same list); c: the country row it sits under
+  epl: { name: "Premier League", espn: "eng.1", c: "eng" }, efl: { name: "Championship", espn: "eng.2", c: "eng" },
+  eng3: { name: "League One", espn: "eng.3", c: "eng", basic: true }, eng4: { name: "League Two", espn: "eng.4", c: "eng", basic: true },
+  eng5: { name: "National League", espn: "eng.5", c: "eng", basic: true },
+  facup: { name: "FA Cup", espn: "eng.fa", c: "eng", cup: true, like: "epl" }, eflcup: { name: "Carabao Cup", espn: "eng.league_cup", c: "eng", cup: true, like: "epl" },
+  laliga: { name: "La Liga", espn: "esp.1", c: "esp" }, laliga2: { name: "La Liga 2", espn: "esp.2", c: "esp", basic: true },
+  copa: { name: "Copa del Rey", espn: "esp.copa_del_rey", c: "esp", cup: true, like: "laliga" },
+  bundes: { name: "Bundesliga", espn: "ger.1", c: "ger" }, bundes2: { name: "2. Bundesliga", espn: "ger.2", c: "ger", basic: true },
+  pokal: { name: "DFB-Pokal", espn: "ger.dfb_pokal", c: "ger", cup: true, like: "bundes" },
+  seriea: { name: "Serie A", espn: "ita.1", c: "ita" }, serieb: { name: "Serie B", espn: "ita.2", c: "ita", basic: true },
+  coppa: { name: "Coppa Italia", espn: "ita.coppa_italia", c: "ita", cup: true, like: "seriea" },
+  ligue1: { name: "Ligue 1", espn: "fra.1", c: "fra" }, ligue2: { name: "Ligue 2", espn: "fra.2", c: "fra", basic: true },
+  cdf: { name: "Coupe de France", espn: "fra.coupe_de_france", c: "fra", cup: true, like: "ligue1" },
+  ucl: { name: "Champions League", espn: "uefa.champions", c: "eur" }, uel: { name: "Europa League", espn: "uefa.europa", c: "eur" },
+  uecl: { name: "Conference League", espn: "uefa.europa.conf", c: "eur" } };
+// cup: rounds in place of a table, and no season stats; `like` lends its players and photos. basic: ESPN has no xG, so fixtures and a table only
+const SOC_COUNTRIES = [["eng", "England"], ["esp", "Spain"], ["ger", "Germany"], ["ita", "Italy"], ["fra", "France"], ["eur", "Europe"]];
+const socThin = (k = SOC) => !!(SOC_LEAGUES[k].cup || SOC_LEAGUES[k].basic);  // no Teams or Players pages
 const socBand = n => Math.round(n / 4);  // ranks this near the top show green, this near the bottom red (5 of 20)
 let SOC = SOC_LEAGUES[load("st.socLeague", "epl")] ? load("st.socLeague", "epl") : "epl";
 const isSocView = v => !!v && v.startsWith("soc");
@@ -12637,7 +12660,8 @@ for (const v of ["soctable", "socfixtures", "socteam", "socplayer"]) {
 
 function renderSoccer() {
   if (state.view === "soctransfers" && !SOC_TX.includes(SOC)) { setView("soctable"); return; }  // transfers: English leagues only
-  if (SOC_LEAGUES[SOC].cup && !["soctable", "socfixtures"].includes(state.view)) { setView("soctable"); return; }  // a cup has no season stats
+  if (socThin() && ["socteams", "socplayers"].includes(state.view)) { setView("soctable"); return; }  // a cup, or a league without xG, has no season stats
+  if (SOC_LEAGUES[SOC].cup && !["soctable", "socfixtures"].includes(state.view)) { setView("soctable"); return; }
   const D = socD(), S = socSeason();
   document.getElementById("season").textContent = `${SOC_LEAGUES[SOC].name}${S ? ` · ${S.season}` : ""}`;
   if (!S) {
@@ -12648,10 +12672,18 @@ function renderSoccer() {
   }
   ({ soctable: SOC_LEAGUES[SOC].cup ? renderSocCup : renderSocTable, socfixtures: renderSocFixtures, socteams: renderSocTeams, socplayers: renderSocPlayers, socteam: renderSocTeam, socplayer: renderSocPlayer, soctransfers: renderSocTransfers })[state.view]();
 }
-document.getElementById("league-tabs").addEventListener("click", e => {
-  const b = e.target.closest("button[data-league]");
-  if (!b || b.dataset.league === SOC) return;
-  SOC = b.dataset.league; save("st.socLeague", SOC); setView(state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view);
+// the league last picked in each country, so going back to a country opens it
+const socByC = load("st.socLeagueBy", {});
+function pickSocLeague(k) {
+  if (!SOC_LEAGUES[k] || k === SOC) return;
+  SOC = k; socByC[SOC_LEAGUES[k].c] = k; save("st.socLeague", SOC); save("st.socLeagueBy", socByC);
+  setView(state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view);
+}
+document.getElementById("league-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-league]"); if (b) pickSocLeague(b.dataset.league); });
+document.getElementById("country-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-country]"), c = b?.dataset.country;
+  if (!c || SOC_LEAGUES[SOC].c === c) return;
+  pickSocLeague(SOC_LEAGUES[socByC[c]]?.c === c ? socByC[c] : Object.keys(SOC_LEAGUES).find(k => SOC_LEAGUES[k].c === c));
 });
 for (const v of ["soctable", "socteams"]) document.getElementById("view-" + v).addEventListener("click", e => {
   const t = e.target.closest("button[data-socteam]");
@@ -12705,7 +12737,7 @@ const viewFromHash = () => {
     if (md2) { if (md2[1] === "mlbdepth") mdep.team = md2[2]; else { mfarm.team = md2[2]; mfarm.open = null; } return md2[1]; }
     return VIEWS.includes(h) ? h : "mlblive";
   }
-  const sl = Object.keys(SOC_LEAGUES).find(k => h.startsWith(k));
+  const sl = Object.keys(SOC_LEAGUES).sort((a, b) => b.length - a.length).find(k => h.startsWith(k));  // longest first: eflcup before efl
   if (sl) { SOC = sl; h = "soc" + h.slice(sl.length); const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable";
     const sp = /^socplayer-(\d+)$/.exec(h); if (sp) { if (scp.id !== sp[1] || scp.lg !== sl) Object.assign(scp, { id: sp[1], lg: sl, pick: null, all: false }); return "socplayer"; } if (h === "socplayer") h = "socplayers"; return VIEWS.includes(h) ? h : "soctable"; }
   if (h.startsWith("nfl")) { switchLeague("nfl"); h = "cfb" + h.slice(3); }
