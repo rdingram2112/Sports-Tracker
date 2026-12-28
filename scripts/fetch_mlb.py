@@ -8,14 +8,16 @@ Sources:
   - Baseball Savant leaderboards: sprint speed, outs above average and fielding runs prevented, arm strength,
     expected stats for pitchers (xwOBA, xBA, xSLG allowed), and every pitcher's arsenal (usage, velocity, spin,
     movement, run value, whiff %, put-away %, xwOBA by pitch).
-  - MLB Stats API: the season's dates and every player's position, handedness and age.
+  - MLB Stats API: the season's dates, every player's position, handedness and age, and each team's fielding
+    by position (put-outs, assists, errors), summed into infield and outfield (season only:
+    the API has no player fielding splits for date ranges).
   - ESPN: team ids, names, logos and records (the rest of the site's MLB pages read ESPN in the browser).
 
 Writes:
   data/mlb/season.json    season, dates, the stat windows, teams (ESPN abbreviations) with league, division and record
   data/mlb/hitters.json   {cols, players: {mlbId: bio}, rows: {season|l30|l14: [...]}, savant: {mlbId: [...]}}
   data/mlb/pitchers.json  the same for pitchers
-  data/mlb/teams.json     team batting, pitching, starters and relievers per window
+  data/mlb/teams.json     team batting, pitching, starters and relievers per window, and season fielding
   data/mlb/arsenal.json   per-pitch numbers for every pitcher (player pages)
   data/mlb/careers/N.json season-by-season FanGraphs lines (since 2015) for this season's players, split into
                           files by MLB id so a player page downloads one small file
@@ -327,6 +329,29 @@ def arsenal_rows(by, throws, fg_raw):
     return out
 
 
+FLD_COLS = ["team", "po", "a", "e", "ifpo", "ifa", "ife", "ofpo", "ofa", "ofe"]
+INFIELD, OUTFIELD = {"1B", "2B", "3B", "SS"}, {"LF", "CF", "RF"}
+
+
+def statsapi_fielding(season):
+    """Each team's season fielding: all positions, infield (1B, 2B, 3B, SS) and outfield. One call per team,
+    because the league-wide player list puts a traded player's whole season under one team."""
+    rows = []
+    for abbr, (mlb, *_rest) in TEAMS.items():
+        j = get_json(f"{STATSAPI}/stats?stats=season&season={season}&group=fielding&sportId=1&playerPool=ALL&limit=2000&teamId={mlb}")
+        t = dict.fromkeys(FLD_COLS[1:], 0)
+        for x in (j.get("stats") or [{}])[0].get("splits", []):
+            st, pos = x.get("stat", {}), x.get("position", {}).get("abbreviation")
+            po, a, e = st.get("putOuts", 0), st.get("assists", 0), st.get("errors", 0)
+            t["po"] += po; t["a"] += a; t["e"] += e
+            for pre, group in (("if", INFIELD), ("of", OUTFIELD)):
+                if pos in group:
+                    t[pre + "po"] += po; t[pre + "a"] += a; t[pre + "e"] += e
+        rows.append([abbr] + [t[k] for k in FLD_COLS[1:]])
+        time.sleep(0.2)
+    return rows
+
+
 def espn_teams():
     out = {}
     try:
@@ -600,6 +625,13 @@ def main():
     throws = {pid: p.get("throws") for pid, p in pplayers.items()}
     arsenal = arsenal_rows(arsenal_by, throws, raw_pit)
 
+    print("MLB Stats API fielding…")
+    try:
+        fld = statsapi_fielding(season)
+    except Exception as e:
+        print(f"  fielding failed ({e}); keeping the last fielding numbers", file=sys.stderr)
+        old = json.loads((DIR / "teams.json").read_text()) if (DIR / "teams.json").exists() else {}
+        fld = old.get("fldRows") if old.get("season") == season else None
     print("ESPN teams…")
     et, rec = espn_teams(), espn_records()
     team_info = {}
@@ -618,7 +650,8 @@ def main():
     write("pitchers.json", {"season": season, "cols": pit_cols, "players": pplayers, "rows": pit,
                             "savantCols": ["xwoba", "xba", "xslg", "woba"], "savant": {k: v for k, v in xstats.items() if k in pplayers}})
     write("teams.json", {"season": season, "bat": ["team"] + [c[0] for c in TEAM_BAT_COLS],
-                         "pit": ["team"] + [c[0] for c in TEAM_PIT_COLS], "windows": teams})
+                         "pit": ["team"] + [c[0] for c in TEAM_PIT_COLS], "windows": teams,
+                         "fld": FLD_COLS, "fldRows": fld or []})
     write("arsenal.json", {"season": season, "cols": ["code", "name", "usage", "velo", "spin", "hb", "ivb", "stuff", "rv",
                                                       "rv100", "whiff", "putaway", "xwoba", "hh", "n"], "players": arsenal})
     print("Careers…")

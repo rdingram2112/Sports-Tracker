@@ -9751,8 +9751,24 @@ const MLB_TEAM_STATS = {
   pit: [["era", "ERA", "earned runs", r => r.pit?.era, mf.d2, -1], ["fip", "FIP", "fielding indep.", r => r.pit?.fip, mf.d2, -1],
     ["siera", "SIERA", "skill-based", r => r.pit?.siera, mf.d2, -1], ["kbb", "K−BB%", "the gap", r => r.pit?.kbb, mf.pct, 1],
     ["spera", "SP ERA", "starters", r => r.sp?.era, mf.d2, -1], ["rpera", "RP ERA", "bullpen", r => r.rp?.era, mf.d2, -1]],
+  def: [["fpct", "FLD%", "all fielders", r => r.fld?.pct, mf.d3, 1], ["ifpct", "IF FLD%", "infield", r => r.fld?.ifpct, mf.d3, 1],
+    ["ofpct", "OF FLD%", "outfield", r => r.fld?.ofpct, mf.d3, 1], ["e", "E", "errors", r => r.fld?.e, mf.i, -1],
+    ["def", "DEF", "FanGraphs runs", r => r.bat?.def, mf.s1, 1]],
 };
-const MLB_TEAM_GROUPS = [["over", "Overview"], ["bat", "Batting"], ["pit", "Pitching"]];
+const MLB_TEAM_GROUPS = [["over", "Overview"], ["bat", "Batting"], ["pit", "Pitching"], ["def", "Defense"]];
+// season fielding from teams.json: {abbr: {pct, ifpct, ofpct, e}}; fielding % is (PO + A) / (PO + A + E)
+function mlbTeamFielding() {
+  const T = mlb.teams;
+  if (!T?.fld || !T.fldRows?.length) return {};
+  if (mlb.fldSrc === T) return mlb.fld;
+  const fp = (po, a, e) => po + a + e ? (po + a) / (po + a + e) : null, out = {};
+  for (const row of T.fldRows) {
+    const o = Object.fromEntries(T.fld.map((k, i) => [k, row[i]]));
+    out[o.team] = { pct: fp(o.po, o.a, o.e), ifpct: fp(o.ifpo, o.ifa, o.ife), ofpct: fp(o.ofpo, o.ofa, o.ofe), e: o.e };
+  }
+  mlb.fldSrc = T; mlb.fld = out;
+  return out;
+}
 // Every team's numbers for a window: {abbr: {w, l, ..., bat: {...}, pit, sp, rp}}
 function mlbTeamRows(win) {
   const T = mlb.teams, S = mlb.season;
@@ -9767,6 +9783,7 @@ function mlbTeamRows(win) {
       const r = (W[part] || []).find(x => x[0] === abbr);
       o[part] = r ? obj(cols, r) : null;
     }
+    o.fld = mlbTeamFielding()[abbr] || null;
     const gp = (t.w || 0) + (t.l || 0);
     o.wpct = gp ? t.w / gp : null;
     return o;
@@ -9848,7 +9865,7 @@ function mlbTeamRangeRows(win) {
   const fg = win === "l14" || win === "l30" ? mlbTeamRows(win) : null;
   const list = Object.entries(mlb.season.teams).map(([abbr, t]) => {
     const r = R.teams[abbr] || {}, f = fg?.find(x => x.abbr === abbr);
-    const o = { ...t, abbr, w: r.w ?? 0, l: r.l ?? 0, rs: r.rs ?? null, ra: r.ra ?? null, bat: f?.bat || r.bat || null, pit: f?.pit || r.pit || null, sp: f?.sp || r.sp || null, rp: f?.rp || r.rp || null };
+    const o = { ...t, abbr, w: r.w ?? 0, l: r.l ?? 0, rs: r.rs ?? null, ra: r.ra ?? null, bat: f?.bat || r.bat || null, pit: f?.pit || r.pit || null, sp: f?.sp || r.sp || null, rp: f?.rp || r.rp || null, fld: mlbTeamFielding()[abbr] || null };
     const gp = o.w + o.l;
     o.wpct = gp ? o.w / gp : null;
     return o;
@@ -9898,9 +9915,11 @@ function renderMlbTeams() {
     over: "Run differential is runs scored minus runs allowed.",
     bat: "OPS is on-base plus slugging; wRC+ is park- and league-adjusted (100 = average).",
     pit: "All pitchers, plus ERA split into starters and relievers. FIP and SIERA strip out defense and sequencing; K−BB% is strikeout rate minus walk rate.",
+    def: "Fielding % is put-outs plus assists over chances. Infield is 1B, 2B, 3B and SS; outfield is LF, CF and RF. DEF is FanGraphs' fielding runs plus the positional adjustment.",
   };
   box.innerHTML = `<div class="cfb-controls mlb-controls">${winBar}${mlbSel("mlbt-group", "Stats", MLB_TEAM_GROUPS, mlbt.group)}</div>
     <div class="table-box"><table class="ptable cfbt mlbt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    ${mlbt.group === "def" && mlbt.win !== "season" ? `<p class="mlb-note keep">Fielding % and errors are for the full season; MLB doesn't split them by date.</p>` : ""}
     <p class="pp-note">${esc(notes[mlbt.group])} Stats cover ${esc(winText)}.${(mlbt.win === "l7" || mlbt.win === "custom") && mlbt.group !== "over" ? (mlbt.group === "bat" ? " For these dates wRC+ is an estimate from MLB's numbers (not park-adjusted)." : " SIERA isn't available for these dates.") : ""}</p>`;
   updateFit();
 }
@@ -11009,7 +11028,9 @@ function renderMlbTeamPage() {
     tile("Run differential", me.rs != null ? me.rs - me.ra : null, v => signed(v, 0), r => r.rs != null ? r.rs - r.ra : null, 1, `${me.rs} scored, ${me.ra} allowed`),
     tile("Offense wRC+", me.bat?.wrcp, mf.i, r => r.bat?.wrcp, 1, `${me.bat?.woba != null ? mf.d3(me.bat.woba) : "—"} wOBA · ${me.bat?.xwoba != null ? mf.d3(me.bat.xwoba) : "—"} xwOBA`),
     tile("Baserunning", me.bat?.bsr, mf.s1, r => r.bat?.bsr, 1, "BsR runs"),
-    tile("Defense", me.bat?.def, mf.s1, r => r.bat?.def, 1, "DEF runs"),
+    tile("Defense", me.bat?.def, mf.s1, r => r.bat?.def, 1, `DEF runs · ${me.fld?.e ?? "—"} errors`),
+    tile("Infield fielding %", me.fld?.ifpct, mf.d3, r => r.fld?.ifpct, 1, "1B, 2B, 3B, SS"),
+    tile("Outfield fielding %", me.fld?.ofpct, mf.d3, r => r.fld?.ofpct, 1, "LF, CF, RF"),
     tile("Rotation FIP", me.sp?.fip, mf.d2, r => r.sp?.fip, -1, `${me.sp?.era != null ? me.sp.era.toFixed(2) : "—"} ERA · ${me.sp?.ip != null ? mf.ip(me.sp.ip) : "—"} IP`),
     tile("Bullpen FIP", me.rp?.fip, mf.d2, r => r.rp?.fip, -1, `${me.rp?.era != null ? me.rp.era.toFixed(2) : "—"} ERA · ${me.rp?.sv ?? 0} SV`),
     tile("Staff Stuff+", me.pit?.stuff, mf.i, r => r.pit?.stuff, 1, `K−BB ${me.pit?.kbb != null ? me.pit.kbb.toFixed(1) + "%" : "—"}`),
