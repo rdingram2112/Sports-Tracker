@@ -78,6 +78,10 @@ jobs:
         continue-on-error: true  # a bad soccer download shouldn't block the other sports
         run: python3 scripts/fetch_soccer.py
 
+      - name: Fetch past soccer seasons  # the season menu's last five; each finished season is downloaded once
+        continue-on-error: true
+        run: python3 scripts/fetch_soccer_past.py
+
       - name: Update soccer players' past seasons and percentiles
         continue-on-error: true
         run: python3 scripts/fetch_soccer_careers.py
