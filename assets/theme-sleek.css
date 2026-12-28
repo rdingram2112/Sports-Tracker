@@ -239,7 +239,7 @@ tr.sl-row > td:first-child { box-shadow: inset 3px 0 0 var(--tc) !important; }
 .sf { border-radius: 50% !important; background: #fff !important; color: var(--fg) !important; border-width: 2px !important; box-shadow: 0 3px 10px -4px rgba(16, 24, 40, 0.45); }
 .sf img { background: var(--surface-2) !important; }
 .pp-photo .sf, .pp-photo { border-radius: 50%; }
-.sp-b b { border-radius: 4px; } .sp-b i { border-radius: 2px; } .sp-off { border-radius: 4px; }
+.sp-b i, .sp-c i { border-radius: 2px; } .sp-off { border-radius: 4px; }
 .pitch { border-radius: 16px; }
 .pitch-l { border-radius: 6px; }
 /* the momentum chart on a light panel; heat, shot and pass maps on a dark one so their white lines show */

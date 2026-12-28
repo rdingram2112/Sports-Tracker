@@ -2089,10 +2089,13 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .sf img.ph-pl { height: 185%; object-position: center top; }  /* the Premier League's photos run to the waist: zoom to head and shoulders */
 .sf img.ph-wiki { object-position: center 22%; }
 .ph-credit { display: block; margin-top: 6px; font-size: 11px; line-height: 1.3; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; } .ph-credit:hover { text-decoration: underline; }
-.sp-b { position: absolute; right: -14px; top: -6px; display: grid; gap: 2px; justify-items: start; } .sp-b.in { position: static; display: inline-flex; vertical-align: middle; align-items: center; }
-.sp-b b { font: 700 11px/14px var(--font-body); padding: 0 2px; background: #000; color: #fff; } .sp-b .as { background: #fcfcfc; color: #000; } .sp-b .og { background: #a80020; }
-.sp-b i { width: 9px; height: 12px; } .sp-b .yc { background: #f8d800; } .sp-b .rc { background: #f80020; }
-.sp-off { position: absolute; left: -16px; bottom: -3px; font: 600 11px/13px var(--font-body); padding: 0 2px; background: #000; color: #ff9a9a; }
+.sp-b { position: absolute; z-index: 1; left: calc(100% - 13px); bottom: -3px; display: flex; align-items: center; } .sp-b.in { position: static; display: inline-flex; vertical-align: middle; margin-left: 2px; }
+.sp-b b + b { margin-left: -4px; }
+.sp-b .ev { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #101828; box-shadow: 0 0 0 1px rgba(16,24,40,.12), 0 1px 3px rgba(16,24,40,.35); } .sp-b .ev svg { width: 12px; height: 12px; fill: currentColor; }
+.sp-b .ev.n { width: auto; min-width: 16px; padding: 0 3px; border-radius: 8px; font: 700 10px/16px var(--font-body); }
+.sp-b .og { height: 16px; padding: 0 3px; border-radius: 8px; font: 700 10px/16px var(--font-body); background: #a80020; color: #fff; }
+.sp-c { position: absolute; right: -7px; top: -3px; } .sp-c i, .sp-b i { display: inline-block; width: 9px; height: 12px; } .sp-b.in i { margin-left: 4px; } .sp-c .yc, .sp-b .yc { background: #f8d800; } .sp-c .rc, .sp-b .rc { background: #f80020; }
+.sp-off { position: absolute; right: calc(100% - 14px); white-space: nowrap; bottom: -3px; font: 600 11px/13px var(--font-body); padding: 0 2px; background: #000; color: #ff9a9a; }
 .sm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .sm-sub { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 0; text-align: left; font: 14px/1.25 var(--font-body); color: var(--fg); background: none; border: 0; cursor: pointer; } .sm-sub:hover b { color: var(--accent); } .sm-sub small { display: block; color: var(--muted); }
 .sm-cmp { display: grid; gap: 11px; }
@@ -12480,8 +12483,13 @@ const smFace = (p, size) => { const ph = smPhoto(p.athlete.id, size > 60);
 // Commons photos are free to show with a credit to the photographer and the licence: a line under the big photos
 const smCredit = id => { const ph = smPhoto(id, true);
   return ph?.k === "wiki" ? `<a class="ph-credit" href="https://commons.wikimedia.org/wiki/File:${ph.file}" target="_blank" rel="noopener">Photo: ${esc(ph.by || "Wikimedia Commons")} · ${esc(ph.lic)}</a>` : ""; };
-const smBadges = e => !e ? "" : [e.g ? `<b title="Goals">⚽${e.g > 1 ? e.g : ""}</b>` : "", e.og ? `<b class="og" title="Own goal">OG</b>` : "", e.a ? `<b class="as" title="Assists">A${e.a > 1 ? e.a : ""}</b>` : "",
-  e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : ""].join("");
+// Goals and assists as round badges, one per goal or assist, side by side: a ball, and a boot (side on, toe to the right, studs underneath)
+const SM_BALL = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.6l4.2 3-1.6 4.9H9.4l-1.6-4.9z"/><path d="M12 7.6V3.2m4.2 7.4l4.1-1.4m-5.7 6.3l2.6 3.6m-7.8-3.6l-2.6 3.6m1-6.3L3.7 9.2" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>`;
+const SM_BOOT = `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(32 12 12) translate(0 -1)"><path d="M3.6 6.2c1.9.6 3.8.6 5.6 0l1.4 4.3c3.4.4 6.9 1.4 9.1 2.8 1.6 1.1 1.7 3.6.1 4.4-.5.3-1.1.4-1.7.4H4.7c-.9 0-1.6-.8-1.5-1.7z"/><rect x="4.8" y="17.8" width="2.4" height="2.4" rx=".7"/><rect x="14.8" y="17.8" width="2.4" height="2.4" rx=".7"/><path d="M11.2 12.1l1 1.3m1-1.6l1 1.3" stroke="#fff" stroke-width="1.1" stroke-linecap="round" fill="none"/></g></svg>`;
+const smIcons = (n, svg, what) => !n ? "" : n > 5 ? `<b class="ev" title="${n} ${what}s">${svg}</b><b class="ev n">${n}</b>` : `<b class="ev" title="${n > 1 ? `${n} ${what}s` : what[0].toUpperCase() + what.slice(1)}">${svg}</b>`.repeat(n);
+const smGA = e => !e ? "" : smIcons(e.g, SM_BALL, "goal") + (e.og ? `<b class="og" title="Own goal">OG</b>` : "") + smIcons(e.a, SM_BOOT, "assist");
+const smBooking = e => !e ? "" : e.r ? `<i class="rc" title="Red card"></i>` : e.y ? `<i class="yc" title="Yellow card"></i>` : "";
+const smBadges = e => smGA(e) + smBooking(e);
 
 /* Where each starter stands. ESPN gives a formation ("4-2-3-1") and a position ("CD-L", "AM-R"): order the
    outfielders from the back, cut that into the formation's lines, then order each line from left to right.
@@ -12503,7 +12511,7 @@ function smPitchHtml(rosters, ev) {
     // sideways pitch: home attacks to the right; upright pitch (phones): home attacks down
     const hx = home ? d / 2 : 1 - d / 2, hy = home ? s : 1 - s, vx = home ? 1 - s : s, vy = hx, e = ev.by[p.athlete.id];
     return `<button type="button" class="sp" data-smplayer="${esc(p.athlete.id)}" aria-label="${esc(p.athlete.displayName)}: match stats" style="--hx:${(hx * 100).toFixed(1)}%;--hy:${(hy * 100).toFixed(1)}%;--vx:${(vx * 100).toFixed(1)}%;--vy:${(vy * 100).toFixed(1)}%;--tc:${smColor(side.team.id)}">
-      <span class="sp-f">${smFace(p, 44)}<span class="sp-b">${smBadges(e)}</span>${e?.off ? `<span class="sp-off" title="Substituted">▼${esc(e.off)}</span>` : ""}</span><span class="sp-n">${esc(smLast(p.athlete.displayName))}</span></button>`; }).join("");
+      <span class="sp-f">${smFace(p, 44)}${smGA(e) ? `<span class="sp-b">${smGA(e)}</span>` : ""}${smBooking(e) ? `<span class="sp-c">${smBooking(e)}</span>` : ""}${e?.off ? `<span class="sp-off" title="Substituted">▼${esc(e.off)}</span>` : ""}</span><span class="sp-n">${esc(smLast(p.athlete.displayName))}</span></button>`; }).join("");
   const [h, a] = rosters, cap = r => `<span>${socLogo(r.team.id, 20)} ${esc(socTeam(r.team.id).short)} <b>${esc(r.formation || "")}</b></span>`;
   return `<div class="pitch-cap">${cap(h)}${cap(a)}</div><div class="pitch"><div class="pitch-l"><i class="pl-half"></i><i class="pl-circ"></i><i class="pl-box h"></i><i class="pl-six h"></i><i class="pl-box a"></i><i class="pl-six a"></i></div>${dot(h, true)}${dot(a, false)}</div>`;
 }
