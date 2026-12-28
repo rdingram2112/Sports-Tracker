@@ -2094,7 +2094,17 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .sp-b .ev { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #101828; box-shadow: 0 0 0 1px rgba(16,24,40,.12), 0 1px 3px rgba(16,24,40,.35); } .sp-b .ev svg { width: 12px; height: 12px; fill: currentColor; }
 .sp-b .ev.n { width: auto; min-width: 16px; padding: 0 3px; border-radius: 8px; font: 700 10px/16px var(--font-body); }
 .sp-b .og { height: 16px; padding: 0 3px; border-radius: 8px; font: 700 10px/16px var(--font-body); background: #a80020; color: #fff; }
-.sp-c { position: absolute; right: -7px; top: -3px; } .sp-c i, .sp-b i { display: inline-block; width: 9px; height: 12px; } .sp-b.in i { margin-left: 4px; } .sp-c .yc, .sp-b .yc { background: #f8d800; } .sp-c .rc, .sp-b .rc { background: #f80020; }
+.sp-c { position: absolute; left: -5px; top: -3px; } .sp-c i, .sp-b i { display: inline-block; width: 9px; height: 12px; } .sp-b.in i { margin-left: 4px; } .sp-c .yc, .sp-b .yc { background: #f8d800; } .sp-c .rc, .sp-b .rc { background: #f80020; }
+/* match ratings: a pill on the photo's top right; 8 and up and the player of the match (with a star) in blue */
+.rt { display: inline-flex; align-items: center; gap: 2px; padding: 0 5px; border-radius: 8px; font: 700 11px/16px var(--font-body); font-variant-numeric: tabular-nums; color: #fff; background: #e8730c; white-space: nowrap; }
+.rt-hi { background: #1f6feb; } .rt-good { background: #17a34a; } .rt-ok { background: #e8730c; } .rt-low { background: #d92d20; }
+.rt svg { width: 9px; height: 9px; fill: currentColor; }
+.sp-r { position: absolute; z-index: 2; left: calc(100% - 16px); top: -6px; } .sp-r .rt { box-shadow: 0 1px 3px rgba(16,24,40,.35); }
+.pitch-cap .rt { color: #fff; font-size: 12px; line-height: 18px; margin-right: 2px; }
+.sm-sub-r { margin-left: auto; padding-left: 8px; }
+.sr-v .rt { font-size: 14px; line-height: 22px; padding: 0 7px; border-radius: 11px; }
+.sc-rt { margin-left: auto; align-self: flex-start; } .sc-rt .rt { font-size: 18px; line-height: 30px; padding: 0 10px; border-radius: 15px; } .sc-rt .rt svg { width: 14px; height: 14px; }
+.qblog .rt { font-size: 12px; }
 .sp-off { position: absolute; right: calc(100% - 14px); white-space: nowrap; bottom: -3px; font: 600 11px/13px var(--font-body); padding: 0 2px; background: #000; color: #ff9a9a; }
 .sm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .sm-sub { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 0; text-align: left; font: 14px/1.25 var(--font-body); color: var(--fg); background: none; border: 0; cursor: pointer; } .sm-sub:hover b { color: var(--accent); } .sm-sub small { display: block; color: var(--muted); }
@@ -12078,8 +12088,48 @@ function renderSocTransfers() {
 // kind: n = count, x = expected goals and the like (decimals), s = signed, r = rate (the same per 90 or in total)
 // defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards
 const socDC = (o, pos) => ["clr", "blk", "int", "tkl"].some(k => o[k] == null) ? null : o.clr + o.blk + o.int + o.tkl + ((pos === "M" || pos === "F") && o.rec || 0);
+/* Our own match rating, 3.0 to 10.0, from the match stats ESPN gives (nothing is taken from other sites' ratings).
+   Everyone starts at 6.0 and each action adds or takes away a little; then what an ordinary player at the position
+   piles up in his minutes comes off ("par"), so a regular's average game is about 6.8 at every position (set over
+   every 2026-27 match in the eight competitions, December 2026), and the top end bends so a 10 is out of reach.
+   s: one player's match stats, pos: G/D/M/F, e: his goals and cards from the match events (for own goals). */
+const SOC_RT = {
+  // attacking: finishing counts beyond the chance itself, and a big chance missed costs
+  g: { G: 1.6, D: 1.6, M: 1.4, F: 1.25 }, pkg: -0.4, xg: 0.4, sot: 0.1, offt: -0.04, bcm: -0.2, box: 0.025, drb: 0.1,
+  // creating
+  a: 0.95, xa: 0.6, kp: 0.12, bc: 0.15, f3: 0.025, prg: 0.025,
+  // passing: completed passes add, misplaced ones take away more
+  cmp: 0.008, miss: -0.022,
+  // defending
+  tkl: 0.1, int: 0.1, blk: 0.1, clr: 0.04, rec: 0.03, duw: 0.04, dul: -0.04, aw: 0.03,
+  // discipline
+  fc: -0.06, yc: -0.3, rc: -1.5, og: -0.8,
+  // keeping and the back line: goals let in against the quality of shots faced
+  sv: 0.2, prev: 0.5, gc: { G: -0.1, D: -0.2, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
+  // what an ordinary player at each position piles up in 90 minutes; scale squeezes the whole range a little
+  par: { G: -0.03, D: 0.13, M: 0.38, F: 0.39 }, scale: 0.8,
+};
+function socRating(s, pos, e) {
+  if (!s || !(s.min >= 10)) return null;
+  const W = SOC_RT, v = k => Number(s[k]) || 0, p = pos || "M";
+  let r = 6;
+  r += v("g") * W.g[p] + v("pkg") * W.pkg + v("a") * W.a;
+  r += v("xg") * W.xg + v("sot") * W.sot + Math.max(0, v("sh") - v("sot")) * W.offt + v("bcm") * W.bcm + v("box") * W.box + v("drb") * W.drb;
+  r += v("xa") * W.xa + v("kp") * W.kp + v("bc") * W.bc + v("f3") * W.f3 + v("prg") * W.prg;
+  r += v("cmp") * W.cmp + Math.max(0, v("pas") - v("cmp")) * W.miss * (p === "G" ? 0.5 : 1);
+  r += v("tkl") * W.tkl + v("int") * W.int + v("blk") * W.blk + v("clr") * W.clr + v("rec") * W.rec + v("duw") * W.duw + Math.max(0, v("du") - v("duw")) * W.dul + v("aw") * W.aw;
+  r += v("fc") * W.fc + (v("rc") ? W.rc : v("yc") * W.yc) + (e?.og || 0) * W.og;
+  if (p === "G") { r += v("sv") * W.sv; if (s.xgotc != null) r += (v("xgotc") - v("gc")) * W.prev; }
+  // goals against and clean sheets count for the time on the pitch
+  const share = Math.min(1, v("min") / 90);
+  r += v("gc") * W.gc[p] + (v("cs") && v("min") >= 60 ? W.cs[p] : 0);
+  r = 6 + W.scale * (r - 6 - W.par[p] * share);
+  // the top end bends: each extra action counts for less on the way to 10
+  if (r > 7) r = 7 + 3 * Math.tanh((r - 7) / 3);
+  return Math.max(3, Math.min(10, r));
+}
 const SOC_PSTATS = {
-  att: [["g", "G", "goals", o => o.g, "n", 1], ["xg", "xG", "expected goals", o => o.xg, "x", 1], ["gxg", "G−xG", "finishing", o => o.g - o.xg, "s", 1], ["npxg", "npxG", "no penalties", o => o.npxg, "x", 1], ["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["sh", "SH", "shots", o => o.sh, "n", 1], ["sot", "SOT", "on target", o => o.sot, "n", 1], ["box", "BOX", "opp. box touches", o => o.box, "n", 1]],
+  att: [["rt", "RTG", "avg. match rating", o => o.rtn ? o.rts / o.rtn : null, "a", 1], ["g", "G", "goals", o => o.g, "n", 1], ["xg", "xG", "expected goals", o => o.xg, "x", 1], ["gxg", "G−xG", "finishing", o => o.g - o.xg, "s", 1], ["npxg", "npxG", "no penalties", o => o.npxg, "x", 1], ["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["sh", "SH", "shots", o => o.sh, "n", 1], ["sot", "SOT", "on target", o => o.sot, "n", 1], ["box", "BOX", "opp. box touches", o => o.box, "n", 1]],
   cre: [["a", "A", "assists", o => o.a, "n", 1], ["xa", "xA", "expected assists", o => o.xa, "x", 1], ["kp", "CC", "chances created", o => o.kp, "n", 1], ["bc", "BCC", "big chances cr.", o => o.bc, "n", 1], ["f3", "FTP", "final-third passes", o => o.f3, "n", 1], ["prg", "PRG", "prog. carries", o => o.prg, "n", 1], ["drb", "DRB", "dribbles won", o => o.drb, "n", 1], ["cmpp", "CMP%", "passes completed", o => o.pas ? o.cmp / o.pas * 100 : null, "r", 1]],
   def: [["tkl", "TKL", "tackles", o => o.tkl, "n", 1], ["int", "INT", "interceptions", o => o.int, "n", 1], ["blk", "BLK", "blocks", o => o.blk, "n", 1], ["clr", "CLR", "clearances", o => o.clr, "n", 1], ["rec", "REC", "recoveries", o => o.rec, "n", 1], ["dc", "DC", "def. contrib.", o => socDC(o, o.pos), "n", 1], ["aw", "AER", "aerials won", o => o.aw, "n", 1], ["dup", "DUEL%", "duels won", o => o.du ? o.duw / o.du * 100 : null, "r", 1]],
   gk: [["psx", "PREV", "goals prevented", o => o.xgotc - o.gc, "s", 1], ["svp", "SV%", "save rate", o => o.sv + o.gc ? o.sv / (o.sv + o.gc) * 100 : null, "r", 1], ["sv", "SV", "saves", o => o.sv, "n", 1], ["gc", "GA", "goals against", o => o.gc, "n", -1], ["xgotc", "xGOT", "faced", o => o.xgotc, "x", -1], ["cs", "CS", "clean sheets", o => o.cs, "n", 1]],
@@ -12089,7 +12139,7 @@ const SOC_PGROUPS = [["att", "Attacking"], ["cre", "Creating"], ["def", "Defendi
 const SOC_POS = [["all", "All positions"], ["F", "Forwards"], ["M", "Midfielders"], ["D", "Defenders"], ["G", "Goalkeepers"]];
 const SOC_POSN = { G: "GK", D: "DF", M: "MF", F: "FW" };
 const SOC_PNOTES = {
-  att: "xG adds up how likely each of his shots was to go in; G−xG above zero means he has scored more than his chances were worth.",
+  att: "RTG is his average match rating (our own, from 3 to 10) in games of 10 minutes or more. xG adds up how likely each of his shots was to go in; G−xG above zero means he has scored more than his chances were worth.",
   cre: "xA is how likely his passes were to become assists. CC is chances created: passes that led to a shot, assists included. BCC is the big ones, where a goal should be expected.",
   def: "Defending counts run higher for players whose clubs have less of the ball. DC is defensive contributions, counted as Fantasy Premier League does: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards.",
   gk: "PREV is goals prevented: the expected goals of the on-target shots he faced (xGOT) minus the goals he let in. SV% is saves out of saves plus goals.",
@@ -12106,6 +12156,8 @@ function socPlayerRows(win, team) {
     const o = out[r[1]] ||= { id: r[1], name: P.players[r[1]]?.name || "", pos: P.players[r[1]]?.pos || "", apps: 0, clubs: new Set() };
     o.team = r[2]; o.clubs.add(r[2]); o.apps++;  // rows run in date order, so this ends on his latest club
     for (const k of keys) o[k] = (o[k] || 0) + r[ix[k]];
+    const rt = socRating(Object.fromEntries(keys.map(k => [k, r[ix[k]]])), o.pos);
+    if (rt != null) { o.rts = (o.rts || 0) + rt; o.rtn = (o.rtn || 0) + 1; }
   }
   return Object.values(out).filter(o => o.min > 0).map(o => ({ ...o, q: o.min >= SOC_QUAL * W[o.team].length }));
 }
@@ -12128,13 +12180,13 @@ function socPastRows(team) {
 const socPctOf = (vals, v, up, q) => vals.length < 2 ? null : pctOf2(q ? vals : [...vals, v], v, up);
 // each player's value ("_key") and percentile ("keyPct") for each stat, against the regulars in `ref`
 function socPct(list, ref, stats, p90) {
-  const val = (o, x) => { const v = x[3](o); return v == null || !Number.isFinite(v) ? null : x[4] === "r" || !p90 ? v : v / o.min * 90; };
+  const val = (o, x) => { const v = x[3](o); return v == null || !Number.isFinite(v) ? null : x[4] === "r" || x[4] === "a" || !p90 ? v : v / o.min * 90; };
   for (const x of stats) for (const o of new Set([...list, ...ref])) o["_" + x[0]] = val(o, x);
   // bars: percentile among the regulars at his position
   for (const pos of ["G", "D", "M", "F"]) { const reg = ref.filter(o => o.pos === pos && o.q), mine = list.filter(o => o.pos === pos);
     for (const [k, , , , , d] of stats) { const vals = reg.map(o => o["_" + k]).filter(v => v != null); for (const o of mine) if (o["_" + k] != null) o[k + "Pct"] = socPctOf(vals, o["_" + k], d > 0, o.q); } }
 }
-const socPFmt = (v, kind, p90) => kind === "t" ? Math.round(v).toLocaleString() : kind === "r" ? sfPct(v) : kind === "s" ? signed(v, p90 ? 2 : 1) : p90 ? v.toFixed(2) : kind === "x" ? v.toFixed(1) : String(Math.round(v));
+const socPFmt = (v, kind, p90) => kind === "t" ? Math.round(v).toLocaleString() : kind === "r" ? sfPct(v) : kind === "a" ? v.toFixed(2) : kind === "s" ? signed(v, p90 ? 2 : 1) : p90 ? v.toFixed(2) : kind === "x" ? v.toFixed(1) : String(Math.round(v));
 function renderSocPlayers() {
   const box = document.getElementById("socplayers-body");
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${socPast() ? scpSeason(socPast()) + " " : ""}player stats`;
@@ -12346,8 +12398,8 @@ function renderSocPlayer() {
   if (here && !pick) {
     const ix = Object.fromEntries(P.cols.map((k, i) => [k, i])), M = Object.fromEntries(D.season.matches.map(m => [m.id, m])), mine = P.rows.filter(r => r[1] === id && r[ix.min] > 0).reverse(), shown = scp.all ? mine : mine.slice(0, 10);
     const cols = gk ? [["sv", "SV"], ["gc", "GA"], ["xgotc", "xGOT", 2], ["cmp", "CMP"], ["pas", "PASS"]] : pos === "D" ? [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["kp", "CC"], ["tkl", "TKL"], ["int", "INT"], ["clr", "CLR"], ["rec", "REC"], ["dc", "DC"], ["cmp", "CMP"]] : [["g", "G"], ["a", "A"], ["xg", "xG", 2], ["xa", "xA", 2], ["sh", "SH"], ["sot", "SOT"], ["kp", "CC"], ["box", "BOX"], ["drb", "DRB"], ["tkl", "TKL"], ["dc", "DC"]];
-    log = `<div class="pp-section"><h2>Matches</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${shown.map(r => { const m = M[r[0]], s = socSide(m, r[2]);
-      return `<tr data-socmatch="${esc(m.id)}" tabindex="0" role="button" aria-label="${esc(`${socFd(m.date)} ${s.home ? "vs" : "at"} ${socTeam(s.opp).name}`)}: match details"><td>${socFd(m.date)}</td><td>${s.home ? "vs" : "at"} ${socLogo(s.opp, 16)} ${esc(socTeam(s.opp).abbr)}</td><td><b class="${s.r === "W" ? "w" : s.r === "L" ? "l" : ""}">${s.r}</b> ${s.gf}–${s.ga}</td><td>${Math.round(r[ix.min])}${r[ix.gs] ? "" : '<small class="dim" title="Came on as a substitute">*</small>'}</td>${cols.map(([k, , d]) => { const v = k === "dc" ? socDC(Object.fromEntries(["clr", "blk", "int", "tkl", "rec"].map(x => [x, r[ix[x]]])), pos) : r[ix[k]]; return `<td>${v ? d ? v.toFixed(d) : `<b>${v}</b>` : `<span class="dim">0</span>`}</td>`; }).join("")}</tr>`; }).join("")}</tbody></table></div>
+    log = `<div class="pp-section"><h2>Matches</h2><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th><th>RTG</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${shown.map(r => { const m = M[r[0]], s = socSide(m, r[2]), rt = socRating(Object.fromEntries(P.cols.map((k, i) => [k, r[i]])), pos);
+      return `<tr data-socmatch="${esc(m.id)}" tabindex="0" role="button" aria-label="${esc(`${socFd(m.date)} ${s.home ? "vs" : "at"} ${socTeam(s.opp).name}`)}: match details"><td>${socFd(m.date)}</td><td>${s.home ? "vs" : "at"} ${socLogo(s.opp, 16)} ${esc(socTeam(s.opp).abbr)}</td><td><b class="${s.r === "W" ? "w" : s.r === "L" ? "l" : ""}">${s.r}</b> ${s.gf}–${s.ga}</td><td>${Math.round(r[ix.min])}${r[ix.gs] ? "" : '<small class="dim" title="Came on as a substitute">*</small>'}</td><td>${rt == null ? `<span class="dim">—</span>` : smRt(rt)}</td>${cols.map(([k, , d]) => { const v = k === "dc" ? socDC(Object.fromEntries(["clr", "blk", "int", "tkl", "rec"].map(x => [x, r[ix[x]]])), pos) : r[ix[k]]; return `<td>${v ? d ? v.toFixed(d) : `<b>${v}</b>` : `<span class="dim">0</span>`}</td>`; }).join("")}</tr>`; }).join("")}</tbody></table></div>
       ${mine.length > 10 ? `<div class="pmore"><button type="button" id="scp-all">${scp.all ? "Show the last 10" : `Show all ${mine.length} matches`}</button></div>` : ""}<p class="pp-note">Tap a match for the line-ups, shots and heat maps. * came on as a substitute.</p></div>`;
   }
 
@@ -12394,7 +12446,7 @@ document.getElementById("view-socplayer").addEventListener("click", e => {
 /* ---------- match popup: goals, line-ups on a pitch, team stats, player stats ----------
    Line-ups, goals, cards and substitutions come from ESPN when the popup opens. Stats come from the daily
    update's files, or straight from ESPN for matches they don't have yet (in play, or just finished). */
-const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all", pass: "all", run: "all", pstat: "kp", pview: "all" };
+const sm = { id: null, tab: "lineup", sum: null, err: false, core: {}, timer: null, player: null, plays: { pages: [], list: null }, mom: {}, ball: "all", pass: "all", run: "all", pstat: "rt", pview: "all" };
 const smDlg = document.getElementById("soc-dialog"), smCard = document.getElementById("soc-card");
 const smJson = u => fetch(u, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const smMatch = () => socMatches().find(m => m.id === sm.id) || (socX.matches[sm.id] && { ...socX.matches[sm.id], ...socD().live[sm.id] });
@@ -12506,18 +12558,18 @@ function smPlaces(side) {
   if (gk) lines.unshift([gk]);
   return lines.flatMap((l, i) => l.map((p, j) => [p, (i + 0.5) / lines.length, l.length === 2 ? 0.3 + 0.4 * j : (j + 0.5) / l.length]));
 }
-function smPitchHtml(rosters, ev) {
+function smPitchHtml(rosters, ev, R) {
   const dot = (side, home) => smPlaces(side).map(([p, d, s]) => {
     // sideways pitch: home attacks to the right; upright pitch (phones): home attacks down
     const hx = home ? d / 2 : 1 - d / 2, hy = home ? s : 1 - s, vx = home ? 1 - s : s, vy = hx, e = ev.by[p.athlete.id];
     return `<button type="button" class="sp" data-smplayer="${esc(p.athlete.id)}" aria-label="${esc(p.athlete.displayName)}: match stats" style="--hx:${(hx * 100).toFixed(1)}%;--hy:${(hy * 100).toFixed(1)}%;--vx:${(vx * 100).toFixed(1)}%;--vy:${(vy * 100).toFixed(1)}%;--tc:${smColor(side.team.id)}">
-      <span class="sp-f">${smFace(p, 44)}${smGA(e) ? `<span class="sp-b">${smGA(e)}</span>` : ""}${smBooking(e) ? `<span class="sp-c">${smBooking(e)}</span>` : ""}${e?.off ? `<span class="sp-off" title="Substituted">▼${esc(e.off)}</span>` : ""}</span><span class="sp-n">${esc(smLast(p.athlete.displayName))}</span></button>`; }).join("");
-  const [h, a] = rosters, cap = r => `<span>${socLogo(r.team.id, 20)} ${esc(socTeam(r.team.id).short)} <b>${esc(r.formation || "")}</b></span>`;
-  return `<div class="pitch-cap">${cap(h)}${cap(a)}</div><div class="pitch"><div class="pitch-l"><i class="pl-half"></i><i class="pl-circ"></i><i class="pl-box h"></i><i class="pl-six h"></i><i class="pl-box a"></i><i class="pl-six a"></i></div>${dot(h, true)}${dot(a, false)}</div>`;
+      <span class="sp-f">${smFace(p, 44)}${R?.by[p.athlete.id] != null ? `<span class="sp-r">${smRt(R.by[p.athlete.id], R.top === p.athlete.id)}</span>` : ""}${smGA(e) ? `<span class="sp-b">${smGA(e)}</span>` : ""}${smBooking(e) ? `<span class="sp-c">${smBooking(e)}</span>` : ""}${e?.off ? `<span class="sp-off" title="Substituted">▼${esc(e.off)}</span>` : ""}</span><span class="sp-n">${esc(smLast(p.athlete.displayName))}</span></button>`; }).join("");
+  const [h, a] = rosters, cap = (r, i) => `<span>${R?.team[i] != null ? smRt(R.team[i]).replace("Match rating", "Team rating") : ""}${socLogo(r.team.id, 20)} ${esc(socTeam(r.team.id).short)} <b>${esc(r.formation || "")}</b></span>`;
+  return `<div class="pitch-cap">${cap(h, 0)}${cap(a, 1)}</div><div class="pitch"><div class="pitch-l"><i class="pl-half"></i><i class="pl-circ"></i><i class="pl-box h"></i><i class="pl-six h"></i><i class="pl-box a"></i><i class="pl-six a"></i></div>${dot(h, true)}${dot(a, false)}</div>`;
 }
-function smSubsHtml(rosters, ev) {
+function smSubsHtml(rosters, ev, R) {
   return `<div class="sm-two">${rosters.map(r => { const on = r.roster.filter(p => !p.starter && p.subbedIn).sort((a, b) => parseInt(ev.by[a.athlete.id]?.on) - parseInt(ev.by[b.athlete.id]?.on)), un = r.roster.filter(p => !p.starter && !p.subbedIn);
-    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span></button>`; }).join("") || `<p class="pp-note keep">None used${smState() === "in" ? " yet" : ""}.</p>`}
+    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span>${R?.by[p.athlete.id] != null ? `<span class="sm-sub-r">${smRt(R.by[p.athlete.id], R.top === p.athlete.id)}</span>` : ""}</button>`; }).join("") || `<p class="pp-note keep">None used${smState() === "in" ? " yet" : ""}.</p>`}
       ${un.length ? `<p class="pp-note keep">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
 }
 const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penalties", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"], ["bcm", "Big chances missed"],
@@ -12532,6 +12584,28 @@ function smPlayerCounted(m, pid, tid) {
   const s = smPlayerStats(m, pid, tid), T = s && smTeamStats(m);
   return s && T && smThin(T) ? Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v || ["min", "g", "a", "yc", "rc"].includes(k) ? v : null])) : s;
 }
+// match ratings (socRating): only where ESPN counted everything, so not before 2026-27 or at small cup grounds
+const smPos = p => socD().players?.players?.[p.athlete.id]?.pos || (p.position?.abbreviation === "G" ? "G" : ["M", "D", "M", "M", "M", "F", "F"][smDepth(p)]);
+function smRatings(m, rosters, ev) {
+  const T = smTeamStats(m);
+  if (!T || smThin(T) || !T.some(t => t.xg > 0)) return null;
+  const by = {}, team = [];
+  let top = null;
+  for (const r of rosters) {
+    let sum = 0, mins = 0;
+    for (const p of r.roster) {
+      if (!(p.starter || p.subbedIn)) continue;
+      const id = p.athlete.id, st = smPlayerStats(m, id, r.team.id), v = socRating(st, smPos(p), ev.by[id]);
+      if (v == null) continue;
+      by[id] = v; sum += v * st.min; mins += st.min;
+      if (top == null || v > by[top]) top = id;
+    }
+    team.push(mins ? sum / mins : null);  // the side's rating: its players', weighted by minutes
+  }
+  return { by, team, top };
+}
+const smRtClass = v => v >= 8 ? "hi" : v >= 7 ? "good" : v >= 6 ? "ok" : "low";
+const smRt = (v, top) => v == null ? "" : `<b class="rt rt-${top ? "hi" : smRtClass(v)}" title="${top ? "Player of the match: " : ""}Match rating">${v.toFixed(1)}${top ? `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 8.9l-3.3 1.9.8-3.7L.7 4.6l3.7-.4z"/></svg>` : ""}</b>`;
 function smTeamHtml(m) {
   const T = smTeamStats(m);
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
@@ -12541,7 +12615,7 @@ function smTeamHtml(m) {
     (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
 /* Players tab: pick one stat, rank everyone who played by it (both sides together or each side apart) */
-const SM_RANK = [["g", "Goals"], ["a", "Assists"], ["xg", "Expected goals (xG)", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"],
+const SM_RANK = [["rt", "Match rating", 1], ["g", "Goals"], ["a", "Assists"], ["xg", "Expected goals (xG)", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"],
   ["bcm", "Big chances missed"], ["box", "Touches in opposition box"], ["drb", "Dribbles completed"], ["pas", "Passes"], ["cmp", "Passes completed"], ["f3", "Final-third passes"], ["prg", "Progressive carries"],
   ["tkl", "Tackles"], ["int", "Interceptions"], ["clr", "Clearances"], ["blk", "Blocks"], ["rec", "Recoveries"], ["duw", "Duels won"], ["aw", "Aerials won"], ["dc", "Defensive contributions"],
   ["sv", "Saves"], ["fc", "Fouls committed"], ["min", "Minutes played"]];
@@ -12550,22 +12624,23 @@ const SM_RANK = [["g", "Goals"], ["a", "Assists"], ["xg", "Expected goals (xG)",
 const smPosName = p => { const n = (p.position?.displayName || p.position?.name || "").replace(/^(Center|Left|Right) (Left|Right) /, "$1 ").replace(/ (Left|Right)$/, "");
   return /^Sub/i.test(n) || !n ? { G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[socD().players?.players?.[p.athlete.id]?.pos] || "" : n; };
 function smPlayersHtml(m, rosters, ev) {
+  const R = smRatings(m, rosters, ev);
   const rows = rosters.flatMap(r => r.roster.filter(p => p.starter || p.subbedIn).map(p => {
     const s = smPlayerCounted(m, p.athlete.id, r.team.id), pos = socD().players?.players?.[p.athlete.id]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
-    if (s) s.dc = socDC(s, pos);
+    if (s) { s.dc = socDC(s, pos); s.rt = R?.by[p.athlete.id] ?? null; }
     return { p, s, tid: r.team.id };
   }));
   if (rows.every(x => !x.s)) return `<div class="gd-msg">${rows.some(x => sm.core["p" + x.p.athlete.id]?.err) ? "ESPN has no player stats for this match yet." : "Loading stats…"}</div>`;
   // only the stats that were counted at this match
   const opts = SM_RANK.filter(([k]) => rows.some(x => x.s?.[k] != null));
-  if (!opts.some(o => o[0] === sm.pstat)) sm.pstat = opts.find(o => o[0] === "kp")?.[0] || opts[0]?.[0];
+  if (!opts.some(o => o[0] === sm.pstat)) sm.pstat = opts.find(o => o[0] === "rt" || o[0] === "kp")?.[0] || opts[0]?.[0];
   const [k, , f] = opts.find(o => o[0] === sm.pstat) || [];
   const list = tid => {
     const got = rows.filter(x => (!tid || x.tid === tid) && x.s?.[k] > 0).sort((a, b) => b.s[k] - a.s[k] || (a.p.athlete.displayName > b.p.athlete.displayName ? 1 : -1));
     if (!got.length) return `<div class="sr-list"><p class="sr-none">Nobody yet.</p></div>`;
     let rank = 0;
     return `<ol class="sr-list">${got.map((x, i) => { if (!i || smNum(x.s[k], f) !== smNum(got[i - 1].s[k], f)) rank = i + 1;
-      return `<li><button type="button" data-smplayer="${esc(x.p.athlete.id)}" style="--tc:${smColor(x.tid)}"><span class="sr-r">${rank}</span><span class="sr-f">${smFace(x.p, 40)}${socLogo(x.tid, 16)}</span><span class="sr-n"><b>${esc(x.p.athlete.displayName)}</b><small>${esc(smPosName(x.p))}</small></span><span class="sr-v">${smNum(x.s[k], f)}</span></button></li>`; }).join("")}</ol>`;
+      return `<li><button type="button" data-smplayer="${esc(x.p.athlete.id)}" style="--tc:${smColor(x.tid)}"><span class="sr-r">${rank}</span><span class="sr-f">${smFace(x.p, 40)}${socLogo(x.tid, 16)}</span><span class="sr-n"><b>${esc(x.p.athlete.displayName)}</b><small>${esc(smPosName(x.p))}</small></span><span class="sr-v">${k === "rt" ? smRt(x.s.rt, R.top === x.p.athlete.id) : smNum(x.s[k], f)}</span></button></li>`; }).join("")}</ol>`;
   };
   return `<div class="sr-pick"><select id="sm-pstat" aria-label="Stat">${opts.map(([v, l]) => `<option value="${v}"${v === sm.pstat ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <div class="mo-seg">${mlbSeg("smpview", [["all", "All"], ["team", "By team"]], sm.pview, "Players from")}</div>` +
@@ -12792,7 +12867,7 @@ function renderSocMatch() {
   const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
   const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T && !smThin(T) ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
   body.innerHTML = top + (sm.tab === "momentum" ? (played ? smMomentumHtml(m, ev) : `<div class="gd-msg">Momentum starts at kickoff.</div>`) : sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
-    : smPitchHtml(rosters, ev) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, passes, dribbles, shots and heat map.</p>` + smSubsHtml(rosters, ev));
+    : (R => smPitchHtml(rosters, ev, R) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, passes, dribbles, shots and heat map.</p>` + smSubsHtml(rosters, ev, R))(played ? smRatings(m, rosters, ev) : null));
   if (sm.player && smCard.open) renderSocCard();
 }
 const SM_CARD = [
@@ -12808,8 +12883,9 @@ function renderSocCard() {
   const val = ([k, , f, of]) => f === "of" ? `${smNum(s[k])}/${smNum(s[of])}<small> ${s[of] ? Math.round(s[k] / s[of] * 100) + "%" : ""}</small>` : f === "s" ? signed(s[k], 2) : smNum(s[k], f);
   if (s) s.prev = s.xgotc == null ? null : s.xgotc - s.gc;
   if (s) s.dc = socDC(s, pos);
+  const R = smState() === "pre" ? null : smRatings(m, sm.sum.rosters.filter(x => x.roster?.some(q => q.starter)), smEvents()), rt = R?.by[sm.player];
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
-      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p>${smCredit(sm.player)}</div></div>` +
+      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p>${smCredit(sm.player)}</div>${rt != null ? `<span class="sc-rt">${smRt(rt, R.top === sm.player)}</span>` : ""}</div>` +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
       : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
