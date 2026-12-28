@@ -4,6 +4,7 @@ Writes, per league (epl, laliga, ...):
   data/epl/season.json   {season, year, updated, teams: {id: {name, short, abbr, logo, color}}, tcols: [...], tespn: [...],
                           matches: [{id, date, h, a, st, hs, as, tv, venue, tbd, t: [[home stats], [away stats]]}]}
                           st: pre | in | post | off (postponed, abandoned or canceled)
+                          rnd: the round (matchweek) number, for table matches; a rearranged match keeps its own
                           ko: the round, for matches outside the table (European knockouts, promotion playoffs); pk: shootout [home, away]
   data/epl/players.json  {year, players: {id: {name, pos, born}}, cols: [match, player, team, ...stats], espn, rows: [...]}
                           one row per player who appeared in a finished match
@@ -132,6 +133,27 @@ def match_info(e, side, teams):
     return m
 
 
+def add_rounds(matches, old):
+    """Put the round number, rnd, on each table match. ESPN doesn't give it, but in every round each club plays once,
+    so the season in its original order (by date, or for some leagues by ESPN's ids) cuts into complete rounds. Once
+    matches are moved that can stop working, so the numbers already saved are kept, by pairing: it's played once a season."""
+    table = [m for m in matches if "ko" not in m]
+    saved = {(m["h"], m["a"]): m["rnd"] for m in old if "rnd" in m}
+    if not all((m["h"], m["a"]) in saved for m in table):
+        size = len({m[k] for m in table for k in ("h", "a")}) // 2
+        by_id = sorted(table, key=lambda m: int(m["id"]))
+        if by_id[0]["date"] > by_id[-1]["date"]:   # some leagues' ids run backwards
+            by_id.reverse()
+        for order in (sorted(table, key=lambda m: (m["date"], m["id"])), by_id):
+            rounds = [order[i:i + size] for i in range(0, len(order), size)]
+            if all(len({m[k] for m in r for k in ("h", "a")}) == 2 * size for r in rounds):
+                saved = {(m["h"], m["a"]): i for i, r in enumerate(rounds, 1) for m in r}
+                break
+    for m in table:
+        if (m["h"], m["a"]) in saved:
+            m["rnd"] = saved[m["h"], m["a"]]
+
+
 def fetch_match(core, site, match, fresh):
     """({home, away} team rows, player rows, {player id: name}) for a finished match. `fresh`: ESPN may still be adding to it."""
     base = f"{core}/events/{match['id']}/competitions/{match['id']}/competitors"
@@ -205,6 +227,7 @@ def update(folder, code):
         if slug(e) != main_stage:
             m["ko"] = slug(e).replace("-", " ").capitalize()
         matches.append(m)
+    add_rounds(matches, old.get("matches", []) if old.get("year") == year else [])
 
     recent = (now - timedelta(days=RECHECK_DAYS)).strftime("%Y-%m-%dT%H:%MZ")
     todo = [m for m in matches if m["st"] == "post" and (m["id"] not in old_stats or m["id"] not in old_rows or m["date"] > recent)]
