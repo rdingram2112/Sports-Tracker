@@ -12,12 +12,16 @@ Writes, per league (epl, laliga, ...):
 
 For each cup in CUPS, season.json alone, with rounds: [{name, when}] and rd (index of the round) on each match, no t.
 
+ESPN leaves progressive carries at 0 for everyone in some matches (95 of 1,246 by December 2026). `carries` works those out
+from its log of touches, by the page's rule (smRuns in index.html).
+
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
 few days are read again, because ESPN corrects stats after full time.
 
 Run: python3 scripts/fetch_soccer.py          (add league folders, like "epl ucl", to fetch only those)
 """
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -184,6 +188,41 @@ def fetch_match(core, site, match, fresh):
     return teams, rows, names
 
 
+OFF_BALL = re.compile(r"Out|Start Delay|End Delay|Yellow|Red|Substitution|Corner|Drop|Aerial|Attempted tackle|Foul|Offside")
+DEAD_BALL = re.compile(r"Out|Offside|Foul|Corner")
+RESTARTS = ("Throw In", "Free Kick", "Goal Kick", "Kickoff")
+
+
+def carries(core, mid):
+    """{player id: progressive carries}: from where he got the ball (a pass to him, or his own last touch) to where he
+    next played it, at least 5 meters upfield. Within 1 of ESPN's count for 87% of players, where it has one."""
+    plays, page, pages = [], 1, 1
+    while page <= pages:
+        got = get_json(f"{core}/events/{mid}/competitions/{mid}/plays?limit=1000&page={page}")
+        plays, pages, page = plays + got.get("items", []), got.get("pageCount", 1), page + 1
+    ref = lambda x, kind: (re.search(rf"/{kind}/(\d+)", (x or {}).get("$ref", "")) or [None, None])[1]
+    out, last = Counter(), None
+    for p in plays:
+        half = (p.get("period") or {}).get("number", 1)
+        if p.get("fieldPositionX") is None or not p.get("team") or p.get("valid") is False or half > 4:
+            continue
+        kind = (p.get("type") or {}).get("text", "")
+        if OFF_BALL.match(kind):
+            if DEAD_BALL.match(kind):
+                last = None
+            continue
+        who = ref(((p.get("participants") or [{}])[0]).get("athlete"), "athletes")
+        at = sum((p.get(k) or {}).get("value") or 0 for k in ("clock", "addedClock"))
+        now = {"kind": kind, "team": ref(p["team"], "teams"), "who": who, "half": half, "at": at, "x": p["fieldPositionX"], "x2": p.get("fieldPosition2X")}
+        prev, last = last, now
+        if not prev or not who or prev["team"] != now["team"] or prev["half"] != half or at - prev["at"] > 25 or kind in RESTARTS:
+            continue
+        passed = prev["x2"] is not None and not prev["kind"].startswith(("Shot", "Goal"))
+        if (passed or prev["who"] == who) and (now["x"] - (prev["x2"] if passed else prev["x"])) * 1.05 >= 5:   # a 105-meter pitch
+            out[who] += 1
+    return out
+
+
 def update(folder, code):
     site = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{code}"
     core = f"https://sports.core.api.espn.com/v2/sports/soccer/leagues/{code}"
@@ -249,6 +288,24 @@ def update(folder, code):
             old_stats[mid], old_rows[mid] = got[0], got[1]
             for pid, name in got[2].items():
                 players.setdefault(pid, {"pos": ""})["name"] = name
+
+    # Matches where ESPN has no progressive carries for anyone
+    prg = 3 + list(PLAYER_STATS).index("prg")
+    blank = [m["id"] for m in matches if m["st"] == "post" and old_rows.get(m["id"]) and not any(r[prg] for r in old_rows[m["id"]])]
+
+    def fill(mid):
+        try:
+            return mid, carries(core, mid)
+        except Exception as exc:  # the next run tries again
+            print(f"  carries {mid}: {exc}", file=sys.stderr)
+            return mid, {}
+
+    with ThreadPoolExecutor(4) as pool:
+        for mid, got in pool.map(fill, blank):
+            for r in old_rows[mid]:
+                r[prg] = got.get(r[1], 0)
+    if blank:
+        print(f"{folder}: worked out progressive carries for {len(blank)} matches")
 
     # Positions (G, D, M, F) come from the clubs' squads
     def squad(tid):
