@@ -1446,7 +1446,11 @@ body {
 }
 
 /* Page header */
-header { gap: 8px; }
+header { gap: 8px; position: relative; }
+#soc-badge { position: absolute; top: 0; right: 0; }
+#soc-badge .logo, #soc-badge img { width: 96px; height: 96px; } #soc-badge img { object-fit: contain; }
+header:has(#soc-badge:not([hidden])) { padding-right: 112px; min-height: 96px; align-content: start; }
+@media (max-width: 600px) { #soc-badge .logo, #soc-badge img { width: 68px; height: 68px; } header:has(#soc-badge:not([hidden])) { padding-right: 78px; min-height: 68px; } }
 .eyebrow {
   justify-self: start; display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 12px; letter-spacing: 0.1em;
@@ -2205,6 +2209,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
   </div>
 
   <header>
+    <div id="soc-badge" aria-hidden="true" hidden></div>
     <div class="eyebrow" id="season">NBA</div>
     <h1 id="headline">Team stats over the last 10 games</h1>
     <p class="sub" id="updated">Loading game data…</p>
@@ -8602,6 +8607,7 @@ document.getElementById("cfb-conf").addEventListener("change", e => {
 
 /* ---------- shell ---------- */
 function render() {
+  socBadge();
   if (!isFbView(state.view) && !isMlbView(state.view) && !isSocView(state.view) && state.view !== "favs" && !state.data) {
     loadBbData();
     document.getElementById("season").textContent = BBL().name;
@@ -11569,10 +11575,16 @@ for (const id of ["mdep-body", "mfarm-body"]) document.getElementById(id).addEve
    fetch_team_colors.py. Addresses use the league's key: #epltable, #eplfixtures, ...
    ==================================================================================================== */
 const SOC_LEAGUES = {  // key: our data folder and address prefix (scripts/fetch_soccer.py has the same list)
-  epl: { name: "Premier League", espn: "eng.1" }, efl: { name: "Championship", espn: "eng.2" }, laliga: { name: "La Liga", espn: "esp.1" }, ligue1: { name: "Ligue 1", espn: "fra.1" },
-  bundes: { name: "Bundesliga", espn: "ger.1" }, seriea: { name: "Serie A", espn: "ita.1" }, ucl: { name: "Champions League", espn: "uefa.champions" }, uel: { name: "Europa League", espn: "uefa.europa" },
-  facup: { name: "FA Cup", espn: "eng.fa", cup: true, like: "epl" },
+  epl: { name: "Premier League", espn: "eng.1", logo: 23 }, efl: { name: "Championship", espn: "eng.2", logo: 24 }, laliga: { name: "La Liga", espn: "esp.1", logo: 15 }, ligue1: { name: "Ligue 1", espn: "fra.1", logo: 9 },
+  bundes: { name: "Bundesliga", espn: "ger.1", logo: 10 }, seriea: { name: "Serie A", espn: "ita.1", logo: 12 }, ucl: { name: "Champions League", espn: "uefa.champions", logo: 2 }, uel: { name: "Europa League", espn: "uefa.europa", logo: 2310 },
+  facup: { name: "FA Cup", espn: "eng.fa", logo: 40, cup: true, like: "epl" },
   intl: { name: "International", intl: true } };  // national teams: FIFA ranking, squads and their competitions (renderIntl)  // cup: rounds in place of a table, and no season stats; `like` lends its players and photos
+// the competition's logo, at the top right of its table page (logo: ESPN's number for it)
+function socBadge() {
+  const el = document.getElementById("soc-badge"), n = state.view === "soctable" && SOC_LEAGUES[SOC].logo || "";
+  el.hidden = !n;
+  if (n && el.dataset.n !== String(n)) { el.dataset.n = n; el.innerHTML = stLogo(`https://a.espncdn.com/i/leaguelogos/soccer/500/${n}.png`).replace(/width="20" height="20" loading="lazy"/g, 'width="96" height="96"'); }
+}
 const socBand = n => Math.round(n / 4);  // ranks this near the top show green, this near the bottom red (5 of 20)
 let SOC = SOC_LEAGUES[load("st.socLeague", "epl")] ? load("st.socLeague", "epl") : "epl";
 const isSocView = v => !!v && v.startsWith("soc");
