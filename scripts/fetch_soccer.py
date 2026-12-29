@@ -116,6 +116,12 @@ def season_months(year):
     return [f"{year}{m:02d}" for m in range(8, 13)] + [f"{year + 1}{m:02d}" for m in range(1, 8)]
 
 
+def reds(c, side):
+    """[home, away] players sent off. A red card without a player's name went to a coach or the bench, so it isn't counted."""
+    got = [x["team"]["id"] for x in c.get("details") or [] if x.get("redCard") and x.get("athletesInvolved")]
+    return [got.count(side[k]["team"]["id"]) for k in ("home", "away")]
+
+
 def match_info(e, side, teams):
     """A scoreboard event as we save it; its clubs are added to `teams`."""
     c = e["competitions"][0]
@@ -129,6 +135,8 @@ def match_info(e, side, teams):
         m["pk"] = [int(side[k].get("shootoutScore") or 0) for k in ("home", "away")]
     if m["st"] == "post":
         m["hs"], m["as"] = int(side["home"]["score"]), int(side["away"]["score"])
+        if any(reds(c, side)):
+            m["red"] = reds(c, side)
     elif tv_of(c):
         m["tv"] = tv_of(c)
     if m["st"] == "pre" and c.get("timeValid") is False:
