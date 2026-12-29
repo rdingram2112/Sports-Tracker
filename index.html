@@ -12128,6 +12128,8 @@ const SOC_RT = {
   a: 0.95, xa: 0.6, kp: 0.12, bc: 0.15, f3: 0.025, prg: 0.025,
   // passing: completed passes add, misplaced ones take away more
   cmp: 0.008, miss: -0.022,
+  // losing the ball: tackled while on it (also a duel lost), or a bad touch
+  tld: -0.08, to: -0.04,
   // defending
   tkl: 0.1, int: 0.1, blk: 0.1, clr: 0.04, rec: 0.03, duw: 0.04, dul: -0.04, aw: 0.03,
   // discipline
@@ -12135,7 +12137,7 @@ const SOC_RT = {
   // keeping and the back line: goals let in against the quality of shots faced
   sv: 0.2, prev: 0.8, gc: { G: -0.1, D: -0.2, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
   // what an ordinary player at each position piles up in 90 minutes; scale squeezes the whole range a little
-  par: { G: -0.05, D: 0.13, M: 0.38, F: 0.39 }, scale: 0.8,
+  par: { G: -0.05, D: 0.03, M: 0.18, F: 0.06 }, scale: 0.8,
 };
 function socRating(s, pos, e) {
   if (!s || !(s.min >= 10)) return null;
@@ -12145,6 +12147,7 @@ function socRating(s, pos, e) {
   r += v("xg") * W.xg + v("sot") * W.sot + Math.max(0, v("sh") - v("sot")) * W.offt + v("bcm") * W.bcm + v("box") * W.box + v("drb") * W.drb;
   r += v("xa") * W.xa + v("kp") * W.kp + v("bc") * W.bc + v("f3") * W.f3 + v("prg") * W.prg;
   r += v("cmp") * W.cmp + Math.max(0, v("pas") - v("cmp")) * W.miss * (p === "G" ? 0.5 : 1);
+  r += v("tld") * W.tld + v("to") * W.to;
   r += v("tkl") * W.tkl + v("int") * W.int + v("blk") * W.blk + v("clr") * W.clr + v("rec") * W.rec + v("duw") * W.duw + Math.max(0, v("du") - v("duw")) * W.dul + v("aw") * W.aw;
   r += v("fc") * W.fc + (v("rc") ? W.rc : v("yc") * W.yc) + (e?.og || 0) * W.og;
   if (p === "G") { r += v("sv") * W.sv; if (s.xgotc != null) r += (v("xgotc") - v("gc")) * W.prev; }
@@ -12914,7 +12917,7 @@ function renderSocMatch() {
 const SM_CARD = [
   ["Goalkeeping", [["sv", "Saves"], ["gc", "Goals conceded"], ["xgotc", "xGOT faced", 2], ["prev", "Goals prevented", "s"]], "G"],
   ["Attacking", [["g", "Goals"], ["xg", "Expected goals", 2], ["npxg", "xG, no penalties", 2], ["sh", "Shots"], ["sot", "On target"], ["bcm", "Big chances missed"], ["box", "Touches in opp. box"], ["drb", "Dribbles completed"]]],
-  ["Creating and passing", [["a", "Assists"], ["xa", "Expected assists", 2], ["kp", "Chances created"], ["bc", "Big chances created"], ["cmp", "Passes completed", "of", "pas"], ["f3", "Final-third passes"], ["prg", "Progressive carries"]]],
+  ["Creating and passing", [["a", "Assists"], ["xa", "Expected assists", 2], ["kp", "Chances created"], ["bc", "Big chances created"], ["cmp", "Passes completed", "of", "pas"], ["f3", "Final-third passes"], ["prg", "Progressive carries"], ["tld", "Times tackled"], ["to", "Turnovers"]]],
   ["Defending", [["tkl", "Tackles"], ["int", "Interceptions"], ["blk", "Blocks"], ["clr", "Clearances"], ["rec", "Recoveries"], ["duw", "Duels won", "of", "du"], ["aw", "Aerials won"], ["fc", "Fouls"], ["dc", "Def. contributions"]]],
 ];
 function renderSocCard() {
