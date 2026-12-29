@@ -2103,6 +2103,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .pitch-cap .rt { color: #fff; font-size: 12px; line-height: 18px; margin-right: 2px; }
 .sm-sub-r { margin-left: auto; padding-left: 8px; }
 .sr-v .rt { font-size: 14px; line-height: 22px; padding: 0 7px; border-radius: 11px; }
+.sc-hl { display: grid; gap: 8px; margin-top: 14px; } .sc-hl ul { list-style: none; margin: 0; padding: 10px 14px; border-radius: 10px; font-size: 15px; line-height: 1.5; } .sc-hl .up { background: var(--good-bg); color: var(--good-fg); } .sc-hl .dn { background: var(--bad-bg); color: var(--bad-fg); } .sc-hl li::before { content: "▲"; font-size: 10px; margin-right: 8px; vertical-align: 1px; } .sc-hl .dn li::before { content: "▼"; }
 .sc-rt { margin-left: auto; align-self: flex-start; } .sc-rt .rt { font-size: 18px; line-height: 30px; padding: 0 10px; border-radius: 15px; } .sc-rt .rt svg { width: 14px; height: 14px; }
 .qblog .rt { font-size: 12px; }
 .sp-off { position: absolute; right: calc(100% - 14px); white-space: nowrap; bottom: -3px; font: 600 11px/13px var(--font-body); padding: 0 2px; background: #000; color: #ff9a9a; }
@@ -12932,6 +12933,49 @@ const SM_CARD = [
   ["Creating and passing", [["a", "Assists"], ["xa", "Expected assists", 2], ["kp", "Chances created"], ["bc", "Big chances created"], ["cmp", "Passes completed", "of", "pas"], ["f3", "Final-third passes"], ["prg", "Progressive carries"], ["tld", "Times tackled"], ["to", "Turnovers"]]],
   ["Defending", [["tkl", "Tackles"], ["int", "Interceptions"], ["blk", "Blocks"], ["clr", "Clearances"], ["rec", "Recoveries"], ["duw", "Duels won", "of", "du"], ["aw", "Aerials won"], ["fc", "Fouls"], ["dc", "Def. contributions"]]],
 ];
+/* Highlights at the top of the card: what he leads the match in, or else his team, good in green and bad in red.
+   [stat, words after "Most", least it takes to be worth saying, decimals]. In order of how much each says; three a side */
+const SM_HL = {
+  up: [["g", "goals", 2], ["a", "assists", 2], ["xg", "expected goals", 0.3, 2], ["bc", "big chances created", 1], ["kp", "chances created", 2], ["sot", "shots on target", 2], ["sh", "shots", 3], ["sv", "saves", 3], ["drb", "dribbles completed", 2],
+    ["touch", "touches", 30], ["dc", "defensive contributions", 6], ["tkl", "tackles", 3], ["int", "interceptions", 3], ["clr", "clearances", 5], ["duw", "duels won", 5], ["aw", "aerials won", 3], ["prg", "progressive carries", 4], ["rec", "recoveries", 5], ["f3", "final-third passes", 8], ["box", "touches in the opposition box", 4]],
+  dn: [["bcm", "big chances missed", 1], ["tld", "times tackled", 3], ["to", "turnovers", 3], ["dul", "duels lost", 5], ["miss", "misplaced passes", 6], ["fc", "fouls", 3]],
+};
+function smHighlights(m, R) {
+  const L = smPlays(), touch = {}, pid = sm.player, posOf = p => socD().players?.players?.[p.athlete.id]?.pos || (p.position?.abbreviation === "G" ? "G" : "");
+  if (L?.some(p => p.type === "Pass")) for (const p of smTouches(L)) touch[p.pid] = (touch[p.pid] || 0) + 1;
+  const all = [];
+  for (const r of sm.sum.rosters) for (const p of r.roster || []) {
+    if (!p.starter && !p.subbedIn) continue;
+    const id = p.athlete.id, s = smPlayerCounted(m, id, r.team.id);
+    if (!s) { if (sm.core["p" + id]?.err) continue; return ""; }  // wait for everyone's stats, or he could lead by default
+    const pos = posOf(p), minus = (a, b) => a == null || b == null ? null : a - b;
+    all.push({ id, tid: r.team.id, pos, s: { ...s, touch: touch[id] ?? null, dc: socDC(s, pos), dul: minus(s.du, s.duw), miss: pos === "G" ? null : minus(s.pas, s.cmp), prev: minus(s.xgotc, s.gc), rt: R?.by[id] ?? null } });
+  }
+  const me = all.find(x => x.id === pid);
+  if (!me) return "";
+  // among a group: is his the highest (or lowest) value? "Most", "Joint most" with one other, or null
+  const lead = (k, group, low) => { const v = me.s[k], n = group.filter(x => x.id !== pid && x.s[k] != null); return v == null || !n.length || n.some(x => low ? x.s[k] < v : x.s[k] > v) ? null : [, "", "Joint "][1 + n.filter(x => x.s[k] === v).length] ?? null; };
+  const word = (joint, w) => joint ? joint + w.toLowerCase() : w, mates = all.filter(x => x.tid === me.tid), team = esc(socTeam(me.tid).short);
+  const pick = (list, first) => {
+    const inMatch = [...first], inTeam = [];
+    for (const [k, l, min, f] of list) {
+      if (!(me.s[k] >= min)) continue;
+      if (me.s[k] === 1 && (k === "bc" || k === "bcm")) { inMatch.push(k === "bc" ? "Created a big chance" : "Missed a big chance"); continue; }  // rare enough to say without a ranking
+      const a = lead(k, all), b = a == null ? lead(k, mates) : null, v = smNum(me.s[k], f);
+      if (a != null) inMatch.push(`${word(a, "Most")} ${l} in the match (${v})`); else if (b != null) inTeam.push(`${word(b, "Most")} ${l} for ${team} (${v})`);
+    }
+    return [...inMatch, ...inTeam].slice(0, 3);
+  };
+  const { rt, prev, pas, cmp } = me.s, pct = pas ? cmp / pas * 100 : 0, shown = Math.round(pct), up = [], dn = [], hi = lead("rt", all), lo = lead("rt", all, true);
+  if (hi != null && rt >= 7) up.push(`${word(hi, "Highest")} rating in the match (${rt.toFixed(1)})`);
+  if (lo != null && rt < 6) dn.push(`${word(lo, "Lowest")} rating in the match (${rt.toFixed(1)})`);
+  if (me.pos === "G" && prev >= 0.5) up.push(`Kept out ${prev.toFixed(1)} goals more than expected`);
+  if (me.pos === "G" && prev <= -0.5) dn.push(`Let in ${(-prev).toFixed(1)} goals more than expected`);
+  if (pas >= 20 && pct >= 95) up.push(cmp === pas ? `Completed all ${pas} passes` : `Completed ${shown}% of passes (${cmp} of ${pas})`);
+  if (me.pos !== "G" && pas >= 15 && pct < 65) dn.push(`Completed only ${shown}% of passes (${cmp} of ${pas})`);
+  const box = (c, l, h) => l.length ? `<ul class="${c}" aria-label="${h}">${l.map(x => `<li>${x}</li>`).join("")}</ul>` : "", html = box("up", pick(SM_HL.up, up), "Going well") + box("dn", pick(SM_HL.dn, dn), "Not going well");
+  return html && `<div class="sc-hl">${html}</div>`;
+}
 function renderSocCard() {
   const m = smMatch(), r = sm.sum?.rosters?.find(x => x.roster?.some(p => p.athlete.id === sm.player)), p = r?.roster.find(x => x.athlete.id === sm.player);
   if (!m || !p) return;
@@ -12941,7 +12985,7 @@ function renderSocCard() {
   if (s) s.dc = socDC(s, pos);
   const R = smState() === "pre" ? null : smRatings(m, sm.sum.rosters.filter(x => x.roster?.some(q => q.starter)), smEvents()), rt = R?.by[sm.player];
   document.getElementById("sc-body").innerHTML = `<div class="sc-head" style="--tc:${smColor(r.team.id)}">${smFace(p, 72)}<div><h2>${esc(p.athlete.displayName)}</h2><p>${socLogo(r.team.id, 18)} ${esc(socTeam(r.team.id).short)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}${pos ? ` · ${SOC_POSN[pos]}` : ""}</p>
-      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p>${smCredit(sm.player)}</div>${rt != null ? `<span class="sc-rt">${smRt(rt, R.top === sm.player)}</span>` : ""}</div>` +
+      <p>${[s?.min ? `${Math.round(s.min)} minutes` : "", p.starter ? "Started" : e?.on ? `On ${esc(e.on)} for ${esc(e.forName)}` : "Substitute", e?.off ? `off ${esc(e.off)} for ${esc(e.byName)}` : ""].filter(Boolean).join(" · ")} <span class="sp-b in">${smBadges(e)}</span></p>${smCredit(sm.player)}</div>${rt != null ? `<span class="sc-rt">${smRt(rt, R.top === sm.player)}</span>` : ""}</div>` + (s?.min && smState() !== "pre" ? smHighlights(m, R) : "") +
     (s ? SM_CARD.filter(g => !g[2] || g[2] === pos).map(([h, rows]) => [h, rows.filter(x => s[x[0]] != null)]).filter(g => g[1].length).map(([h, rows]) => `<h3 class="mg-h">${h}</h3><div class="sc-grid">${rows.map(x => `<div><b>${val(x)}</b><span>${x[1]}</span></div>`).join("")}</div>`).join("")
       : `<div class="gd-msg">${sm.core["p" + sm.player]?.err ? "ESPN has no stats for this player in this match yet." : "Loading stats…"}</div>`) + (smState() === "in" || smState() === "post" ? smPlayerMaps(sm.player) : "") + (socD().players?.players?.[sm.player] ? `<div class="pmore"><button type="button" data-socplayer="${esc(sm.player)}">Season stats and percentiles</button></div>` : "");
 }
