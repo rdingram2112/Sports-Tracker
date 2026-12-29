@@ -12165,11 +12165,11 @@ const SOC_RT = {
   // defending
   tkl: 0.1, int: 0.1, blk: 0.1, clr: 0.04, rec: 0.03, duw: 0.04, dul: -0.04, aw: 0.03,
   // discipline
-  fc: -0.06, yc: -0.3, rc: -1.5, og: -0.8,
+  fc: -0.06, yc: -0.1, rc: -1.5, og: -0.8,
   // keeping and the back line: goals let in against the quality of shots faced
-  sv: 0.2, prev: 0.8, gc: { G: -0.1, D: -0.2, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
+  sv: 0.2, prev: 0.8, gc: { G: -0.1, D: -0.35, M: -0.08, F: 0 }, cs: { G: 0.4, D: 0.4, M: 0.1, F: 0 },
   // what an ordinary player at each position piles up in 90 minutes; scale squeezes the whole range a little
-  par: { G: -0.05, D: 0.03, M: 0.18, F: 0.06 }, scale: 0.8,
+  par: { G: -0.04, D: -0.16, M: 0.21, F: 0.09 }, scale: 0.8,
 };
 function socRating(s, pos, e) {
   if (!s || !(s.min >= 10)) return null;
@@ -12567,9 +12567,9 @@ function smPlayerStats(m, pid, tid) {
   let s = smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
   if (s) s = smCarries(s, pid);
   if (!s || s.min) return s;
-  // ESPN counts minutes only once a match is over; until then they, and the goals let in, come from the match events
+  // ESPN counts minutes and clean sheets only once a match is over; until then they, and the goals let in, come from the match events
   const t = smStint(pid, tid), gc = Math.max(s.gc || 0, t.gc);
-  return { ...s, min: t.min, gc, xgotc: gc && !s.xgotc ? null : s.xgotc };  // a goal in before its shot is counted: not the keeper's fault yet
+  return { ...s, min: t.min, gc, cs: gc || t.min < 60 ? 0 : 1, xgotc: gc && !s.xgotc ? null : s.xgotc };  // a goal in before its shot is counted: not the keeper's fault yet
 }
 // ESPN leaves progressive carries at 0 for everyone in some matches: then count them from its log of touches, as the map
 // does (the daily update does the same). null, not 0, until the log is in or where it has no passes
