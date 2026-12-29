@@ -12531,11 +12531,19 @@ function smPlayerStats(m, pid, tid) {
   if (sm.rowsFor !== m.id || sm.rowsSrc !== P) { sm.rowsFor = m.id; sm.rowsSrc = P; sm.rows = Object.fromEntries(P.rows.filter(r => r[0] === m.id).map(r => [r[1], r])); }
   const r = sm.rows[pid], keys = P.cols.slice(3);
   if (r) return Object.fromEntries(keys.map((k, i) => [k, r[i + 3]]));
-  const s = smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
+  let s = smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
+  if (s) s = smCarries(s, pid);
   if (!s || s.min) return s;
   // ESPN counts minutes only once a match is over; until then they, and the goals let in, come from the match events
   const t = smStint(pid, tid), gc = Math.max(s.gc || 0, t.gc);
   return { ...s, min: t.min, gc, xgotc: gc && !s.xgotc ? null : s.xgotc };  // a goal in before its shot is counted: not the keeper's fault yet
+}
+// ESPN leaves progressive carries at 0 for everyone in some matches: then count them from its log of touches, as the map
+// does (the daily update does the same). null, not 0, until the log is in or where it has no passes
+function smCarries(s, pid) {
+  if (!("prg" in s) || Object.entries(sm.core).some(([k, c]) => k[0] === "p" && c.v?.prg > 0)) return s;
+  const L = smPlays();
+  return { ...s, prg: L?.some(p => p.type === "Pass") ? sm.plays.runs.filter(r => r.kind === "carry" && r.pid === pid).length : null };
 }
 // a player's minutes so far and the goals his side let in during them, from the clock, line-ups, substitutions and red cards
 function smStint(pid, tid) {
@@ -12617,7 +12625,7 @@ function smSubsHtml(rosters, ev, R) {
       ${un.length ? `<p class="pp-note keep">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
 }
 const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penalties", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"], ["bcm", "Big chances missed"],
-  ["box", "Touches in opposition box"], ["poss", "Possession", "%"], ["pas", "Passes"], ["cmpp", "Passes completed", "%"], ["f3", "Final-third entries"], ["cor", "Corners"], ["tkl", "Tackles"], ["int", "Interceptions"], ["sv", "Saves"], ["fc", "Fouls"], ["yc", "Yellow cards"], ["rc", "Red cards"]];
+  ["box", "Touches in opposition box"], ["poss", "Possession", "%"], ["pas", "Passes"], ["cmpp", "Passes completed", "%"], ["f3", "Final-third entries"], ["prg", "Progressive carries"], ["cor", "Corners"], ["tkl", "Tackles"], ["int", "Interceptions"], ["sv", "Saves"], ["fc", "Fouls"], ["yc", "Yellow cards"], ["rc", "Red cards"]];
 const smNum = (v, f) => v == null ? "—" : f === "%" ? Math.round(v) + "%" : f ? v.toFixed(f) : String(Math.round(v));
 const SM_LESS = /against|missed|Fouls|cards/;  // the smaller number is the better one
 const smCompare = (m, rows) => `<div class="sm-cmp">${rows.map(([l, a, b, ta, tb]) => { const s = Math.abs(a) + Math.abs(b), w = s ? Math.abs(a) / s * 100 : 50, d = SM_LESS.test(l) ? -1 : 1; return `<div class="sm-row"><b class="${d * (a - b) > 0 ? "up" : ""}">${ta}</b><span>${l}</span><b class="${d * (b - a) > 0 ? "up" : ""}">${tb}</b><i><u style="width:${w}%;background:${smColor(m.h)}"></u><u style="flex:1;background:${smColor(m.a)}"></u></i></div>`; }).join("")}</div>`;
@@ -12655,7 +12663,11 @@ function smTeamHtml(m) {
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
   for (const t of T) t.cmpp = t.pas ? t.cmp / t.pas * 100 : 0;
   const thin = smThin(T);
-  return (thin ? `<p class="pp-note keep">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
+  // the team's progressive carries are its players' added up: ESPN has no team count
+  const prg = [m.h, m.a].map(t => (sm.sum?.rosters?.find(r => r.team.id === t)?.roster || []).filter(p => p.starter || p.subbedIn).map(p => smPlayerStats(m, p.athlete.id, t)?.prg));
+  const hasPrg = !thin && prg.every(l => l.length && l.every(v => v != null)) && prg.flat().some(v => v > 0);
+  if (hasPrg) prg.forEach((l, i) => { T[i].prg = l.reduce((a, b) => a + b, 0); });
+  return (thin ? `<p class="pp-note keep">ESPN keeps only basic stats for this match.</p>` : "") + smCompare(m, SM_TEAM.filter(([k]) => k === "prg" ? hasPrg : !thin || T[0][k] || T[1][k]).map(([k, l, f]) => [l, T[0][k] ?? 0, T[1][k] ?? 0, smNum(T[0][k], f), smNum(T[1][k], f)])) +
     (smState() === "in" ? `<p class="pp-note">Live from ESPN, read again every 30 seconds while this is open. Last read ${new Date(sm.core["t" + m.h]?.at || Date.now()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}.</p>` : "");
 }
 /* Players tab: pick one stat, rank everyone who played by it (both sides together or each side apart) */
