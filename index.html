@@ -2015,6 +2015,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .fx-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx .won { font-weight: 700; }
 .fx-s { text-align: center; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; } .fx-s span { padding: 0 4px; color: var(--muted); }
+.fx-s i { position: relative; font-style: normal; } .fx-s em { position: absolute; left: 50%; bottom: calc(100% - 2px); transform: translateX(-50%); display: flex; gap: 2px; } .fx-s u { width: 5px; height: 7px; border-radius: 1px; background: #e0263c; }
 .fx-s.dim { color: var(--muted); font-size: 16px; font-weight: 500; }
 .sct-top { display: grid; gap: 18px; margin-bottom: 8px; } @media (min-width: 1000px) { .sct-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 28px; } .sct-top .pp-facts { grid-template-columns: 1fr 1fr; } }
 .sct-trophies { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid #e8b923; } .sct-trophies h2 { margin: 0 0 10px; font-size: 18px; } .sct-trophies h2 small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; }
@@ -11686,6 +11687,8 @@ document.addEventListener("error", e => {
 }, true);
 
 /* ---------- today's scores: laid over the saved fixtures ---------- */
+// [home, away] players sent off, from an ESPN scoreboard match; a red card without a player's name went to a coach or the bench
+const socReds = (c, h, a) => { const n = t => (c.details || []).filter(x => x.redCard && x.athletesInvolved?.length && x.team?.id === t).length; return [n(h), n(a)]; };
 function socLive() {
   if (socPast()) return;  // a finished season: nothing live
   const D = socD(), base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${SOC_LEAGUES[SOC].espn}/scoreboard?dates=`;
@@ -11694,7 +11697,7 @@ function socLive() {
       const c = e.competitions[0], t = c.status?.type || e.status.type, side = k => c.competitors.find(x => x.homeAway === k);
       const off = /POSTPONED|CANCELED|ABANDONED/.test(t.name);
       D.live[e.id] = { st: off || (t.state === "post" && !t.completed) ? "off" : t.state, date: e.date, clock: t.shortDetail || "",
-        ...(t.state === "pre" || off ? {} : { hs: Number(side("home").score), as: Number(side("away").score), ...(side("home").shootoutScore != null ? { pk: [Number(side("home").shootoutScore), Number(side("away").shootoutScore)] } : {}) }) };
+        ...(t.state === "pre" || off ? {} : { hs: Number(side("home").score), as: Number(side("away").score), red: socReds(c, side("home").team.id, side("away").team.id), ...(side("home").shootoutScore != null ? { pk: [Number(side("home").shootoutScore), Number(side("away").shootoutScore)] } : {}) }) };
     }
     return true;
   };
@@ -11928,11 +11931,13 @@ function socFxRow(m, withDay) {
   const xgi = socD().season.tcols.indexOf("xg");
   const played = (m.st === "post" || m.st === "in") && m.hs != null;
   const time = m.tbd ? "TBD" : new Date(m.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  const mid = played ? `${m.hs}<span>–</span>${m.as}` : m.st === "off" ? "P–P" : "v";
+  const goals = (n, i) => `<i>${m.red?.[i] ? `<em>${"<u></u>".repeat(m.red[i])}</em>` : ""}${n}</i>`;  // a red card over the score for each player sent off
+  const off = [m.h, m.a].map((t, i) => played && m.red?.[i] ? `, ${socTeam(t).name} ${m.red[i]} red card${m.red[i] > 1 ? "s" : ""}` : "").join("");
+  const mid = played ? `${goals(m.hs, 0)}<span>–</span>${goals(m.as, 1)}` : m.st === "off" ? "P–P" : "v";
   const status = m.st === "in" ? `<span class="fx-live">${esc(m.clock || "Live")}</span>` : m.st === "post" ? "FT" : m.st === "off" ? "Off" : esc(time);
   const meta = [esc(m.cn || ""), m.ko ? esc(m.ko) : "", m.pk ? `Pens ${m.pk[0]}–${m.pk[1]}` : "", m.st === "post" ? (m.t && xgi >= 0 ? `xG ${m.t[0][xgi].toFixed(2)} – ${m.t[1][xgi].toFixed(2)}` : "") : m.st === "off" ? "Postponed" : esc(m.tv || "")].filter(Boolean).join(" · ");
   const [ph, pa] = m.pk || [m.hs, m.as];
-  return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}`)}: match details"><span class="fx-t">${withDay && m.st !== "in" ? `${esc(socFd(m.date))}<small>${status}</small>` : status}</span>${socClub(m.h, m.st === "post" && ph > pa, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${socClub(m.a, m.st === "post" && pa > ph, "a")}<span class="fx-m">${meta}</span></div>`;
+  return `<div class="fx${m.st === "in" ? " is-live" : ""}" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} v ${socTeam(m.a).name}${off}`)}: match details"><span class="fx-t">${withDay && m.st !== "in" ? `${esc(socFd(m.date))}<small>${status}</small>` : status}</span>${socClub(m.h, m.st === "post" && ph > pa, "h")}<b class="fx-s${played ? "" : " dim"}">${mid}</b>${socClub(m.a, m.st === "post" && pa > ph, "a")}<span class="fx-m">${meta}</span></div>`;
 }
 const socRdKey = m => m.rnd ? String(m.rnd) : m.ko || "";
 // the league's rounds in order: [key, name, usual date]; the date is the middle match's, so a rearranged one doesn't move it
@@ -13179,7 +13184,7 @@ function intlEvent(e, k) {
   const off = /POSTPONED|CANCELED|ABANDONED/.test(t.name);
   const m = { id: e.id, lg: k, cn: "", date: e.date, h: h.team.id, a: a.team.id, st: off || (t.state === "post" && !t.completed) ? "off" : t.state, rd: e.season?.slug || "", yr: e.season?.year,
     grp: c.group?.name || "", clock: t.shortDetail || "" };
-  if (m.st === "post" || m.st === "in") { m.hs = Number(h.score ?? 0); m.as = Number(a.score ?? 0); if (h.shootoutScore != null) m.pk = [Number(h.shootoutScore), Number(a.shootoutScore)]; }
+  if (m.st === "post" || m.st === "in") { m.hs = Number(h.score ?? 0); m.as = Number(a.score ?? 0); m.red = socReds(c, m.h, m.a); if (h.shootoutScore != null) m.pk = [Number(h.shootoutScore), Number(a.shootoutScore)]; }
   if (m.st === "post") m.w = h.winner ? m.h : a.winner ? m.a : "";
   if (e.timeValid === false) m.tbd = 1;
   const tv = c.broadcasts?.[0]?.names?.[0]; if (tv && m.st === "pre") m.tv = tv;
