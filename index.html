@@ -12527,7 +12527,20 @@ function smPlayerStats(m, pid, tid) {
   if (!P) return null;
   if (sm.rowsFor !== m.id || sm.rowsSrc !== P) { sm.rowsFor = m.id; sm.rowsSrc = P; sm.rows = Object.fromEntries(P.rows.filter(r => r[0] === m.id).map(r => [r[1], r])); }
   const r = sm.rows[pid], keys = P.cols.slice(3);
-  return r ? Object.fromEntries(keys.map((k, i) => [k, r[i + 3]])) : smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
+  if (r) return Object.fromEntries(keys.map((k, i) => [k, r[i + 3]]));
+  const s = smCore("p" + pid, `${tid}/roster/${pid}/statistics/0`, keys, P.espn || []);
+  if (!s || s.min) return s;
+  // ESPN counts minutes only once a match is over; until then they, and the goals let in, come from the match events
+  const t = smStint(pid, tid), gc = Math.max(s.gc || 0, t.gc);
+  return { ...s, min: t.min, gc, xgotc: gc && !s.xgotc ? null : s.xgotc };  // a goal in before its shot is counted: not the keeper's fault yet
+}
+// a player's minutes so far and the goals his side let in during them, from the clock, line-ups, substitutions and red cards
+function smStint(pid, tid) {
+  const mn = x => parseInt(x, 10) || 0, ev = smEvents(), e = ev.by[pid] || {};  // "45'+2'" is 45
+  const p = sm.sum?.rosters?.find(r => r.team.id === tid)?.roster?.find(p => p.athlete.id === pid), clock = mn(sm.sum?.header?.competitions?.[0]?.status?.displayClock), now = smState() === "post" ? Math.max(90, clock) : clock;  // a finished match may have no clock
+  if (!p?.starter && !e.on) return { min: 0, gc: 0 };
+  const from = p?.starter ? 0 : mn(e.on), to = Math.min(now, e.off ? mn(e.off) : now, e.sent ? mn(e.sent) : now);
+  return { min: Math.max(0, to - from), gc: ev.goals.filter(g => g.team !== tid && mn(g.min) >= from && mn(g.min) <= to).length };
 }
 // goals, cards and substitutions, by player
 function smEvents() {
@@ -12540,7 +12553,7 @@ function smEvents() {
       ev.goals.push({ min, team: k.team?.id, id: ps[0].id, name: ps[0].displayName, own, pen: /^penalty/.test(t), as });
       of(ps[0].id)[own ? "og" : "g"]++; if (as) of(as.id).a++;
     } else if (/yellow/.test(t)) of(ps[0].id).y++;
-    else if (/red/.test(t)) of(ps[0].id).r++;
+    else if (/red/.test(t)) { of(ps[0].id).r++; of(ps[0].id).sent = min; }
     else if (t === "substitution" && ps[1]) { of(ps[0].id).on = min; of(ps[0].id).forName = ps[1].displayName; of(ps[1].id).off = min; of(ps[1].id).byName = ps[0].displayName; }
   }
   return ev;
@@ -12630,7 +12643,7 @@ function smRatings(m, rosters, ev) {
     }
     team.push(mins ? sum / mins : null);  // the side's rating: its players', weighted by minutes
   }
-  return { by, team, top };
+  return { by, team, top: smState() === "in" ? null : top };  // no player of the match until it is over
 }
 const smRtClass = v => v >= 8 ? "hi" : v >= 7 ? "good" : v >= 6 ? "ok" : "low";
 const smRt = (v, top) => v == null ? "" : `<b class="rt rt-${top ? "hi" : smRtClass(v)}" title="${top ? "Player of the match: " : ""}Match rating">${v.toFixed(1)}${top ? `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 8.9l-3.3 1.9.8-3.7L.7 4.6l3.7-.4z"/></svg>` : ""}</b>`;
@@ -12895,7 +12908,7 @@ function renderSocMatch() {
   const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
   const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T && !smThin(T) ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
   body.innerHTML = top + (sm.tab === "momentum" ? (played ? smMomentumHtml(m, ev) : `<div class="gd-msg">Momentum starts at kickoff.</div>`) : sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
-    : (R => smPitchHtml(rosters, ev, R) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, passes, dribbles, shots and heat map.</p>` + smSubsHtml(rosters, ev, R))(played ? smRatings(m, rosters, ev) : null));
+    : (R => smPitchHtml(rosters, ev, R) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, passes, dribbles, shots and heat map.${smState() === "in" ? " Match ratings are live: they start after 10 minutes on the pitch and settle as the match goes on." : ""}</p>` + smSubsHtml(rosters, ev, R))(played ? smRatings(m, rosters, ev) : null));
   if (sm.player && smCard.open) renderSocCard();
 }
 const SM_CARD = [
