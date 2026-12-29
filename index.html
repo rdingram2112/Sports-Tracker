@@ -2067,9 +2067,14 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 #sm-title { display: grid; gap: 2px; }
 #sm-body, #sc-body { display: block; } #sm-body > * + *, #sc-body > * + * { margin-top: 12px; }
 #soc-card, #ko-dialog { width: min(560px, calc(100vw - 24px)); }
-.sm-goals { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; }
-.sm-goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; font-size: 14px; } .sm-goals ul:first-child { text-align: right; }
-.sm-goals small { display: block; color: var(--muted); } .sm-goals .linkish { font-weight: 600; text-align: inherit; } .sm-goals small .linkish { font-weight: 400; }
+.sm-top { display: grid; gap: 10px; justify-items: center; }
+.tl { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 620px; font-size: 14px; line-height: 1.35; }
+.tl li { display: grid; grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; padding: 4px 0; }
+.tl-m { grid-column: 2; grid-row: 1; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-e { grid-row: 1; display: flex; gap: 8px; align-items: center; min-width: 0; } .tl .h .tl-e { grid-column: 1; flex-direction: row-reverse; text-align: right; } .tl .a .tl-e { grid-column: 3; }
+.tl-e > div { min-width: 0; } .tl-i { flex: none; width: 18px; display: grid; place-items: center; } .tl-i i { width: 10px; height: 14px; border-radius: 2px; } .tl-i .yc { background: #f8d800; } .tl-i .rc { background: #f80020; } .tl-i svg { width: 16px; height: 16px; } .tl-i u { text-decoration: none; font-size: 11px; line-height: 1; } .tl-i .in { color: var(--good-fg); } .tl-i .out { color: var(--bad-fg); }
+.tl .linkish { text-align: inherit; } .tl .g .linkish { font-weight: 700; } .tl small { display: block; color: var(--muted); } .tl small .linkish { font-weight: 400; } .tl-e b.sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl .tl-ht { display: block; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); border-block: 1px solid var(--line); margin: 4px 0; }
 .sm-xg { display: flex; gap: 8px; align-items: baseline; align-self: start; font-variant-numeric: tabular-nums; } .sm-xg small { color: var(--muted); }
 .pitch-cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .pitch-cap > span { display: inline-flex; align-items: center; gap: 6px; } .pitch-cap b { color: var(--accent); }
 .pitch { position: relative; height: 540px; overflow: hidden; background: repeating-linear-gradient(90deg, #0b7a2a 0 8.333%, #0a6e26 8.333% 16.666%); }
@@ -12556,17 +12561,21 @@ function smStint(pid, tid) {
 }
 // goals, cards and substitutions, by player
 function smEvents() {
-  const ev = { goals: [], by: {} }, of = id => (ev.by[id] ||= { g: 0, og: 0, a: 0, y: 0, r: 0 });
+  const ev = { goals: [], by: {}, tl: [] }, of = id => (ev.by[id] ||= { g: 0, og: 0, a: 0, y: 0, r: 0 });
   for (const k of sm.sum?.keyEvents || []) {
     const t = k.type?.type || "", ps = (k.participants || []).map(p => p.athlete), min = k.clock?.displayValue || "";
+    if (t === "halftime" || t === "start-extra-time") ev.tl.push({ k: t === "halftime" ? "Half-time" : "Extra time" });
     if (!ps.length || k.shootout) continue;
+    const add = o => ev.tl.push({ min, team: k.team?.id, p: ps[0], ...o });
     if (k.scoringPlay) {
       const own = t === "own-goal", as = own ? null : ps[1];
       ev.goals.push({ min, team: k.team?.id, id: ps[0].id, name: ps[0].displayName, own, pen: /^penalty/.test(t), as });
+      add({ k: "g", own, pen: /^penalty/.test(t), as });
       of(ps[0].id)[own ? "og" : "g"]++; if (as) of(as.id).a++;
-    } else if (/yellow/.test(t)) of(ps[0].id).y++;
-    else if (/red/.test(t)) { of(ps[0].id).r++; of(ps[0].id).sent = min; }
-    else if (t === "substitution" && ps[1]) { of(ps[0].id).on = min; of(ps[0].id).forName = ps[1].displayName; of(ps[1].id).off = min; of(ps[1].id).byName = ps[0].displayName; }
+    } else if (/yellow/.test(t)) { of(ps[0].id).y++; add({ k: "yc" }); }
+    else if (/red/.test(t)) { of(ps[0].id).r++; of(ps[0].id).sent = min; add({ k: "rc" }); }
+    else if (t === "substitution" && ps[1]) { of(ps[0].id).on = min; of(ps[0].id).forName = ps[1].displayName; of(ps[1].id).off = min; of(ps[1].id).byName = ps[0].displayName; add({ k: "sub", off: ps[1] }); }
+    else if (/^penalty/.test(t)) add({ k: "pen", how: /saved/.test(t) ? "saved" : "missed" });
   }
   return ev;
 }
@@ -12659,6 +12668,22 @@ function smRatings(m, rosters, ev) {
 }
 const smRtClass = v => v >= 8 ? "hi" : v >= 7 ? "good" : v >= 6 ? "ok" : "low";
 const smRt = (v, top) => v == null ? "" : `<b class="rt rt-${top ? "hi" : smRtClass(v)}" title="${top ? "Player of the match: " : ""}Match rating">${v.toFixed(1)}${top ? `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.6 3.4 3.7.4-2.8 2.5.8 3.7L6 8.9l-3.3 1.9.8-3.7L.7 4.6l3.7-.4z"/></svg>` : ""}</b>`;
+// the match so far, in order: goals (with the score), cards, substitutions; the home side on the left. A button hides all but the goals
+function smTimeline(m, ev) {
+  const who = (p, w = "") => `<button type="button" class="linkish" data-smplayer="${esc(p.id)}">${esc(smLast(p.displayName))}</button>${w}`, card = (c, n) => `<i class="${c}" role="img" aria-label="${n}" title="${n}"></i>`;
+  const extra = ev.tl.some(e => ["yc", "rc", "sub"].includes(e.k)), all = smTl.all, n = { [m.h]: 0, [m.a]: 0 };
+  const rows = ev.tl.map(e => {
+    if (!e.min) return all ? `<li class="tl-ht">${e.k}${e.k === "Half-time" ? ` ${n[m.h]}–${n[m.a]}` : ""}</li>` : "";
+    if (e.k === "g") n[e.team]++;
+    else if (e.k !== "pen" && !all) return "";
+    const [icon, body] = e.k === "g" ? [`<span class="sp-b in">${smIcons(1, SM_BALL, e.own ? "own goal" : "goal")}</span>`, `${who(e.p, e.own ? " (own goal)" : e.pen ? " (pen)" : "")} <b class="sc">${n[m.h]}–${n[m.a]}</b>${e.as ? `<small>Assist: ${who(e.as)}</small>` : ""}`]
+      : e.k === "sub" ? [`<u class="in">▲</u><u class="out">▼</u>`, `${who(e.p)}<small>for ${who(e.off)}</small>`]
+      : e.k === "pen" ? ["✕", `${who(e.p)}<small>Penalty ${e.how}</small>`] : [e.k === "rc" ? card("rc", "Red card") : card("yc", "Yellow card"), who(e.p)];
+    return `<li class="${e.team === m.h ? "h" : "a"}${e.k === "g" ? " g" : ""}"><span class="tl-m">${esc(e.min)}</span><div class="tl-e"><span class="tl-i">${icon}</span><div>${body}</div></div></li>`;
+  }).join("");
+  return (rows ? `<ol class="tl" aria-label="Match events">${rows}</ol>` : "") + (extra ? `<div class="pmore"><button type="button" id="sm-tl">${all ? "Hide subs and cards" : "Show subs and cards"}</button></div>` : "");
+}
+const smTl = Object.assign({ all: true }, load("st.socTl", {}));
 function smTeamHtml(m) {
   const T = smTeamStats(m);
   if (!T) return `<div class="gd-msg">${sm.core["t" + m.h]?.err || sm.core["t" + m.a]?.err ? "ESPN doesn't have team stats for this match yet." : "Loading stats…"}</div>`;
@@ -12920,9 +12945,7 @@ function renderSocMatch() {
   if (!sm.sum && m.st !== "pre") { body.innerHTML = `<div class="gd-msg">${sm.err ? "Couldn't reach ESPN for this match. Trying again…" : "Loading the match…"}</div>`; return; }
   if (!ready) { body.innerHTML = m.st === "pre" ? smPreviewHtml(m) : `<div class="gd-msg">ESPN has no line-ups for this match.</div>`; return; }
   const ev = smEvents(), T = played ? smTeamStats(m) : null;
-  const goal = g => `<li><button type="button" class="linkish" data-smplayer="${esc(g.id)}">⚽ ${esc(smLast(g.name))}</button> ${esc(g.min)}${g.own ? " (own goal)" : g.pen ? " (pen)" : ""}${g.as ? `<small>Assist: <button type="button" class="linkish" data-smplayer="${esc(g.as.id)}">${esc(smLast(g.as.displayName))}</button></small>` : ""}</li>`;
-  const list = id => `<ul>${ev.goals.filter(g => g.team === id).map(goal).join("")}</ul>`;
-  const top = played ? `<div class="sm-goals">${list(m.h)}<div class="sm-xg">${T && !smThin(T) ? `<b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b>` : ""}</div>${list(m.a)}</div>` : "";
+  const top = played ? `<div class="sm-top">${T && !smThin(T) ? `<div class="sm-xg"><b>${T[0].xg.toFixed(2)}</b><small>xG</small><b>${T[1].xg.toFixed(2)}</b></div>` : ""}${smTimeline(m, ev)}</div>` : "";
   body.innerHTML = top + (sm.tab === "momentum" ? (played ? smMomentumHtml(m, ev) : `<div class="gd-msg">Momentum starts at kickoff.</div>`) : sm.tab === "team" ? smTeamHtml(m) : sm.tab === "players" ? smPlayersHtml(m, rosters, ev)
     : (R => smPitchHtml(rosters, ev, R) + `<p class="pp-note">Starting line-ups. Tap a player for their match stats, passes, dribbles, shots and heat map.${smState() === "in" ? " Match ratings are live: they start after 10 minutes on the pitch and settle as the match goes on." : ""}</p>` + smSubsHtml(rosters, ev, R))(played ? smRatings(m, rosters, ev) : null));
   if (sm.player && smCard.open) renderSocCard();
@@ -12993,6 +13016,7 @@ smDlg.addEventListener("click", e => {
   const p = e.target.closest("[data-smplayer]"), t = e.target.closest("button[data-smtab]");
   if (p) { sm.player = p.dataset.smplayer; sm.pass = "all"; sm.run = "all"; if (!smCard.open) smCard.showModal(); renderSocCard(); smCard.querySelector(".gd-body").scrollTop = 0; }
   else if (t) { sm.tab = t.dataset.smtab; renderSocMatch(); }
+  else if (e.target.id === "sm-tl") { smTl.all = !smTl.all; save("st.socTl", smTl); renderSocMatch(); }
   else if (e.target.closest("button[data-smpview]")) { sm.pview = e.target.closest("button[data-smpview]").dataset.smpview; renderSocMatch(); }
   else if (e.target.closest("button[data-smball]")) { sm.ball = e.target.closest("button[data-smball]").dataset.smball; renderSocMatch(); }
   else if (e.target === smDlg || e.target.closest("#sm-close")) smDlg.close();
