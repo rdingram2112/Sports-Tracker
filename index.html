@@ -12071,16 +12071,30 @@ const txFee = m => m[5] === "F" ? txMoney(m[6]) : { U: "Undisclosed", 0: "Free",
 const txClubName = (T, c) => !c ? "Free agent" : /^\d+$/.test(c) ? (socD().season?.teams?.[c]?.short || T.clubs[c] || c) : c;
 const txClub = (T, c) => /^\d+$/.test(c || "") ? `${stLogo(`https://a.espncdn.com/i/teamlogos/soccer/500/${c}.png`, c).replace(/width="20" height="20"/g, 'width="18" height="18"').replace('<span class="logo">', '<span class="logo" style="width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle">')} ${esc(txClubName(T, c))}` : `<span class="dim">${esc(txClubName(T, c))}</span>`;
 const TX_COLS = [["in", "IN", "out"], ["spend", "SPENT", "fees"], ["sales", "SOLD", "fees"], ["net", "NET", "spend"]];
-/* Is he on loan? From that season's transfer windows: his latest move is a loan to this club ("On loan from ...") or away from
-   it. Covers loans with an English club at either end, which is what the list has. By ESPN id, or by name where the list has none. */
-const txFold = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/* Is he on loan? This season, from the squad lists in every club's Wikipedia article (data/soccer/loans.json, from
+   scripts/fetch_soccer_loans.py): [player, other name, "from" | "at", club, club id]. Past seasons, and a club without a list,
+   go by the transfer windows: his latest move was a loan, with an English club at one end. */
+const txFold = n => n.replace(/[øØ]/g, "o").replace(/[ıİ]/g, "i").replace(/ß/g, "ss").replace(/[đĐ]/g, "d").replace(/[łŁ]/g, "l").replace(/[æÆ]/g, "ae").normalize("NFD").replace(/[\u0300-\u036f'’.]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// 2 the same name, 1 near enough within one club: one has all the words of the other, or the same last name and first two letters
+const socNameFit = (a, b) => { if (!a || !b) return 0; if (a === b) return 2; const x = a.split(" "), y = b.split(" "), [s, l] = x.length < y.length ? [x, y] : [y, x];
+  return (s.length > 1 || s[0].length > 3) && s.every(w => l.includes(w)) || x.length > 1 && y.length > 1 && x.at(-1) === y.at(-1) && x[0].slice(0, 2) === y[0].slice(0, 2) ? 1 : 0; };
 function socLoan(id, name, team) {
+  if (!team) return "";
+  const say = (way, club) => `${way === "from" ? "On loan from" : "Out on loan at"} ${esc(club)}`, short = (c, n) => socD().season?.teams?.[c]?.short || n;
+  const L = socPast() ? null : socGet("loans", "data/soccer/loans.json");
+  if (!socPast() && !L && !socD().err.loans) return "";
+  if (L?.year === socD().season?.year && L.clubs[team]) {
+    const me = txFold(name), fit = l => Math.max(socNameFit(me, txFold(l[0])), socNameFit(me, txFold(l[1])));
+    const same = L.clubs[team].filter(l => fit(l) === 2), near = L.clubs[team].filter(l => fit(l) === 1);
+    const l = same[0] || (near.length === 1 && !(socPlayers()?.rows || []).some(r => r[2] === team && r[1] !== id && socNameFit(txFold(socPlayers().players[r[1]]?.name || ""), txFold(near[0][0])) === 2) ? near[0] : null);
+    return l ? say(l[2], short(l[4], l[3])) : "";
+  }
   const T = socGet("transfers", "data/soccer/transfers.json"), y = socPast() || socD().season?.year;
-  if (!T || !team) return "";
+  if (!T) return "";
   const last = T.windows.filter(w => w.key === `s${y}` || w.key === `w${y}`).flatMap(w => w.moves)
     .filter(m => m[2] ? String(m[2]) === id : (m[3] === team || m[4] === team) && txFold(m[1]) === txFold(name)).sort((a, b) => a[0].localeCompare(b[0])).at(-1);
   if (!last || last[5] !== "L") return "";
-  return last[4] === team ? `On loan from ${esc(txClubName(T, last[3]))}` : last[3] === team ? `Out on loan at ${esc(txClubName(T, last[4]))}` : "";
+  return last[4] === team ? say("from", txClubName(T, last[3])) : last[3] === team ? say("at", txClubName(T, last[4])) : "";
 }
 function txRows(T, W) {
   const teams = socD().season.teams;
@@ -12344,7 +12358,7 @@ function renderSocTeam() {
     rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || b.min - a.min);
     players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b><button type="button" class="soc-pl" data-socplayer="${esc(o.id)}">${esc(o.name)}</button></b><span>${SOC_POSN[o.pos] || "—"}</span>${(l => l && `<span class="soc-loan">${l}</span>`)(socLoan(o.id, o.name, id))}</div></div></td>${
       stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${kind === "t" ? "" : mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 1}" class="ploading">No players yet.</td></tr>`}</tbody></table></div>
-      <p class="pp-note">Tap a player for percentiles, matches and past seasons, or a column to sort by it. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.${D.transfers && Number(socPast() || D.season.year) >= 2024 ? " Loans are marked where an English club is on either side of the move, from Wikipedia's transfer lists (CC BY-SA)." : ""}</p>`;
+      <p class="pp-note">Tap a player for percentiles, matches and past seasons, or a column to sort by it. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.${!past ? " Loans are from the clubs' Wikipedia articles (CC BY-SA)." : D.transfers && Number(past) >= 2024 ? " Loans are marked where an English club is on either side of the move, from Wikipedia's transfer lists (CC BY-SA)." : ""}</p>`;
   }
   const left = box.querySelector(".table-box")?.scrollLeft || 0;
   box.innerHTML = `${yr}${head}

@@ -101,6 +101,11 @@ jobs:
         timeout-minutes: 15
         run: if [ "$(date -u +%u)" = 1 ]; then python3 scripts/fetch_soccer_honours.py; fi
 
+      - name: Fetch soccer loans  # who is on loan from where, from each club's Wikipedia article; daily around the transfer windows, else Mondays
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python3 scripts/fetch_soccer_loans.py --due
+
       - name: Fetch the FIFA world ranking  # FIFA's live men's ranking, for Soccer > International
         continue-on-error: true
         timeout-minutes: 5
