@@ -60,6 +60,7 @@ PLAYER_STATS = {
     "clr": "totalClearance", "blk": "outfielderBlock", "rec": "ballRecovery", "du": "duels", "duw": "duelsWon",
     "aw": "aerialsWon", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "sv": "saves",
     "gc": "goalsConceded", "cs": "cleanSheet", "xgotc": "expectedGoalsOnTargetConceded",
+    "tld": "timesTackled", "to": "turnover",
 }
 
 
