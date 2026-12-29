@@ -2067,7 +2067,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 #sm-title { display: grid; gap: 2px; }
 #sm-body, #sc-body { display: block; } #sm-body > * + *, #sc-body > * + * { margin-top: 12px; }
 #soc-card, #ko-dialog { width: min(560px, calc(100vw - 24px)); }
-.soc-stats.cfbt .tteam .tn > .soc-loan, div.soc-loan { display: block; white-space: normal; line-height: 1.25; font-weight: 600; color: var(--accent); }
+.soc-loan { margin-top: 4px; font-weight: 600; color: var(--accent); } .soc-loan small { font-weight: 400; color: var(--muted); }
 .sm-top { display: grid; gap: 10px; justify-items: center; }
 .tl { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 620px; font-size: 14px; line-height: 1.35; }
 .tl li { display: grid; grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; padding: 4px 0; }
@@ -12356,9 +12356,9 @@ function renderSocTeam() {
     for (const o of rows) { o._apps = o.apps; o._min = o.min; }
     const k0 = "_" + S.sort, dir = stats.find(x => x[0] === S.sort)[5] * (S.dir === "best" ? 1 : -1);
     rows.sort((a, b) => (a[k0] == null) - (b[k0] == null) || dir * (b[k0] - a[k0]) || b.min - a.min);
-    players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b><button type="button" class="soc-pl" data-socplayer="${esc(o.id)}">${esc(o.name)}</button></b><span>${SOC_POSN[o.pos] || "—"}</span>${(l => l && `<span class="soc-loan">${l}</span>`)(socLoan(o.id, o.name, id))}</div></div></td>${
+    players = `<div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${socHead(stats, S, "sctsort", "Player")}</tr></thead><tbody>${rows.map(o => `<tr class="${o.q ? "" : "unq"}"><td><div class="tteam">${smFace({ athlete: { id: o.id, displayName: o.name } }, 34)}<div class="tn"><b><button type="button" class="soc-pl" data-socplayer="${esc(o.id)}">${esc(o.name)}</button></b><span>${SOC_POSN[o.pos] || "—"}</span></div></div></td>${
       stats.map(([k, , , , kind]) => `<td class="${S.sort === k ? "on" : ""}"><span class="pv">${o["_" + k] == null ? "—" : socPFmt(o["_" + k], kind, p90)}</span>${kind === "t" ? "" : mlbBar(o[k + "Pct"])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${stats.length + 1}" class="ploading">No players yet.</td></tr>`}</tbody></table></div>
-      <p class="pp-note">Tap a player for percentiles, matches and past seasons, or a column to sort by it. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.${!past ? " Loans are from the clubs' Wikipedia articles (CC BY-SA)." : D.transfers && Number(past) >= 2024 ? " Loans are marked where an English club is on either side of the move, from Wikipedia's transfer lists (CC BY-SA)." : ""}</p>`;
+      <p class="pp-note">Tap a player for percentiles, matches and past seasons, or a column to sort by it. Covers ${S.win === "season" ? "the season so far" : `the last ${{ l10: 10, l5: 5 }[S.win]} matches`}, as chosen under Team stats. ${esc(SOC_PNOTES[S.group])} Only what each player did for ${esc(t.short)}. Bars are percentiles among the league's regulars at the same position (at least ${SOC_QUAL} minutes per club match); players under that are grayed out.</p>`;
   }
   const left = box.querySelector(".table-box")?.scrollLeft || 0;
   box.innerHTML = `${yr}${head}
@@ -12436,7 +12436,7 @@ function renderSocPlayer() {
   const fact = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : "";
   const head = `<div class="pp-head" style="--tc:${smColor(team || pick?.teams.at(-1))}">${smFace({ athlete: { id, displayName: name }, jersey: bio.no }, 120).replace('class="sf"', 'class="sf soc-face"')}<div class="pp-id">
     <div class="pp-team">${team ? `${socLogo(team, 26)} <button type="button" class="soc-pl" data-socteam="${esc(team)}">${esc(socTeam(team).name)}</button>` : ""}<span>${pos ? ` · ${{ G: "Goalkeeper", D: "Defender", M: "Midfielder", F: "Forward" }[pos]}` : ""}${bio.no ? ` · #${esc(bio.no)}` : ""}</span></div>
-    ${(l => l && `<div class="soc-loan">${l}</div>`)(full ? socLoan(id, name, team) : "")}
+    ${(l => l && `<div class="soc-loan">${l} <small>(Wikipedia, CC BY-SA)</small></div>`)(full ? socLoan(id, name, team) : "")}
     <dl class="pp-facts">${full ? fact("Matches (starts)", `${full.apps} (${full.gs})`) + fact("Minutes", Math.round(full.min).toLocaleString()) + (gk ? fact("Clean sheets", String(full.cs)) + fact("Goals prevented", signed(full.xgotc - full.gc, 1)) : fact("Goals · assists", `${full.g} · ${full.a}`) + fact("xG · xA", `${full.xg.toFixed(1)} · ${full.xa.toFixed(1)}`)) : ""}${fact("Age", bio.age ? String(bio.age) : "")}${fact("Height", esc(bio.ht || ""))}${fact("Nationality", bio.nat ? `<span class="soc-nat">${/^https:\/\/a\.espncdn\.com\//.test(bio.flag || "") ? `<img src="https://a.espncdn.com/combiner/i?img=${encodeURIComponent(bio.flag.slice(21))}&w=64&h=64" alt="" width="24" height="24" onerror="this.remove()">` : ""}${esc(bio.nat)}</span>` : "")}</dl>${smCredit(id)}</div></div>`;
 
   // percentiles
