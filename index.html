@@ -11640,7 +11640,7 @@ const socNowYr = () => soc.data[SOC]?.season?.year || (d => d.getMonth() >= 6 ? 
 const socD = () => (soc.data[SOC + (socPast() ? "@" + socPast() : "")] ||= { live: {}, loading: {}, err: {}, at: {} });
 const socPick = (v, opts, dflt) => opts.some(o => o[0] === v) ? v : dflt;
 const SOC_WINDOWS = [["season", "Season"], ["l10", "Last 10"], ["l5", "Last 5"]];
-const socf = Object.assign({ tab: "up", team: "all" }, load("st.socFix", {}), { more: false, rd: "all" });  // rd: one round, shown whole (played and to come)
+const socf = Object.assign({ tab: "up", team: "all" }, load("st.socFix", {}), { more: false, rd: "" });  // rd: one round, shown whole (played and to come), "all", or "" for the current one
 const soct = Object.assign({ win: "season", group: "over", sort: "xgd", dir: "best" }, load("st.socTeams", {}));
 const socp = Object.assign({ win: "season", mode: "tot", group: "att", pos: "all", team: "all", sort: "g", dir: "best", all: false }, load("st.socPlayers", {}), { more: false });
 const socSaveP = () => { const { more, ...keep } = socp; save("st.socPlayers", keep); };
@@ -11796,7 +11796,7 @@ const socYrSel = () => mlbSel("soc-yr", "Season", [["", scpSeason(socNowYr())], 
 document.addEventListener("change", e => {
   if (e.target.id !== "soc-yr") return;
   if (e.target.value) socYr[SOC] = Number(e.target.value); else delete socYr[SOC];
-  socc.rd = null; socf.rd = "all"; socf.more = false; soctb.tab = null;
+  socc.rd = null; socf.rd = ""; socf.more = false; soctb.tab = null;
   if (state.view === "socteam" && !socD().season?.teams?.[sct.id] && socD().season) { setView("soctable"); return; }
   render();
 });
@@ -11937,6 +11937,13 @@ function socRounds(all) {
   return Object.entries(by).map(([k, l]) => ({ k, n: l[0].rnd || 0, rd: l[0].rd ?? 0, name: l[0].rnd ? `Round ${k}` : k, date: l[l.length >> 1].date }))
     .sort((a, b) => !a.n - !b.n || a.n - b.n || a.rd - b.rd || a.date.localeCompare(b.date));
 }
+// the round being played or next up: the one with the soonest match still to come. Today's matches count until the day is
+// over, and matches moved far from their round's usual date only when nothing else is left
+function socCurRound(all, rounds) {
+  const today = socLocalDay(new Date()), left = all.filter(m => m.st === "in" || (m.st !== "off" && socLocalDay(m.date) >= today));
+  const of = m => rounds.find(r => r.k === socRdKey(m)), near = m => { const r = of(m); return r && Math.abs(new Date(m.date) - new Date(r.date)) <= 4 * 864e5; };
+  return of(left.find(near) || left.find(of) || {})?.k || "all";
+}
 function renderSocFixtures() {
   const box = document.getElementById("socfixtures-body"), D = socD();
   const past = socPast();
@@ -11946,8 +11953,10 @@ function renderSocFixtures() {
   if (socf.team !== "all" && !D.season.teams[socf.team]) socf.team = "all";
   const today = socLocalDay(new Date());
   let list = socMatches();
-  const rounds = socRounds(list), at = rounds.findIndex(r => r.k === socf.rd), rd = rounds[at];
-  if (!rd) socf.rd = "all";
+  const rounds = socRounds(list), known = socf.rd === "all" || rounds.some(r => r.k === socf.rd);
+  if (!known) socf.rd = "";
+  // a club's fixtures start with all of them, in every competition; a finished season with all its results
+  const cur = socf.rd || (past || socf.team !== "all" ? "all" : socCurRound(list, rounds)), at = rounds.findIndex(r => r.k === cur), rd = rounds[at];
   document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${past ? scpSeason(past) + " " : ""}${rd ? rd.name.toLowerCase() : tab === "res" ? "results" : "fixtures"}`;
   if (rd) { list = list.filter(m => socRdKey(m) === rd.k); if (socf.team !== "all") list = socOfTeam(list, socf.team); }
   else if (socf.team !== "all") list = socClubMatches(socf.team);
@@ -11962,7 +11971,7 @@ function renderSocFixtures() {
   const days = [];
   for (const m of list) { const d = socLocalDay(m.date); if (days.at(-1)?.d !== d) days.push({ d, ms: [] }); days.at(-1).ms.push(m); }
   const clubs = Object.entries(D.season.teams).map(([id, t]) => [id, t.name]).sort((a, b) => a[1].localeCompare(b[1]));
-  box.innerHTML = `<div class="cfb-controls mlb-controls">${socYrSel()}${past ? "" : mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], rd ? "" : tab, "Fixtures or results")}${rounds.length ? mlbSel("socf-rd", "Round", [["all", "All rounds"], ...rounds.map(r => [r.k, `${r.name} · ${socFd(r.date)}`])], socf.rd) : ""}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>${rd ? `<div class="pmore fx-step"><button type="button" data-socfrd="${esc(rounds[at - 1]?.k || "")}"${at ? "" : " disabled"}>‹ Previous round</button><button type="button" data-socfrd="${esc(rounds[at + 1]?.k || "")}"${rounds[at + 1] ? "" : " disabled"}>Next round ›</button></div>` : ""}${socf.team === "all" ? "" : `${note ? `<p class="pp-note keep">${note}</p>` : ""}`}
+  box.innerHTML = `<div class="cfb-controls mlb-controls">${socYrSel()}${past ? "" : mlbSeg("socftab", [["up", "Upcoming"], ["res", "Results"]], rd ? "" : tab, "Fixtures or results")}${rounds.length ? mlbSel("socf-rd", "Round", [["all", "All rounds"], ...rounds.map(r => [r.k, `${r.name} · ${socFd(r.date)}`])], cur) : ""}${mlbSel("socf-team", "Club", [["all", "All clubs"], ...clubs], socf.team)}</div>${rd ? `<div class="pmore fx-step"><button type="button" data-socfrd="${esc(rounds[at - 1]?.k || "")}"${at ? "" : " disabled"}>‹ Previous round</button><button type="button" data-socfrd="${esc(rounds[at + 1]?.k || "")}"${rounds[at + 1] ? "" : " disabled"}>Next round ›</button></div>` : ""}${socf.team === "all" ? "" : `${note ? `<p class="pp-note keep">${note}</p>` : ""}`}
     ${days.map(g => { const l = dayLabel(g.d), y = g.d.slice(0, 4) !== today.slice(0, 4) ? `, ${g.d.slice(0, 4)}` : ""; return `<section class="fx-day"><h2 class="st-h">${esc((g.d === today ? `Today · ${l.sub || l.main}` : l.sub && l.main !== "Today" ? `${l.main} · ${l.sub}` : l.sub || l.main) + y)}</h2><div class="qblog-wrap fx-list">${g.ms.map(m => socFxRow(m)).join("")}</div></section>`; }).join("") || `<div class="gd-msg">${rd ? `${esc(socTeam(socf.team).name)} have no match in this round.` : `No ${tab === "res" ? "results yet" : "matches left this season"}.`}</div>`}
     ${total > list.length || (socf.more && !rd) ? `<div class="pmore"><button type="button" id="socf-more">${socf.more ? "Show fewer" : `Show all ${total} matches`}</button></div>` : ""}`;
 }
@@ -12956,7 +12965,7 @@ function renderSoccer() {
 document.getElementById("league-tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-league]");
   if (!b || b.dataset.league === SOC) return;
-  SOC = b.dataset.league; save("st.socLeague", SOC); setView(state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view);
+  SOC = b.dataset.league; socf.rd = ""; save("st.socLeague", SOC); setView(state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view);
 });
 for (const v of ["soctable", "socteams"]) document.getElementById("view-" + v).addEventListener("click", e => {
   const t = e.target.closest("button[data-socteam]");
@@ -13319,7 +13328,7 @@ const viewFromHash = () => {
     return VIEWS.includes(h) ? h : "mlblive";
   }
   const sl = Object.keys(SOC_LEAGUES).find(k => h.startsWith(k));
-  if (sl) { SOC = sl; h = "soc" + h.slice(sl.length);
+  if (sl) { if (sl !== SOC) socf.rd = ""; SOC = sl; h = "soc" + h.slice(sl.length);
     const nt = /^socnat-([A-Z]+)$/.exec(h); if (nt) { intl.code = nt[1]; return "socnat"; }
     const cp = /^soccomp-([a-z._]+)$/.exec(h); if (cp) { if (intl.comp !== cp[1]) Object.assign(intl, { comp: cp[1], ed: 0, tab: null }); return "soccomp"; }
     const st = /^socteam-(\w+)$/.exec(h); if (st) { sct.id = st[1]; return "socteam"; } if (h === "socteam") h = "soctable";
