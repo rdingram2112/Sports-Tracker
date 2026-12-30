@@ -623,6 +623,8 @@ tr.unq .shot img { opacity: 0.6; }
 .cfb-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .cfb-statnote { color: var(--muted); font-size: 13px; flex-basis: 100%; }
 .cfb-adjwrap { display: inline-flex; align-items: center; gap: 10px; }
+.cfb-adjwrap[hidden] { display: none; }
+.nt > .seg { margin-bottom: 12px; }
 .cfb-team.won .nm b, .cfb-team.won .sc { color: var(--fg); }
 .cfb-day { display: grid; gap: 10px; }
 .cfb-day h2 { margin: 0; font: 700 20px var(--font-display); }
@@ -2253,6 +2255,13 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
       <input id="custom-n" type="number" min="1" max="82" inputmode="numeric" placeholder="X">
       games
     </label>
+    <div class="cfb-adjwrap" id="bb-adjwrap">
+      <span class="label">Ratings</span>
+      <div class="seg" role="group" aria-label="Opponent adjustment for ratings">
+        <button type="button" data-bbadj="0">Raw</button>
+        <button type="button" data-bbadj="1">Opponent-adjusted</button>
+      </div>
+    </div>
   </div>
 
   <section id="view-stats">
@@ -2689,7 +2698,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
     <p>Click a team in Team stats to see each game in the selected window, most recent first.</p>
     <p>Each stat shows the team's value with its league rank in parentheses for the selected window. Rank 1 is best: highest net rating, offensive rating, eFG%, 3P%, 3P rate, OREB%, FT rate, FT%, forced turnovers, steals and blocks, and lowest defensive rating, turnover rate, opponent eFG% and opponent FT rate. Pace ranks fastest first; it's context, not good or bad. Green marks the top five, red the bottom five. In matchups, the shaded side has the better number.</p>
     <p>Offensive and defensive ratings are points scored and allowed per 100 possessions; net rating is the difference. Possessions are estimated as FGA + 0.44 × FTA − OREB + TOV, averaged between the two teams, so values can differ slightly from NBA.com's.</p>
-    <p>College basketball ratings are opponent-adjusted: each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average Division I team on a neutral floor. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. Blowouts are dampened: a game's margin counts up to 25 points per 100 possessions, so running up the score on a weak team doesn't inflate a rating. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
+    <p>Opponent-adjusted ratings (always on in college basketball; the NBA has a Raw / Opponent-adjusted switch): each game is judged against the strength of that opponent and where it was played, so they show what a team would do against an average team (NBA or Division I) on a neutral floor. Beating a weak team by 10 counts for less than beating a strong one by 10, and a close loss to a great team can rate above average. Opponent strength comes from every game this season (offense and defense rated separately, with home court and neutral sites accounted for), then the window picks which of a team's games count. Blowouts are dampened: a game's margin counts up to 25 points per 100 possessions, so running up the score on a weak team doesn't inflate a rating. The game-by-game list uses the same adjusted numbers. Shooting and per-game stats aren't adjusted.</p>
     <p>eFG% = (FGM + 0.5 × 3PM) ÷ FGA, 3P% = 3PM ÷ 3PA, 3P rate = 3PA ÷ FGA (the share of shots that are threes), and FT% = FTM ÷ FTA, all totaled across the window. OREB% is offensive rebounds ÷ (the team's offensive rebounds + the opponent's defensive rebounds) across the window: the share of available rebounds off its own misses it got back. FT rate = FTA ÷ FGA (getting to the line), and TOV% is turnovers per 100 possessions; together with eFG% and OREB% these are the "four factors". Pace is possessions per game. The Defense group shows the opponents' side: Opp eFG%, Forced TOV% (opponent turnovers per 100 possessions) and Opp FT rate, plus steals and blocks per game. Regular season only; a team with fewer games than the window uses all of its games. Game times are in your local time zone. Records and betting lines (spread, over/under and moneyline, from the sportsbook ESPN lists, usually DraftKings) are refreshed each morning and again mid-afternoon Eastern, so they are snapshots, not live odds; a game shows "Line not posted yet" until one is available. Source: ESPN box scores, updated every morning.</p>
   </div>
 </div>
@@ -2697,10 +2706,10 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 <script>
 // matchup: also shown on matchup cards. groupStart: draws a divider before the column.
 const STATS = [
-  { key: "net", g: "ratings",  label: "NET",  get hint() { return BB === "ncaab" ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true },
+  { key: "net", g: "ratings",  label: "NET",  get hint() { return bbAdjOn() ? "adj. net rating" : "net rating"; }, signed: true, higherBetter: true },
   // matchup cards show offense and defense instead of the net (net rating, or the NCAA's NET in college, still orders "Most exciting")
-  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return BB === "ncaab" ? "adj. off. rating" : "off. rating"; }, higherBetter: true, matchup: true },
-  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return BB === "ncaab" ? "adj. def. rating" : "def. rating"; }, higherBetter: false, matchup: true },
+  { key: "ortg", g: "ratings", label: "ORTG", get hint() { return bbAdjOn() ? "adj. off. rating" : "off. rating"; }, higherBetter: true, matchup: true },
+  { key: "drtg", g: "ratings", label: "DRTG", get hint() { return bbAdjOn() ? "adj. def. rating" : "def. rating"; }, higherBetter: false, matchup: true },
   // pace: possessions per game (context, so neither end is "better"; ranked fastest first)
   { key: "pace", g: "ratings", label: "PACE", hint: "poss. / game", higherBetter: true, neutral: true, matchup: true },
   { key: "efg", g: "shooting", label: "eFG%", hint: "effective FG", pct: true, higherBetter: true, matchup: true, groupStart: true },
@@ -2737,6 +2746,9 @@ const BBLEAGUES = {
     seasons: "College seasons", cornerX: 216.5, threeR: 221.5, cornerYFt: 4.7 },
 };
 const BBL = () => BBLEAGUES[BB];
+// Opponent-adjusted ratings: always in college; the NBA has a Raw / Opponent-adjusted switch
+let nbaAdj = (() => { try { return localStorage.getItem("st.nbaAdj") !== "false"; } catch { return true; } })();
+const bbAdjOn = () => BB === "ncaab" || nbaAdj;
 const bbHash = rest => BBL().pre + rest;           // "player-1" or "cbbplayer-1"
 const bbStore = {};
 function switchBb(lg) {
@@ -2842,12 +2854,12 @@ function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } ca
 // Estimated possessions for one team in one game.
 const possOf = g => g.fga + 0.44 * g.fta - g.oreb + g.tov;
 
-/* College basketball: opponent-adjusted offensive and defensive ratings.
+/* Opponent-adjusted offensive and defensive ratings (college, and the NBA unless switched to raw).
    Each game's points per 100 possessions is modelled as league average + the offense's strength + the
    opposing defense's weakness + home court (none at neutral sites), fitted by possession-weighted
    least squares over every game this season (with a light pull toward average so a team with a few
    games isn't extreme; non-Division I opponents are treated as one team). A game's adjusted rating takes
-   the opponent and venue out: what the team would have done against an average Division I team on a
+   the opponent and venue out: what the team would have done against an average team (Division I or NBA) on a
    neutral floor. Blowouts are dampened like KenPom and Torvik do: a game's margin counts up to 25 points
    per 100 possessions, and anything past that is split back between the two teams. Returns { "gameId|team": { o, d } } plus the fitted home-court edge. */
 let adjCache = { games: null, out: null };
@@ -2856,7 +2868,7 @@ function adjustedRatings(games) {
   if (adjCache.games === games) return adjCache.out;
   const byGame = {};
   for (const g of games) (byGame[g.gameId] ||= []).push(g);
-  const key = t => state.data.teams[t]?.d1 ? t : "_nonD1";
+  const key = t => BB !== "ncaab" || state.data.teams[t]?.d1 ? t : "_nonD1";
   const obs = [];  // one per team-game: the offense's efficiency
   for (const pair of Object.values(byGame)) {
     if (pair.length !== 2) continue;
@@ -2901,7 +2913,7 @@ function adjustedRatings(games) {
 }
 
 function aggregate(games, n) {
-  const adj = BB === "ncaab" ? adjustedRatings(games).byGame : null;
+  const adj = bbAdjOn() ? adjustedRatings(games).byGame : null;
   const byTeam = {};
   const byGame = {};
   for (const g of games) {
@@ -2940,7 +2952,7 @@ function aggregate(games, n) {
       });
     }
     const gp = slice.length;
-    // College: possession-weighted average of each game's opponent-adjusted rating
+    // Adjusted: possession-weighted average of each game's opponent-adjusted rating
     const ortg = poss ? (adj ? adjO : t.pts * 100) / poss : 0;
     const drtg = poss ? (adj ? adjD : oppPts * 100) / poss : 0;
     return {
@@ -7909,11 +7921,12 @@ function netTrendHtml(me, college) {
   const last = netTrend.pts[netTrend.pts.length - 1];
   const fmtD = d => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" });
   const rows = [...netTrend.pts].reverse().map(g => `<tr><td>${esc(fmtD(g.date))}</td><td>${g.home ? "vs" : "@"} ${esc(g.opp)}</td><td>${g.pts > g.oppPts ? "W" : "L"} ${g.pts}–${g.oppPts}</td><td>${signed(g.net, 1)}</td><td>${g.roll == null ? "—" : signed(g.roll, 1)}</td></tr>`).join("");
-  return `<div class="nt"><h3 class="dc-h">Net rating, rolling ${NT_WINDOW} games</h3>
+  const adjSeg = college ? "" : `<div class="seg" role="group" aria-label="Opponent adjustment for ratings">${[[0, "Raw"], [1, "Opponent-adjusted"]].map(([v, l]) => `<button type="button" data-bbadj="${v}" aria-pressed="${!!v === nbaAdj}">${l}</button>`).join("")}</div>`;
+  return `<div class="nt">${adjSeg}<h3 class="dc-h">${bbAdjOn() ? "Adj. net" : "Net"} rating, rolling ${NT_WINDOW} games</h3>
     <div class="nt-legend"><span><i class="nt-key-line"></i>${NT_WINDOW}-game average</span><span><i class="nt-key-dot"></i>Single game</span></div>
     <div class="nt-chart" id="nt-chart" tabindex="0" role="img" aria-label="Rolling ${NT_WINDOW}-game net rating${last.roll == null ? "" : `, now ${signed(last.roll, 1)}`}. Use the arrow keys to step through games."></div>
     <details><summary>Show as a table</summary><div class="qblog-wrap"><table class="box qblog"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>Net</th><th>${NT_WINDOW}-game</th></tr></thead><tbody>${rows}</tbody></table></div></details>
-    <p class="pp-note">Net rating is points scored minus allowed per 100 possessions${college ? ", adjusted for the opponent and venue (like the ratings above)" : ""}. The line averages the last ${NT_WINDOW} games, starting with game ${NT_WINDOW}; green above zero, red below. Tap or hover for a game.</p></div>`;
+    <p class="pp-note">Net rating is points scored minus allowed per 100 possessions${bbAdjOn() ? `, adjusted for the opponent and venue${college ? " (like the ratings above)" : ""}` : ""}. The line averages the last ${NT_WINDOW} games, starting with game ${NT_WINDOW}; green above zero, red below. Tap or hover for a game.</p></div>`;
 }
 function drawNetTrend() {
   const el = document.getElementById("nt-chart");
@@ -8075,7 +8088,7 @@ function renderBbTeam() {
           ${fact("Record", esc(done.length ? wl(done) : sched?.team?.recordSummary || "0-0"))}
           ${fact("Home · Away", ["home", "away"].map(s2 => wl(done.filter(g => g.site === s2))).join(" · "))}
           ${last10.length ? fact("Last 10", wl(last10)) : ""}
-          ${fact("Net rating", me ? `${(me.net > 0 ? "+" : "") + me.net.toFixed(1)} (${ordinal(me.netRank)} of ${d1})` : "")}
+          ${fact(nbaAdj ? "Adj. net rating" : "Net rating", me ? `${(me.net > 0 ? "+" : "") + me.net.toFixed(1)} (${ordinal(me.netRank)} of ${d1})` : "")}
         </dl>
       </div>
     </div>`;
@@ -8616,6 +8629,14 @@ document.querySelector(".cfb-adj").addEventListener("click", e => {
   save("st.cfbAdj", cfb.adj);
   render();
 });
+// NBA ratings: raw or opponent-adjusted (the switch is on Team stats, Matchups and team pages)
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-bbadj]");
+  if (!b) return;
+  nbaAdj = b.dataset.bbadj === "1";
+  save("st.nbaAdj", nbaAdj);
+  render();
+});
 document.getElementById("cfb-x").addEventListener("input", e => {
   const n = Math.floor(Number(e.target.value));
   if (n >= 1 && n <= 16) { cfb.span = n; save("st.cfbSpan", n); render(); }
@@ -8696,6 +8717,8 @@ function render() {
     sel.value = state.bbFilter;
   }
   document.getElementById("game-window").hidden = noGameWindow;
+  document.getElementById("bb-adjwrap").hidden = BB !== "nba";
+  document.querySelectorAll("#bb-adjwrap button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.bbadj === "1") === nbaAdj)));
   document.getElementById("headline").textContent = headlines[state.view];
   document.getElementById("view").value = state.view === "mlbplayer" ? (mlbRowsOf("pit", "season")?.some(o => o.id === state.mlbId && o.ip >= 30) ? "mlbpitchers" : "mlbhitters") : state.view === "mlbteam" ? "mlbteams" : state.view === "socteam" ? "soctable" : state.view === "socplayer" ? "socplayers" : state.view === "socnat" ? "socrank" : state.view === "soccomp" ? "soccomps" : state.view === "player" ? "players" : state.view === "cfbqb" ? "cfbplayers" : state.view === "cfbteam" ? "cfbteams" : state.view === "team" ? "stats" : state.view;
   const tabs = document.getElementById("view-tabs");
