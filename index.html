@@ -12555,7 +12555,10 @@ function loadSocMatch() {
   const id = sm.id;
   clearTimeout(sm.timer);
   smJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${smCode()}/summary?event=${id}`)
-    .then(j => { if (sm.id === id) { sm.sum = j; sm.err = false; for (const x of j.header?.competitions?.[0]?.competitors || []) if (socX.teams[x.id] && x.team?.color) socX.teams[x.id].color = x.team.color; } }).catch(() => { if (sm.id === id && !sm.sum) sm.err = true; })
+    .then(j => { if (sm.id === id) {
+      // until kickoff ESPN sends subbedIn as {didSub: false}, afterwards as true or false
+      for (const r of j.rosters || []) for (const p of r.roster || []) p.subbedIn = p.subbedIn?.didSub ?? p.subbedIn;
+      sm.sum = j; sm.err = false; for (const x of j.header?.competitions?.[0]?.competitors || []) if (socX.teams[x.id] && x.team?.color) socX.teams[x.id].color = x.team.color; } }).catch(() => { if (sm.id === id && !sm.sum) sm.err = true; })
     .finally(() => {
       if (sm.id !== id || !smDlg.open) return;
       const m = smMatch();
@@ -12685,8 +12688,9 @@ function smPitchHtml(rosters, ev, R) {
   return `<div class="pitch-cap">${cap(h, 0)}${cap(a, 1)}</div><div class="pitch"><div class="pitch-l"><i class="pl-half"></i><i class="pl-circ"></i><i class="pl-box h"></i><i class="pl-six h"></i><i class="pl-box a"></i><i class="pl-six a"></i></div>${dot(h, true)}${dot(a, false)}</div>`;
 }
 function smSubsHtml(rosters, ev, R) {
-  return `<div class="sm-two">${rosters.map(r => { const on = r.roster.filter(p => !p.starter && p.subbedIn).sort((a, b) => parseInt(ev.by[a.athlete.id]?.on) - parseInt(ev.by[b.athlete.id]?.on)), un = r.roster.filter(p => !p.starter && !p.subbedIn);
-    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : "Came on"}</small></span>${R?.by[p.athlete.id] != null ? `<span class="sm-sub-r">${smRt(R.by[p.athlete.id], R.top === p.athlete.id)}</span>` : ""}</button>`; }).join("") || `<p class="pp-note keep">None used${smState() === "in" ? " yet" : ""}.</p>`}
+  const pre = smState() === "pre";  // before kickoff: the whole bench, with positions
+  return `<div class="sm-two">${rosters.map(r => { const on = r.roster.filter(p => !p.starter && (pre || p.subbedIn)).sort((a, b) => parseInt(ev.by[a.athlete.id]?.on) - parseInt(ev.by[b.athlete.id]?.on)), un = pre ? [] : r.roster.filter(p => !p.starter && !p.subbedIn);
+    return `<div><h3 class="mg-h">${socLogo(r.team.id, 20)} Substitutes</h3>${on.map(p => { const e = ev.by[p.athlete.id]; return `<button type="button" class="sm-sub" data-smplayer="${esc(p.athlete.id)}" style="--tc:${smColor(r.team.id)}">${smFace(p, 32)}<span><b>${esc(p.athlete.displayName)}</b> <span class="sp-b in">${smBadges(e)}</span><small>${e?.on ? `▲${esc(e.on)} for ${esc(e.forName)}` : pre ? esc(smPosName(p)) : "Came on"}</small></span>${R?.by[p.athlete.id] != null ? `<span class="sm-sub-r">${smRt(R.by[p.athlete.id], R.top === p.athlete.id)}</span>` : ""}</button>`; }).join("") || `<p class="pp-note keep">${pre ? "Not announced" : "None used"}${pre || smState() === "in" ? " yet" : ""}.</p>`}
       ${un.length ? `<p class="pp-note keep">Unused: ${un.map(p => esc(p.athlete.displayName)).join(", ")}</p>` : ""}</div>`; }).join("")}</div>`;
 }
 const SM_TEAM = [["xg", "Expected goals (xG)", 2], ["npxg", "xG without penalties", 2], ["xa", "Expected assists (xA)", 2], ["sh", "Shots"], ["sot", "Shots on target"], ["kp", "Chances created"], ["bc", "Big chances created"], ["bcm", "Big chances missed"],
