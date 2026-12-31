@@ -16,7 +16,8 @@ ESPN leaves progressive carries at 0 for everyone in some matches (95 of 1,246 b
 from its log of touches, by the page's rule (smRuns in index.html).
 
 Match stats are kept once downloaded, so after the first run only new matches are fetched. Matches from the last
-few days are read again, because ESPN corrects stats after full time.
+few days are read again, because ESPN corrects stats after full time. A stat added to PLAYER_STATS is filled in for the
+saved matches (`add_stats`): one request per player per match, so run it by hand (about 38,000 by the new year).
 
 Run: python3 scripts/fetch_soccer.py          (add league folders, like "epl ucl", to fetch only those)
 """
@@ -58,7 +59,7 @@ PLAYER_STATS = {
     "box": "touchesInOppBox", "pas": "totalPasses", "cmp": "accuratePasses", "f3": "successfulFinalThirdPasses",
     "prg": "progressiveCarries", "drb": "wonContest", "tkl": "totalTackles", "int": "interceptions",
     "clr": "totalClearance", "blk": "outfielderBlock", "rec": "ballRecovery", "du": "duels", "duw": "duelsWon",
-    "aw": "aerialsWon", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "sv": "saves",
+    "aw": "aerialsWon", "al": "aerialsLost", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "sv": "saves",
     "gc": "goalsConceded", "cs": "cleanSheet", "xgotc": "expectedGoalsOnTargetConceded",
     "tld": "timesTackled", "to": "turnover",
 }
@@ -94,8 +95,11 @@ def num(v):
 
 def stat_row(data, wanted, needs):
     """The wanted stats in order, or None if ESPN doesn't have the `needs` stat here yet. ESPN leaves some zeros
-    out (all of them, in the first weeks of 2026-27), so any other missing stat counts as 0."""
+    out (all of them, in the first weeks of 2026-27), so any other missing stat counts as 0. In those weeks it also left
+    out the duels of a player who won or lost every one."""
     have = {s["name"]: s.get("value") for c in data.get("splits", {}).get("categories", []) for s in c.get("stats", [])}
+    if "duels" not in have:
+        have["duels"] = (have.get("duelsWon") or 0) + (have.get("duelsLost") or 0)
     return [num(have.get(name)) for name in wanted.values()] if needs in have else None
 
 
@@ -232,6 +236,27 @@ def carries(core, mid):
     return out
 
 
+def add_stats(core, saved, cols):
+    """Saved players.json with the stats that are new in PLAYER_STATS filled in, keeping the rest of each row."""
+    had = saved.get("cols") or []
+    new = {k: PLAYER_STATS[k] for k in cols if k not in had and k in PLAYER_STATS}
+    if not had or not new or not set(had) <= set(cols):
+        return saved
+
+    def row(r):
+        have = dict(zip(had, r))
+        base = f"{core}/events/{r[0]}/competitions/{r[0]}/competitors/{r[2]}/roster/{r[1]}/statistics/0"
+        got = stat_row(get_json(base), new, "minutes")
+        if got is None:   # leaves this league's files as they were; the next run tries again
+            raise ValueError(f"no stats for player {r[1]} in match {r[0]}")
+        have.update(zip(new, got))
+        return [have[k] for k in cols]
+
+    print(f"adding {', '.join(new)} to {len(saved['rows'])} saved player lines", flush=True)
+    with ThreadPoolExecutor(WORKERS * 2) as pool:
+        return {**saved, "cols": cols, "rows": list(pool.map(row, saved["rows"]))}
+
+
 def update(folder, code):
     site = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{code}"
     core = f"https://sports.core.api.espn.com/v2/sports/soccer/leagues/{code}"
@@ -253,6 +278,8 @@ def update(folder, code):
     old_players = read(players_file)
     same = old.get("year") == year and old.get("tcols") == list(TEAM_STATS)
     cols = ["match", "player", "team", *PLAYER_STATS]
+    if same and old_players.get("year") == year:
+        old_players = add_stats(core, old_players, cols)
     same = same and old_players.get("year") == year and old_players.get("cols") == cols
     old_stats = {m["id"]: m["t"] for m in old.get("matches", []) if m.get("t")} if same else {}
     old_rows = {}
