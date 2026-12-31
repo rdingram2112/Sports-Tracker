@@ -12243,16 +12243,25 @@ const SOC_PNOTES = {
 };
 const SOC_QUAL = 30;  // minutes per club match to count as a regular (a third of the time)
 const SOC_DUELS = 1;  // duels in the air, or on the ground, per club match for a share won
-// `team`: only what players did for that club
-function socPlayerRows(win, team) {
+/* Possession adjustment: what he'd have done had the other side had the ball half the time. Each match's count is multiplied
+   by (50 / the opponent's possession) ^ the power here: how fast an ordinary side's count grows with it, fitted over the
+   1,268 matches of 2026-27 up to December in the eight competitions. Recoveries (-0.1) and duels (0.0) hardly change, so
+   they're left alone; a plain 50 / possession (power 1) would overcorrect tackles and interceptions. */
+const SOC_ADJ = { tkl: 0.3, int: 0.45, clr: 0.75, blk: 1.2 };
+const SOC_ADJ_NOTE = "Adjusted for possession: tackles, interceptions, blocks and clearances (and DC, which adds them up) are scaled, match by match, to an opponent with the ball half the time. Each moves by as much as it does for an ordinary side: blocks and clearances a lot, tackles a little. Recoveries and duels barely depend on possession, so they stay as counted.";
+// `team`: only what players did for that club; `adj`: adjusted for possession
+function socPlayerRows(win, team, adj) {
   if (socD().players?.totals) return socPastRows(team);
   const P = socD().players, W = socWindow(win), ix = Object.fromEntries(P.cols.map((k, i) => [k, i])), keys = P.cols.slice(3), out = {};
   const inW = {}; for (const [id, l] of Object.entries(W)) inW[id] = new Set(l.map(m => m.id));
+  const S = socD().season, pi = S.tcols.indexOf("poss"), opp = {};  // opp[match][club]: the other side's possession
+  if (adj) for (const m of S.matches) if (m.t) opp[m.id] = { [m.h]: m.t[1][pi], [m.a]: m.t[0][pi] };
   for (const r of P.rows) {
     if (!inW[r[2]]?.has(r[0]) || (team && r[2] !== team)) continue;
     const o = out[r[1]] ||= { id: r[1], name: P.players[r[1]]?.name || "", pos: P.players[r[1]]?.pos || "", apps: 0, clubs: new Set() };
     o.team = r[2]; o.clubs.add(r[2]); o.apps++;  // rows run in date order, so this ends on his latest club
-    for (const k of keys) o[k] = (o[k] || 0) + r[ix[k]];
+    const op = opp[r[0]]?.[r[2]];
+    for (const k of keys) o[k] = (o[k] || 0) + r[ix[k]] * (op && SOC_ADJ[k] ? (50 / op) ** SOC_ADJ[k] : 1);
     const rt = socRating(Object.fromEntries(keys.map(k => [k, r[ix[k]]])), o.pos);
     if (rt != null) { o.rts = (o.rts || 0) + rt; o.rtn = (o.rtn || 0) + 1; }
   }
@@ -12292,7 +12301,7 @@ function renderSocPlayers() {
   const S = socp, p90 = S.mode === "p90", wins = socPast() ? SOC_WINDOWS.slice(0, 1) : SOC_WINDOWS;  // past seasons: totals only
   const win = socPick(S.win, wins, "season"); S.group = socPick(S.group, SOC_PGROUPS, "att"); S.pos = socPick(S.pos, SOC_POS, "all");
   if (S.team !== "all" && !socD().season.teams[S.team]) S.team = "all";
-  const gk = S.group === "gk", list = socPlayerRows(win).filter(o => !gk || o.pos === "G");
+  const gk = S.group === "gk", canAdj = S.group === "def" && !socPast(), adj = canAdj && S.adj, list = socPlayerRows(win, null, adj).filter(o => !gk || o.pos === "G");
   socPct(list, list, SOC_PSTATS[S.group], p90);
   const stats = socHave(SOC_PSTATS[S.group], list);
   if (!stats.some(x => x[0] === S.sort)) { S.sort = S.group === "dis" ? "yc" : stats[0][0]; S.dir = S.group === "dis" ? "worst" : "best"; }
@@ -12306,10 +12315,11 @@ function renderSocPlayers() {
   const head = socHead(stats, S, "socpsort", "Player").replace("</th>", `</th><th><span class="th-plain">GP</span></th><th><span class="th-plain">MIN</span></th>`);
   box.innerHTML = `<div class="cfb-controls mlb-controls">${socYrSel()}${wins.length > 1 ? mlbSeg("socpwin", wins, win, "Matches counted") : ""}${mlbSeg("socpmode", [["tot", "Totals"], ["p90", "Per 90"]], S.mode, "Totals or per 90 minutes")}
       ${mlbSel("socp-group", "Stats", SOC_PGROUPS, S.group)}${gk ? "" : mlbSel("socp-pos", "Position", SOC_POS, S.pos)}${mlbSel("socp-team", "Club", [["all", "All clubs"], ...clubs], S.team)}
+      ${canAdj ? `<label class="cfb-check" for="socp-adj"><input type="checkbox" id="socp-adj"${adj ? " checked" : ""}> <span>Adjust for possession</span></label>` : ""}
       ${p90 || gk ? `<label class="cfb-check" for="socp-all"><input type="checkbox" id="socp-all"${S.all ? " checked" : ""}> <span>Include players under the minimum</span></label>` : ""}</div>
     <div class="table-box"><table class="ptable cfbt cfbp soc-stats"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     ${total > limit ? `<div class="pmore"><button type="button" id="socp-more">${S.more ? `Show top ${limit}` : `Show all ${total} players`}</button></div>` : ""}
-    <p class="pp-note">Tap a player for percentiles, matches and past seasons. ${esc(SOC_PNOTES[S.group])} Stats cover ${socWinText(win, { l10: 10, l5: 5 }[win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out, with bars for where they would rank among the regulars.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
+    <p class="pp-note">Tap a player for percentiles, matches and past seasons. ${esc(SOC_PNOTES[S.group])}${adj ? " " + SOC_ADJ_NOTE : ""} Stats cover ${socWinText(win, { l10: 10, l5: 5 }[win])}. Bars are percentiles among regulars at the same position (at least ${SOC_QUAL} minutes per club match; green 80th and up, red 20th and below; hold or hover for the number); players under that are grayed out, with bars for where they would rank among the regulars.${shown.some(o => o.clubs.size > 1) ? " * played for more than one club (the latest is shown)." : ""}</p>`;
   updateFit();
 }
 
@@ -12416,7 +12426,7 @@ document.getElementById("view-socteam").addEventListener("error", e => { if (e.t
 
 /* ---------- one player: percentiles, this season's matches, past seasons (data/soccer/careers, from scripts/fetch_soccer_careers.py) ---------- */
 // pick: null for this season here, or "year|league" for a past one
-const scp = { id: null, lg: null, pick: null, win: "season", mode: load("st.socPlayerMode", "tot"), all: false, from: "", bio: {} };
+const scp = { id: null, lg: null, pick: null, win: "season", mode: load("st.socPlayerMode", "tot"), adj: load("st.socPlayerAdj", false), all: false, from: "", bio: {} };
 const scpP90 = k => Object.assign(o => o[k] == null ? null : o[k] / o.min * 90, { key: k });
 const scpRate = (a, b) => o => o[a] == null || !o[b] ? null : o[a] / o[b] * 100;
 // [key, label, value, format, more is better]. The keys match PCTS in the script.
@@ -12478,7 +12488,7 @@ function renderSocPlayer() {
   const groups = SCP_CARD[gk ? "G" : "F"], all = groups.flatMap(g => g[1]).map(scpStat);
   let me = pick, pct = pick?.pct || {}, pool = 0;
   if (!pick) {
-    const list = socPlayerRows(scp.win), reg = list.filter(o => o.q && o.pos === pos); me = list.find(o => o.id === id); pct = {}; pool = reg.length;
+    const list = socPlayerRows(scp.win, null, scp.adj && !gk), reg = list.filter(o => o.q && o.pos === pos); me = list.find(o => o.id === id); pct = {}; pool = reg.length;
     if (me && pos) for (const [k, , f, , up] of all) { const v = f(me); if (v != null) { const vals = reg.map(f).filter(x => x != null); pct[k] = socPctOf(vals, v, !!up, me.q); } }
   }
   const row = ([k, label, f, fm]) => { const v = f(me); if (v == null || !Number.isFinite(v)) return ""; const p = pct[k];
@@ -12487,9 +12497,10 @@ function renderSocPlayer() {
   const lacks = pick ? [!gk && pick.xg == null ? "expected goals, big chances and box touches (they start in 2026–27)" : "", pick.pas == null || (!gk && (pick.tkl == null || pick.int == null)) ? "all of its passing and defending counts" : "", gk && pick.sv == null ? "all of the saves" : ""].filter(Boolean) : [];
   const who = { G: "goalkeepers", D: "defenders", M: "midfielders", F: "forwards" }[pos] || "players at the position";
   const card = `<div class="pp-section"><div class="pp-section-head"><h2>Percentiles</h2>${mlbSeg("scpmode", [["tot", "Totals"], ["p90", "Per 90"]], scp.mode, "Totals or per 90 minutes")}${pick ? "" : mlbSeg("scpwin", SOC_WINDOWS, scp.win, "Matches counted")}</div>
+    ${pick || gk ? "" : `<div class="cfb-controls mlb-controls"><label class="cfb-check" for="scp-adj"><input type="checkbox" id="scp-adj"${scp.adj ? " checked" : ""}> <span>Adjust defending for possession</span></label></div>`}
     ${opts.length > 1 ? `<div class="cfb-controls mlb-controls">${mlbSel("scp-pick", "Season", opts, pick ? key(pick) : "")}</div>` : ""}
     ${body ? `<div class="sv-card${me.q ? "" : " unq"}">${body}</div>` : `<div class="gd-msg">No minutes in ${scp.win === "season" ? "this season" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}.</div>`}
-    ${me ? `<p class="pp-note keep">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}.${me.q ? "" : ` That's under the ${SOC_QUAL} minutes per club match that make a regular, so the faded percentiles show where he would rank among the regulars. Small samples swing a lot, per 90 most of all.`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}</p>` : ""}</div>`;
+    ${me ? `<p class="pp-note keep">${me.apps} matches, ${Math.round(me.min).toLocaleString()} minutes${pick ? "" : ` over ${scp.win === "season" ? "the season so far" : `the club's last ${{ l10: 10, l5: 5 }[scp.win]} matches`}`}.${me.q ? "" : ` That's under the ${SOC_QUAL} minutes per club match that make a regular, so the faded percentiles show where he would rank among the regulars. Small samples swing a lot, per 90 most of all.`}${lacks.length ? ` ESPN doesn't have ${lacks.join(" or ")} for this season.` : ""}${scp.adj && !pick && !gk ? " " + SOC_ADJ_NOTE.replace("DC", "defensive contributions") : ""}</p>` : ""}</div>`;
 
   // this season's matches
   let log = "";
@@ -12526,7 +12537,8 @@ document.addEventListener("click", e => {
   location.hash = socPlayerHref(SOC, b.dataset.socplayer);
 });
 document.getElementById("view-socplayer").addEventListener("error", e => { if (e.target.classList?.contains("sf-img")) e.target.remove(); }, true);
-document.getElementById("view-socplayer").addEventListener("change", e => { if (e.target.id === "scp-pick") { scp.pick = e.target.value || null; render(); } });
+document.getElementById("view-socplayer").addEventListener("change", e => { if (e.target.id === "scp-pick") { scp.pick = e.target.value || null; render(); }
+  else if (e.target.id === "scp-adj") { scp.adj = e.target.checked; save("st.socPlayerAdj", scp.adj); render(); } });
 document.getElementById("view-socplayer").addEventListener("click", e => {
   const w = e.target.closest("button[data-scpwin]"), p = e.target.closest("button[data-scppick]"), t = e.target.closest("button[data-socteam]");
   const md = e.target.closest("button[data-scpmode]");
@@ -13166,7 +13178,7 @@ document.getElementById("view-soctransfers").addEventListener("change", e => {
 });
 document.getElementById("view-socplayers").addEventListener("change", e => {
   const k = { "socp-group": "group", "socp-pos": "pos", "socp-team": "team" }[e.target.id];
-  if (k) socp[k] = e.target.value; else if (e.target.id === "socp-all") socp.all = e.target.checked; else return;
+  if (k) socp[k] = e.target.value; else if (e.target.id === "socp-all") socp.all = e.target.checked; else if (e.target.id === "socp-adj") socp.adj = e.target.checked; else return;
   socp.more = false; socSaveP(); render();
 });
 
