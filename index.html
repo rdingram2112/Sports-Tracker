@@ -668,7 +668,13 @@ tr.unq .shot img { opacity: 0.6; }
 .st-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
 .st-group { display: grid; gap: 6px; }
 .st-group h3 { margin: 6px 0 0; font: 700 18px var(--font-display); }
-.st-wrap { background: var(--surface); }
+/* wide screens: conferences, divisions and leagues sit two across; one on its own keeps to its content's width */
+@media (min-width: 1200px) {
+  .st-view:has(> .st-group ~ .st-group) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .st-view:has(> .st-group ~ .st-group) > :not(.st-group) { grid-column: 1 / -1; }
+  .st-group:has(~ .st-group) > .st-wrap, .st-group ~ .st-group > .st-wrap { width: 100%; }
+}
+.st-wrap { background: var(--surface); width: fit-content; min-width: min(560px, 100%); max-width: 100%; } /* hugs the table, so the columns sit close together */
 .rec-table td, .rec-table th { white-space: nowrap; }
 .rec-table .rec-pl { white-space: normal; min-width: 0; }
 .rec-pl b { display: block; font-weight: 600; }
@@ -1977,7 +1983,6 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .intl-comp { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
 .intl-comp:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .intl-comp b { font: 650 16px var(--font-display); } .intl-comp small { font-size: 13px; color: var(--muted); } .intl-comp.is-live small { color: var(--live); font-weight: 600; }
-.intl-gh { margin: 20px 0 8px; font: 650 16px var(--font-display); }
 .intl-squad tr.intl-pos th { padding-top: 14px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: transparent; }
 .intl-no { display: inline-block; min-width: 22px; } .intl-squad td, .intl-squad th { padding-left: 6px; padding-right: 6px; }
 @media (max-width: 480px) { .intl-squad { font-size: 13px; } .intl-squad .intl-club { max-width: 96px; } .intl-squad td, .intl-squad th { padding-left: 4px; padding-right: 4px; } }
@@ -2072,13 +2077,13 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 #soc-card, #ko-dialog { width: min(560px, calc(100vw - 24px)); }
 .soc-loan { margin-top: 4px; font-weight: 600; color: var(--accent); } .soc-loan small { font-weight: 400; color: var(--muted); }
 .sm-top { display: grid; gap: 10px; justify-items: center; }
-.tl { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 620px; font-size: 14px; line-height: 1.35; }
-.tl li { display: grid; grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; padding: 4px 0; }
+ol.tl { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 620px; font-size: 14px; line-height: 1.35; }
+ol.tl li { display: grid; grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; padding: 4px 0; }
 .tl-m { grid-column: 2; grid-row: 1; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tl-e { grid-row: 1; display: flex; gap: 8px; align-items: center; min-width: 0; } .tl .h .tl-e { grid-column: 1; flex-direction: row-reverse; text-align: right; } .tl .a .tl-e { grid-column: 3; }
+.tl-e { grid-row: 1; display: flex; gap: 8px; align-items: center; min-width: 0; } ol.tl .h .tl-e { grid-column: 1; flex-direction: row-reverse; text-align: right; } ol.tl .a .tl-e { grid-column: 3; }
 .tl-e > div { min-width: 0; } .tl-i { flex: none; width: 18px; display: grid; place-items: center; } .tl-i i { width: 10px; height: 14px; border-radius: 2px; } .tl-i .yc { background: #f8d800; } .tl-i .rc { background: #f80020; } .tl-i svg { width: 16px; height: 16px; } .tl-i u { text-decoration: none; font-size: 11px; line-height: 1; } .tl-i .in { color: var(--good-fg); } .tl-i .out { color: var(--bad-fg); }
-.tl .linkish { text-align: inherit; } .tl .g .linkish { font-weight: 700; } .tl small { display: block; color: var(--muted); } .tl small .linkish { font-weight: 400; } .tl-e b.sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tl .tl-ht { display: block; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); border-block: 1px solid var(--line); margin: 4px 0; }
+ol.tl .linkish { text-align: inherit; } ol.tl .g .linkish { font-weight: 700; } ol.tl small { display: block; color: var(--muted); } ol.tl small .linkish { font-weight: 400; } .tl-e b.sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+ol.tl .tl-ht { display: block; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); border-block: 1px solid var(--line); margin: 4px 0; }
 .sm-xg { display: flex; gap: 8px; align-items: baseline; align-self: start; font-variant-numeric: tabular-nums; } .sm-xg small { color: var(--muted); }
 .pitch-cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .pitch-cap > span { display: inline-flex; align-items: center; gap: 6px; } .pitch-cap b { color: var(--accent); }
 .pitch { position: relative; height: 540px; overflow: hidden; background: repeating-linear-gradient(90deg, #0b7a2a 0 8.333%, #0a6e26 8.333% 16.666%); }
@@ -10201,15 +10206,15 @@ function renderMlbStandings() {
       const rest = divs.flatMap(g => g.rows.slice(1)).sort((a, b) => b.w / Math.max(1, b.w + b.l) - a.w / Math.max(1, a.w + a.l) || b.w - a.w);
       const third = rest[2];
       const wcgb = r => !third ? 0 : ((third.w - r.w) + (r.l - third.l)) / 2;
-      body += `<h2 class="st-h">${lg === "AL" ? "American League" : "National League"}</h2><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Division leaders")}<tbody>${
+      body += `<section class="st-group"><h3>${lg === "AL" ? "American League" : "National League"}</h3><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Division leaders")}<tbody>${
         leaders.map(r => `<tr>${team(r)}${cols(r, 0)}</tr>`).join("")}</tbody></table></div>
         <div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Wild card")}<tbody>${
-        rest.map((r, i) => `<tr class="${i === 2 ? "st-cut" : ""}">${team(r)}${cols(r, wcgb(r))}</tr>`).join("")}</tbody></table></div>`;
+        rest.map((r, i) => `<tr class="${i === 2 ? "st-cut" : ""}">${team(r)}${cols(r, wcgb(r))}</tr>`).join("")}</tbody></table></div></section>`;
     }
     body += `<p class="pp-note">Six teams per league make the playoffs: the three division winners and the three best other records (the line marks the cutoff). WCGB is games behind the last wild-card spot; for the teams holding one, + is how far ahead of that spot they are. Ties are broken by MLB's head-to-head rules, which this list doesn't apply.</p>`;
   } else {
-    body = mlbst.data.map(g => `<h2 class="st-h">${esc(g.name)}</h2><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Team")}<tbody>${
-      g.rows.map(r => `<tr>${team(r)}${cols(r, r.gb)}</tr>`).join("")}</tbody></table></div>`).join("") +
+    body = mlbst.data.map(g => `<section class="st-group"><h3>${esc(g.name)}</h3><div class="qblog-wrap st-wrap"><table class="box st-table">${headRow("Team")}<tbody>${
+      g.rows.map(r => `<tr>${team(r)}${cols(r, r.gb)}</tr>`).join("")}</tbody></table></div></section>`).join("") +
       `<p class="pp-note">RS and RA are runs scored and allowed. Letters after a name: x clinched the division, y a wild card, z the best record in the league, w (or *) a playoff spot.</p>`;
   }
   box.innerHTML = ctl + body;
@@ -11898,7 +11903,7 @@ function renderSocTable() {
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(gd, 0)}</td><td class="soc-pts">${r.pts}</td><td class="dk"><span class="soc-form">${form}</span></td></tr>`;
   };
   const head = `<thead><tr><th>#</th><th class="tl">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th><th class="dk">Form</th></tr></thead>`;
-  const tables = (T.groups || [{ name: "", rows }]).map(g => `${g.name ? `<h3 class="intl-gh">${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table">${head}<tbody>${g.rows.map(line).join("")}</tbody></table></div>`).join("");
+  const tables = (T.groups || [{ name: "", rows }]).map(g => `${g.name ? `<section class="st-group"><h3>${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table">${head}<tbody>${g.rows.map(line).join("")}</tbody></table></div>${g.name ? "</section>" : ""}`).join("");
   const zones = [...new Map(rows.filter(r => socZone(r.zone)).map(r => [r.zone.toLowerCase(), [r.zone, socZone(r.zone)]])).values()];
   const banner = playing.length ? `<div class="qblog-wrap fx-list"><div class="soc-nowh"><span class="dot"></span>Playing now</div>${playing.map(m => `<div class="fx is-live" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} ${m.hs}, ${socTeam(m.a).name} ${m.as}`)}: match details"><span class="fx-t"><span class="fx-live">${esc(m.clock || "Live")}</span></span>${socClub(m.h, m.hs > m.as, "h")}<b class="fx-s">${m.hs}<span>–</span>${m.as}</b>${socClub(m.a, m.as > m.hs, "a")}<span class="fx-m">${esc(m.tv || "")}</span></div>`).join("")}</div>` : "";
   box.innerHTML = `${controls}${banner}${tables}
@@ -13434,11 +13439,11 @@ function renderIntlComp() {
   let body = "";
   if (tab === "grp") {
     const keys = new Map();
-    body = (groups || []).map(g => `${groups.length > 1 ? `<h3 class="intl-gh">${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table intl-grp"><thead><tr><th>#</th><th class="tl">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${g.rows.map(r => {
+    body = (groups || []).map(g => `${groups.length > 1 ? `<section class="st-group"><h3>${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table intl-grp"><thead><tr><th>#</th><th class="tl">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th></tr></thead><tbody>${g.rows.map(r => {
       if (r.note && r.col) keys.set(r.note, r.col);
       const code = intlCodeOf(r.id);
       return `<tr><td class="soc-rk${r.col ? ' z-x" style="--z:' + esc(r.col) : ""}">${r.rank}</td><td class="tl">${code ? `<button type="button" class="linkish st-team" data-intlnat="${esc(code)}">` : "<span class=\"st-team\">"}${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span>${code ? "</button>" : "</span>"}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(r.gf - r.ga, 0)}</td><td class="soc-pts">${r.pts}</td></tr>`;
-    }).join("")}</tbody></table></div>`).join("");
+    }).join("")}</tbody></table></div>${groups.length > 1 ? "</section>" : ""}`).join("");
     if (keys.size) body += `<div class="soc-key">${[...keys].map(([n, col]) => `<span><i style="--z:${esc(col)}"></i>${esc(n)}</span>`).join("")}</div>`;
   } else if (tab === "ko") {
     body = socKoTree(koList, m => m.rd, intlRd).html;
