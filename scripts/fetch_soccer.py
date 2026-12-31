@@ -57,7 +57,7 @@ PLAYER_STATS = {
     "xg": "expectedGoals", "npxg": "expectedGoalsNonPenalty", "xa": "expectedAssists", "sh": "totalShots",
     "sot": "shotsOnTarget", "kp": "shotAssists", "bc": "bigChanceCreated", "bcm": "bigChanceMissed",
     "box": "touchesInOppBox", "pas": "totalPasses", "cmp": "accuratePasses", "f3": "successfulFinalThirdPasses",
-    "prg": "progressiveCarries", "drb": "wonContest", "tkl": "totalTackles", "int": "interceptions",
+    "prg": "progressiveCarries", "drb": "wonContest", "dra": "totalContest", "tkl": "totalTackles", "int": "interceptions",
     "clr": "totalClearance", "blk": "outfielderBlock", "rec": "ballRecovery", "du": "duels", "duw": "duelsWon",
     "aw": "aerialsWon", "al": "aerialsLost", "fc": "foulsCommitted", "yc": "yellowCards", "rc": "redCards", "sv": "saves",
     "gc": "goalsConceded", "cs": "cleanSheet", "xgotc": "expectedGoalsOnTargetConceded",
