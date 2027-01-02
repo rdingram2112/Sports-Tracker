@@ -1964,6 +1964,7 @@ tr.mp-game { cursor: pointer; } tr.mp-game:hover { background: var(--head-bg); }
 .league-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .soc-table td.soc-rk { width: 2.6em; color: var(--muted); border-left: 5px solid transparent; }
 .soc-table .soc-pts { font-weight: 700; }
+.soc-table .soc-was { margin-left: 6px; font-size: 11px; color: var(--muted); }
 .soc-table .st-nm { max-width: 190px; }
 .z-ucl { --z: #3cbcfc; } .z-uel { --z: #fca044; } .z-uecl { --z: #58d854; } .z-rel { --z: #f83858; } .z-rpo { --z: #d078f8; } .z-uclq { --z: #0078f8; }
 .soc-table td.soc-rk[class*="z-"] { border-left-color: var(--z); }
@@ -11839,7 +11840,14 @@ document.addEventListener("change", e => {
   render();
 });
 const SOC_EURO = ["ucl", "uel"];
-const soctb = { tab: null };  // the table page's part: "tbl" or "ko"
+const soctb = { tab: null, last: load("st.socLast", 0) };  // the table page's part: "tbl" or "ko"; last: count only each club's last N finished league matches (0: all)
+const SOC_LAST = [3, 5, 6, 8, 10, 15, 20];
+// a table from each club's last n finished league matches only
+const socLastTable = (rows, done, n) => rows.map(r => {
+  const o = { id: r.id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, was: r.rank };
+  for (const m of socOfTeam(done, r.id).slice(-n)) { const s = socSide(m, r.id); o.p++; o.gf += s.gf; o.ga += s.ga; o[s.r.toLowerCase()]++; o.pts += s.r === "W" ? 3 : s.r === "D" ? 1 : 0; }
+  return o;
+}).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.was - b.was).map((o, i) => ({ ...o, rank: i + 1 }));
 /* Knockout ties drawn as a bracket. The last round keeps its order; each earlier one sits next to the tie its
    winners went to. Two legs between the same clubs are one tie, on aggregate. key: a match's round; name: its label. */
 function socKoTree(list, key, name) {
@@ -11883,7 +11891,10 @@ function renderSocTable() {
   const ko = socMatches().filter(m => m.ko), koName = euro ? "Knockouts" : "Play-offs";
   const tabs = ko.length ? [["tbl", T.groups ? "Groups" : euro ? "League phase" : "Table"], ["ko", koName]] : [];
   const tab = tabs.some(x => x[0] === soctb.tab) ? soctb.tab : euro && ko.some(m => m.st !== "pre") ? "ko" : "tbl";
-  const controls = `<div class="cfb-controls mlb-controls">${socYrSel()}${tabs.length ? mlbSeg("soctbtab", tabs, tab, "Part of the competition") : ""}</div>`;
+  const most = Math.max(0, ...rows.map(r => socOfTeam(done, r.id).length)), lastOpts = SOC_LAST.filter(n => n < most);
+  const last = !euro && tab === "tbl" && lastOpts.includes(soctb.last) ? soctb.last : 0;
+  const lastSel = !euro && lastOpts.length ? mlbSel("soc-last", "Games", [["0", "All"], ...lastOpts.map(n => [String(n), `Last ${n}`])], String(last)) : "";
+  const controls = `<div class="cfb-controls mlb-controls">${socYrSel()}${tabs.length ? mlbSeg("soctbtab", tabs, tab, "Part of the competition") : ""}${tab === "tbl" ? lastSel : ""}</div>`;
   if (tab === "ko") {
     document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${past ? scpSeason(past) + " " : ""}${koName.toLowerCase()}`;
     document.getElementById("updated").textContent = "";
@@ -11896,20 +11907,25 @@ function renderSocTable() {
   const line = r => {
     const mine = socOfTeam(done, r.id), gd = r.gf - r.ga;
     const form = socForm(mine, r.id);
-    const z = socZone(r.zone);
+    const z = last ? "" : socZone(r.zone);
     const mv = r.added ? r.was - r.rank : 0, ls = r.now && socSide(r.now, r.id);
+    if (last) return `<tr><td class="soc-rk">${r.rank}</td><td class="tl"><button type="button" class="linkish st-team" data-socteam="${esc(r.id)}" aria-label="${esc(socTeam(r.id).name)}: team page">${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span><small class="soc-was" title="Place in the full table">${ordinal(r.was)}</small></button></td>
+      <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(gd, 0)}</td><td class="soc-pts">${r.pts}</td><td class="dk"><span class="soc-form">${form}</span></td></tr>`;
     const chip = ls ? `<button type="button" class="soc-now ${ls.r}" data-socmatch="${esc(r.now.id)}" title="${esc(`${socTeam(r.now.h).short} ${r.now.hs}–${r.now.as} ${socTeam(r.now.a).short}, ${r.now.clock}`)}" aria-label="Playing now, ${ls.gf}–${ls.ga} ${ls.home ? "against" : "at"} ${esc(socTeam(ls.opp).short)}: match details">${ls.gf}–${ls.ga}</button>` : "";
     return `<tr${r.now ? ` class="soc-live"` : ""}><td class="soc-rk${z ? " z-" + z : ""}">${r.rank}${mv ? `<small class="${mv > 0 ? "st-up" : "st-down"}" title="${mv > 0 ? "Up" : "Down"} ${Math.abs(mv)} as it stands">${mv > 0 ? "▲" : "▼"}</small>` : ""}</td><td class="tl"><button type="button" class="linkish st-team" data-socteam="${esc(r.id)}" aria-label="${esc(socTeam(r.id).name)}: team page">${socLogo(r.id)}<span class="st-nm">${esc(socTeam(r.id).short)}</span>${r.ded ? `<small>−${r.ded}</small>` : ""}</button>${chip}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td class="dk">${r.gf}</td><td class="dk">${r.ga}</td><td>${signed(gd, 0)}</td><td class="soc-pts">${r.pts}</td><td class="dk"><span class="soc-form">${form}</span></td></tr>`;
   };
   const head = `<thead><tr><th>#</th><th class="tl">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="dk">GF</th><th class="dk">GA</th><th>GD</th><th>PTS</th><th class="dk">Form</th></tr></thead>`;
-  const tables = (T.groups || [{ name: "", rows }]).map(g => `${g.name ? `<section class="st-group"><h3>${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table">${head}<tbody>${g.rows.map(line).join("")}</tbody></table></div>${g.name ? "</section>" : ""}`).join("");
-  const zones = [...new Map(rows.filter(r => socZone(r.zone)).map(r => [r.zone.toLowerCase(), [r.zone, socZone(r.zone)]])).values()];
-  const banner = playing.length ? `<div class="qblog-wrap fx-list"><div class="soc-nowh"><span class="dot"></span>Playing now</div>${playing.map(m => `<div class="fx is-live" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} ${m.hs}, ${socTeam(m.a).name} ${m.as}`)}: match details"><span class="fx-t"><span class="fx-live">${esc(m.clock || "Live")}</span></span>${socClub(m.h, m.hs > m.as, "h")}<b class="fx-s">${m.hs}<span>–</span>${m.as}</b>${socClub(m.a, m.as > m.hs, "a")}<span class="fx-m">${esc(m.tv || "")}</span></div>`).join("")}</div>` : "";
+  const groups = (T.groups || [{ name: "", rows }]).map(g => last ? { ...g, rows: socLastTable(g.rows, done, last) } : g);
+  if (last) document.getElementById("headline").textContent = `${SOC_LEAGUES[SOC].name} ${past ? scpSeason(past) + " " : ""}table, last ${last} games`;
+  const tables = groups.map(g => `${g.name ? `<section class="st-group"><h3>${esc(g.name)}</h3>` : ""}<div class="qblog-wrap st-wrap"><table class="box st-table soc-table">${head}<tbody>${g.rows.map(line).join("")}</tbody></table></div>${g.name ? "</section>" : ""}`).join("");
+  const zones = last ? [] : [...new Map(rows.filter(r => socZone(r.zone)).map(r => [r.zone.toLowerCase(), [r.zone, socZone(r.zone)]])).values()];
+  const banner = playing.length && !last ? `<div class="qblog-wrap fx-list"><div class="soc-nowh"><span class="dot"></span>Playing now</div>${playing.map(m => `<div class="fx is-live" data-socmatch="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(`${socTeam(m.h).name} ${m.hs}, ${socTeam(m.a).name} ${m.as}`)}: match details"><span class="fx-t"><span class="fx-live">${esc(m.clock || "Live")}</span></span>${socClub(m.h, m.hs > m.as, "h")}<b class="fx-s">${m.hs}<span>–</span>${m.as}</b>${socClub(m.a, m.as > m.hs, "a")}<span class="fx-m">${esc(m.tv || "")}</span></div>`).join("")}</div>` : "";
   box.innerHTML = `${controls}${banner}${tables}
     ${zones.length ? `<div class="soc-key">${zones.map(([n, c]) => `<span><i class="z-${c}"></i>${esc(n)}</span>`).join("")}</div>` : ""}
     <p class="pp-note">Tap a club for its stats, players and matches. Form is the last five finished matches, newest on the right.${rows.some(r => r.now) ? " Clubs playing now show their score next to the name (their own goals first); points, goals and places count it as if the match ended now, and ▲▼ show places gained or lost by it." : ""}${rows.some(r => r.ded) ? " A small − number after a club is a points deduction." : ""}</p>`;
 }
+document.addEventListener("change", e => { if (e.target.id === "soc-last") { soctb.last = Number(e.target.value); save("st.socLast", soctb.last); render(); } });
 document.getElementById("view-soctable").addEventListener("click", e => { const b = e.target.closest("button[data-soctbtab]"); if (b) { soctb.tab = b.dataset.soctbtab; render(); } });
 
 /* ---------- a cup: rounds in place of a table ----------
